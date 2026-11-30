@@ -318,7 +318,7 @@
 .teacher-class-switcher__option>i { flex:0 0 12px; font-size:16px; font-style:normal; font-weight:900; line-height:1; text-align:center; }
 .teacher-class-switcher__option>span { display:flex; align-items:baseline; gap:7px; min-width:0; }
 .teacher-class-switcher__option b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
-.teacher-class-switcher__option small { flex:0 0 auto; white-space:nowrap; font-size:10px; font-weight:750; }
+.teacher-class-switcher__option small { flex:0 0 auto; white-space:nowrap; font-size:12px; font-weight:750; }
 .teacher-class-switcher__option:hover:not(.active) { color:var(--ipu-role-accent); background:rgba(255,255,255,.28); transform:translateY(-1px); }
 .teacher-class-switcher__option.active { color:#fff; text-shadow:0 1px 5px rgba(6,31,72,.3); }
 .teacher-class-switcher__option:active { transform:scale(.97); }
@@ -351,7 +351,7 @@
 .marking-session-browser:not(.marking-student-browser) .marking-session-option > span { position:relative; z-index:1; display:grid!important; gap:3px!important; min-width:0; }
 .marking-session-browser:not(.marking-student-browser) .marking-session-option b { font-size:16px!important; line-height:1!important; letter-spacing:.01em; }
 .marking-session-browser:not(.marking-student-browser) .marking-session-option small {
-  display:block!important; overflow:hidden; color:inherit!important; font-size:11px!important; line-height:1!important; font-weight:900; opacity:.82; text-overflow:ellipsis; white-space:nowrap;
+  display:block!important; overflow:hidden; color:inherit!important; font-size:12px!important; line-height:1!important; font-weight:900; opacity:.82; text-overflow:ellipsis; white-space:nowrap;
 }
 .marking-session-browser:not(.marking-student-browser) .marking-session-option::after {
   content:""; position:absolute; z-index:1; right:0; bottom:0; left:0; height:3px; border-radius:0 0 6px 6px; pointer-events:none;
@@ -450,6 +450,6 @@
 
 /* Keep the compact Go to session control legible inside the narrow circle rail. */
 .learning-notebook__bookmark-rail .notebook-session-jump { width:100%!important; min-width:0!important; box-sizing:border-box!important; margin:0 0 5px!important; padding:9px 5px 10px!important; gap:6px!important; }
-.learning-notebook__bookmark-rail .notebook-session-jump label { min-width:0!important; font-size:9px!important; letter-spacing:0!important; line-height:1.2!important; white-space:nowrap!important; }
+.learning-notebook__bookmark-rail .notebook-session-jump label { min-width:0!important; font-size:12px!important; letter-spacing:0!important; line-height:1.2!important; white-space:nowrap!important; }
 .learning-notebook__bookmark-rail .notebook-session-jump input { width:100%!important; min-width:0!important; height:34px!important; padding:5px!important; border-radius:8px!important; font-size:12px!important; line-height:1.2!important; }
 .marking-session-picker--rings .marking-session-ring-option.active>span { background:#0759a2!important; color:#fff!important; outline:2px solid rgba(7,89,162,.28)!important; outline-offset:2px!important; box-shadow:0 2px 7px rgba(7,89,162,.24)!important; }

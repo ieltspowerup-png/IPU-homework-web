@@ -113,7 +113,7 @@
 .crm-bulk-hint {
   margin: 0;
   color: #637b95;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .crm-import-preview {
@@ -151,7 +151,7 @@
   width: max(100%, 1100px);
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .crm-import-sheet th {
@@ -309,7 +309,7 @@
   }
 
   .crm-create-mode-tabs { padding-inline: 12px; }
-  .crm-create-mode-tabs button { flex: 1; padding-inline: 6px; font-size: 11px; }
+  .crm-create-mode-tabs button { flex: 1; padding-inline: 6px; font-size: 12px; }
   .crm-bulk-import-panel { padding: 12px; }
   .crm-bulk-upload { align-items: stretch; flex-direction: column; }
   .crm-bulk-upload-actions { flex-wrap: wrap; }
