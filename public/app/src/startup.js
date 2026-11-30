@@ -106,6 +106,22 @@ try {
     let refreshTimer = null;
     let refreshInFlight = false;
     let refreshPending = false;
+    // Every automatic reload downloads the whole permission-scoped domain from
+    // Supabase, which is billed as egress.  Keep the fallback poll slow and
+    // enforce a minimum gap between automatic reloads (poll, tab return and
+    // Realtime signals).  User-initiated mutations reload on their own and are
+    // not delayed by these limits.
+    const POLL_INTERVAL_MS = 120000;
+    const MIN_POLL_GAP_MS = 90000;
+    const MIN_REALTIME_GAP_MS = 20000;
+    let lastLoadAt = Date.now();
+    const reloadLiveData = window.ipuReloadLiveData;
+    if (typeof reloadLiveData === 'function') {
+      window.ipuReloadLiveData = async (...args) => {
+        try { return await reloadLiveData(...args); }
+        finally { lastLoadAt = Date.now(); }
+      };
+    }
     const runRefresh = async () => {
       if (refreshInFlight) {
         // Keep the latest server state request instead of dropping Realtime
@@ -130,20 +146,22 @@ try {
         return;
       }
       window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(runRefresh, 180);
+      const wait = Math.max(180, lastLoadAt + MIN_REALTIME_GAP_MS - Date.now());
+      refreshTimer = window.setTimeout(runRefresh, wait);
     };
     const refreshFromPoll = () => {
       // A poll is only a fallback. Do not queue another full-domain read when
-      // a slow snapshot is already running; Realtime events remain queued.
-      if (!refreshInFlight) refreshFromSupabase();
+      // a slow snapshot is already running, or when a recent one just finished.
+      if (refreshInFlight || Date.now() - lastLoadAt < MIN_POLL_GAP_MS) return;
+      refreshFromSupabase();
     };
     const unsubscribe = authBridge.subscribeDomainChanges?.(refreshFromSupabase);
-    // Keep the teacher inbox fresh even if this project's Postgres publication
-    // is not emitting Realtime events. The short poll runs only in visible tabs;
-    // Realtime still refreshes immediately when it is available.
+    // Slow fallback so an idle open tab still catches up if this project's
+    // Postgres publication is not emitting Realtime events.  It runs only in
+    // visible tabs; returning to a hidden tab also refreshes (see below).
     const livePoll = window.setInterval(() => {
       if (!document.hidden && window.ipuShouldRenderRealtime?.()) refreshFromPoll();
-    }, 10000);
+    }, POLL_INTERVAL_MS);
     const refreshWhenVisible = () => {
       if (!document.hidden && window.ipuShouldRenderRealtime?.()) refreshFromPoll();
     };
