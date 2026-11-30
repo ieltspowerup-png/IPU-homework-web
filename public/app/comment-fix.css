@@ -1,0 +1,29 @@
+.comment-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.delete-comment {
+  color: #9a2f25;
+  font-size: 20px;
+  line-height: 1;
+  padding: 0 3px;
+}
+
+.inline-comment {
+  min-height: 44px;
+  margin-top: 7px;
+  padding: 8px 9px;
+  border: 1px solid #dce2ea;
+  border-radius: 8px;
+  color: var(--ink);
+  line-height: 1.5;
+  outline-color: var(--blue);
+}
+
+.inline-comment:empty::before {
+  content: attr(data-placeholder);
+  color: #9aa5b5;
+}

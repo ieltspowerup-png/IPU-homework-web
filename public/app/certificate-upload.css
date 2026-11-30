@@ -1,0 +1,99 @@
+.template-upload-dropzone {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 1px minmax(0,1fr);
+  align-items:stretch;
+  gap:16px;
+  margin-top:13px;
+  padding:14px;
+  border:1px solid #d7e4f1;
+  border-radius:14px;
+  background:linear-gradient(145deg,#f8fbff,#fff);
+}
+.template-upload-option {
+  position:relative;
+  display:grid;
+  min-width:0;
+  min-height:128px;
+  align-content:center;
+  justify-items:center;
+  gap:8px;
+  padding:14px 10px;
+  border-radius:11px;
+  color:#617994;
+  text-align:center;
+}
+.template-upload-option b { color:#1e416b; font-size:14px; }
+.template-upload-option small { max-width:100%; margin:0; color:#71849d; font-size:11px; overflow-wrap:anywhere; }
+.template-upload-option--choose {
+  overflow:hidden;
+  border:1px solid #c7d9ed;
+  background:#fff;
+  cursor:pointer;
+  transition:border-color .18s ease,background .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.template-upload-option--choose:hover,.template-upload-option--choose:focus-within {
+  transform:translateY(-1px);
+  border-color:#77a8d8;
+  background:#f9fcff;
+  box-shadow:0 4px 12px rgba(30,78,130,.09);
+}
+.template-upload-input {
+  position:absolute;
+  z-index:2;
+  inset:0;
+  width:100%;
+  height:100%;
+  opacity:0;
+  cursor:pointer;
+}
+.template-upload-option--drop {
+  border:1.5px dashed #a9c3df;
+  background:rgba(255,255,255,.55);
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.template-upload-dropzone__divider {
+  align-self:stretch;
+  border-left:1px dashed #9eb9d6;
+}
+.template-upload-dropzone__icon {
+  display:grid;
+  width:36px;
+  height:36px;
+  place-items:center;
+  border-radius:11px;
+  background:#e7f2ff;
+  color:#1762ad;
+  font-size:22px;
+  font-weight:900;
+}
+.template-upload-option--drop.is-dragging {
+  transform:translateY(-1px);
+  border-color:#2673c7;
+  background:#eaf5ff;
+  box-shadow:0 0 0 4px rgba(38,115,199,.12);
+}
+.certificate-template-controls .certificate-level-name {
+  margin:0 0 3px;
+  color:#ff4b0b;
+  font-size:clamp(22px,2vw,28px);
+  line-height:1.18;
+}
+.certificate-template-controls .certificate-curriculum-id {
+  margin:0 0 15px;
+  color:#71849d;
+  font-size:11px;
+  font-weight:700;
+  letter-spacing:.02em;
+}
+.certificate-template-controls .certificate-curriculum-id code {
+  padding:2px 6px;
+  border-radius:5px;
+  background:#f2f6fa;
+  color:#647a92;
+  font:600 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media(max-width:560px) {
+  .template-upload-dropzone { grid-template-columns:minmax(0,1fr); gap:9px; padding:11px; }
+  .template-upload-option { min-height:96px; }
+  .template-upload-dropzone__divider { width:100%; border-top:1px dashed #9eb9d6; border-left:0; }
+}

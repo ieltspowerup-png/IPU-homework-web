@@ -1,0 +1,84 @@
+/* Keep the signed-in account anchored at the bottom in both sidebar modes. */
+.sidebar .account-shell {
+  margin-top: auto;
+  position: relative;
+}
+
+.shell.is-collapsed .sidebar .account-shell {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  margin: 0;
+}
+
+/* Keep account actions in the account card, rather than the top navigation. */
+.sidebar .account-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.sidebar .account {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar .account-caret {
+  margin-left: auto;
+  font-size: 14px;
+  opacity: .8;
+}
+
+.sidebar .account-menu {
+  position: absolute;
+  z-index: 8;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  padding: 6px;
+  border: 1px solid #d8e1ed;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 12px 30px rgba(21,36,61,.18);
+}
+
+.sidebar .account-menu button {
+  display: block;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: #14213d;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.sidebar .account-menu button:hover {
+  background: #fff0e8;
+  color: #ff4b0b;
+}
+
+.shell.is-collapsed .sidebar .account-caret {
+  display: none;
+}
+
+.shell.is-collapsed .sidebar .account-menu {
+  /* A collapsed rail never keeps an account menu floating over the page. */
+  display: none;
+}
+
+/* A modal belongs above the whole application, including its navigation rail. */
+#modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+#modal-root .modal-backdrop {
+  z-index: 1000;
+  pointer-events: auto;
+}

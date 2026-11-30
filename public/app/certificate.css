@@ -1,0 +1,85 @@
+.certificate-workspace {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.42fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.certificate-form { display: grid; gap: 18px; }
+
+.certificate-form label {
+  display: grid;
+  gap: 8px;
+  color: var(--navy, #14213d);
+  font-weight: 800;
+}
+
+.certificate-form input {
+  width: 100%;
+  border: 1px solid #d8e0ec;
+  border-radius: 12px;
+  padding: 13px 14px;
+  color: #14213d;
+  font: 600 17px/1.4 "Nunito", "Avenir Next", sans-serif;
+  outline: none;
+}
+
+.certificate-form input:focus {
+  border-color: #ff4b0b;
+  box-shadow: 0 0 0 4px rgba(255, 75, 11, 0.12);
+}
+
+.certificate-size-label > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.certificate-size-label input[type="range"] {
+  flex: 1;
+  accent-color: #ff4b0b;
+  padding: 0;
+}
+
+.certificate-size-label output {
+  min-width: 42px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #fff0e8;
+  color: #c63b08;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.certificate-preview { padding: 18px; overflow: hidden; }
+
+.certificate-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.certificate-preview-heading h2 { margin: 0; color: var(--navy, #14213d); }
+.certificate-preview-heading small { color: #697992; font-size: 13px; font-weight: 700; }
+
+.certificate-pages { display: grid; gap: 22px; }
+.certificate-pages figure { margin: 0; }
+.certificate-pages figcaption { margin: 0 0 8px; color: #53677f; font-size: 12px; font-weight: 800; }
+
+#certificate-canvas,
+#certificate-canvas-page2 {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #d9e2ee;
+  border-radius: 10px;
+  box-shadow: 0 14px 28px rgba(20, 33, 61, 0.12);
+  background: #fff;
+}
+
+@media (max-width: 900px) {
+  .certificate-workspace { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,102 @@
+/* Richer, role-neutral class cards: IPU blue carries the structure; small
+   semantic tints help staff scan status, progress, roster and actions quickly. */
+.class-management-grid .class-management-card{
+  position:relative;isolation:isolate;overflow:visible;gap:15px;padding:19px;
+  border:1px solid rgba(169,198,229,.66);
+  background:linear-gradient(145deg,rgba(255,255,255,.98) 6%,rgba(246,251,255,.94) 58%,rgba(235,245,255,.9));
+  box-shadow:0 12px 30px rgba(38,79,128,.09),inset 0 1px 0 rgba(255,255,255,.98);
+  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
+}
+.class-management-grid .class-management-card::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:4px;border-radius:15px 15px 0 0;background:linear-gradient(90deg,var(--class-progress-color,var(--ipu-role-accent,#347de7)) 0 var(--class-progress,0%),#dce9f5 var(--class-progress,0%) 100%);}
+.class-management-grid .class-management-card[data-status="upcoming"]{--class-progress-color:#d5a13b}.class-management-grid .class-management-card[data-status="paused"],.class-management-grid .class-management-card[data-status="cancelled"]{--class-progress-color:#cf8755}.class-management-grid .class-management-card[data-status="completed"]{--class-progress-color:#5eaa76}
+.class-management-grid .class-management-card:hover{transform:translateY(-2px);border-color:#b3cce8;box-shadow:0 15px 32px rgba(33,88,151,.12),inset 0 1px 0 #fff;}
+.class-management-card>header{padding:3px 0 12px;border-bottom:1px solid rgba(141,178,216,.3);}
+.class-management-card h2{color:#18375f;letter-spacing:-.025em;}
+.class-management-card header small{display:flex;align-items:center;gap:7px;color:#607d9d;}
+.class-management-card header small::before{content:"◷";display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:rgba(226,240,255,.88);color:#2672c8;font-size:14px;}
+.class-management-status{min-height:28px;padding:0 11px;border:1px solid rgba(131,181,229,.25);background:linear-gradient(135deg,#eef7ff,#ddecff);color:#175c9e;box-shadow:inset 0 1px 0 #fff;}
+.class-management-card[data-status="upcoming"] .class-management-status{background:linear-gradient(135deg,#fff8e7,#ffedc4);border-color:#f5d797;color:#94600a;}
+.class-management-card[data-status="paused"] .class-management-status{background:linear-gradient(135deg,#fff4e8,#ffe4ce);border-color:#f3ceb0;color:#a4551d;}
+.class-management-card[data-status="completed"] .class-management-status{background:linear-gradient(135deg,#eff9f3,#dff3e7);border-color:#c4e6d1;color:#267647;}
+.class-management-card-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}
+.class-management-card-meta small{flex:1;min-width:0;}
+.class-delivery-mode-badge{display:inline-flex;align-items:center;gap:5px;flex:none;padding:4px 9px;border:1px solid #c7dcf1;border-radius:999px;background:linear-gradient(135deg,rgba(255,255,255,.94),rgba(229,242,255,.86));color:#285f96;font-size:11px;font-weight:850;line-height:1;box-shadow:inset 0 1px 0 #fff;}
+.class-delivery-mode-badge[data-mode="offline"]{border-color:#f3d2a8;background:linear-gradient(135deg,#fffaf1,#fff0d9);color:#9a5b14;}
+.class-delivery-mode-badge[data-mode="unknown"]{border-style:dashed;border-color:#d5dce6;background:#f5f7fa;color:#758397;}
+.class-management-facts{gap:0;}
+.class-management-facts p{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:baseline;gap:9px;min-width:0;min-height:0;padding:7px 9px!important;border:0;border-bottom:1px solid rgba(193,213,235,.52);border-radius:0;background:transparent;box-shadow:none;}
+.class-management-facts p:last-child{border-bottom:0;}
+.class-management-facts p b{font-size:11px;line-height:1.3;letter-spacing:0;color:#71859d;font-weight:750;}
+.class-management-facts p span{font-size:13px;line-height:1.4;color:#203f65;font-weight:800;}
+.class-management-facts p .class-level-curriculum{display:flex;align-items:center;gap:10px;min-width:0;}
+.class-management-facts p .class-level-curriculum>span{min-width:0;font-size:13px;line-height:1.35;color:#203f65;font-weight:800;overflow-wrap:anywhere;}
+.class-level-logo{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;margin:0;border-radius:12px;background:#fff0e8;color:#ff4b0b;font-size:16px;font-weight:900;line-height:1;letter-spacing:-.035em;}
+.class-level-logo.is-wide{width:48px;padding-inline:4px;box-sizing:border-box;font-size:11px;letter-spacing:-.05em;white-space:nowrap;}
+.class-management-facts p:nth-child(2) b,.class-management-facts p:nth-child(2) span{color:#2869a7;}
+.class-management-facts p:nth-child(3) b,.class-management-facts p:nth-child(3) span{color:#87611f;}
+.class-management-facts p:nth-child(4) b{color:#71859d;}
+.class-management-facts p:nth-child(4) span{color:#294b70;}
+.class-management-card:has(.class-status-menu:not([hidden])){z-index:20;}
+.class-management-card .class-status-control{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:8px 10px;border:1px solid rgba(185,207,232,.48);border-radius:11px;background:rgba(242,248,255,.56);color:#58728f;font-size:12px;font-weight:750;}
+.class-status-menu-wrap{position:relative;z-index:2;}
+.class-management-card .class-status-select{display:flex;align-items:center;justify-content:space-between;gap:18px;width:auto;min-width:154px;min-height:36px;padding:0 11px;border:1px solid #c5d8ee;border-radius:10px;background:linear-gradient(145deg,#fff,rgba(237,246,255,.9));color:#245d97;font-family:inherit;font-size:13px;font-weight:800;line-height:1.2;box-shadow:inset 0 1px 0 #fff,0 3px 8px rgba(39,88,144,.06);cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;}
+.class-management-card .class-status-select:hover,.class-management-card .class-status-select[aria-expanded="true"]{border-color:#8eb7e5;box-shadow:0 0 0 3px rgba(75,139,206,.12),inset 0 1px 0 #fff;}
+.class-management-card .class-status-select:active{transform:scale(.985);}
+.class-management-card .class-status-select[data-current-status="upcoming"]{border-color:#e7d19f;background:linear-gradient(145deg,#fffdf7,#fff7e5);color:#875d17;}
+.class-management-card .class-status-select[data-current-status="in_progress"]{border-color:#bdd4ed;background:linear-gradient(145deg,#fff,#eef6ff);color:#245e98;}
+.class-management-card .class-status-select[data-current-status="paused"]{border-color:#e6cbb4;background:linear-gradient(145deg,#fffaf6,#fff4e9);color:#94572b;}
+.class-management-card .class-status-select[data-current-status="completed"]{border-color:#c6dfce;background:linear-gradient(145deg,#fbfffc,#f0f8f2);color:#36704a;}
+.class-management-card .class-status-select svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease;}
+.class-management-card .class-status-select[aria-expanded="true"] svg{transform:rotate(180deg);}
+.class-status-menu{position:absolute;z-index:40;top:calc(100% + 8px);right:0;width:min(250px,calc(100vw - 44px));max-height:min(320px,calc(100vh - 100px));overflow:auto;padding:7px;border:1px solid rgba(158,188,220,.72);border-radius:16px;background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(239,247,255,.94));box-shadow:0 18px 44px rgba(22,50,87,.2),inset 0 1px 0 rgba(255,255,255,.98);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);}
+.class-status-menu[hidden]{display:none!important;}
+.class-status-option{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:0 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:#263d58;text-align:left;font-family:inherit;font-size:13px;font-weight:700;line-height:1.25;cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease;}
+.class-status-option:hover,.class-status-option:focus-visible{outline:none;border-color:rgba(134,175,221,.38);background:rgba(225,239,255,.85);}
+.class-status-option:active{transform:scale(.985);}
+.class-status-option.is-selected{border-color:rgba(97,153,213,.35);background:linear-gradient(110deg,rgba(222,239,255,.95),rgba(238,247,255,.86));color:#18599a;font-weight:850;box-shadow:inset 0 1px 0 rgba(255,255,255,.9);}
+.class-status-option-dot{width:9px;height:9px;flex:none;border-radius:50%;background:#8badd0;box-shadow:0 0 0 3px rgba(139,173,208,.13);}
+.class-status-option[data-status-value="upcoming"] .class-status-option-dot{background:#d9a334;box-shadow:0 0 0 3px rgba(217,163,52,.14);}
+.class-status-option[data-status-value="in_progress"] .class-status-option-dot{background:#4388d7;box-shadow:0 0 0 3px rgba(67,136,215,.14);}
+.class-status-option[data-status-value="paused"] .class-status-option-dot{background:#cf8755;box-shadow:0 0 0 3px rgba(207,135,85,.14);}
+.class-status-option[data-status-value="completed"] .class-status-option-dot{background:#5eaa76;box-shadow:0 0 0 3px rgba(94,170,118,.14);}
+.class-status-check{margin-left:auto;color:#2367aa;font-weight:900;}
+.class-status-native{display:none!important;}
+.class-management-card .card-actions{gap:8px;}
+.class-management-card .card-actions .btn{position:relative;min-height:40px;overflow:hidden;border-radius:11px;font-weight:800;transition:transform .17s ease,box-shadow .17s ease,filter .17s ease;}
+.class-management-card .card-actions .btn::before{content:"";position:absolute;inset:1px 1px auto;height:38%;border-radius:9px;background:linear-gradient(180deg,rgba(255,255,255,.48),rgba(255,255,255,0));pointer-events:none;}
+.class-management-card .card-actions .btn:hover{transform:translateY(-1px);filter:saturate(1.04);}
+.class-management-card .card-actions .btn:active{transform:translateY(1px) scale(.98);}
+.class-management-card .card-actions [data-action="open-class-info"]{border-color:#1d5cba;background:linear-gradient(135deg,#347de7,#1853b1);color:white;box-shadow:0 5px 12px rgba(31,94,184,.22),inset 0 1px 0 rgba(255,255,255,.45);}
+.class-management-card .card-actions [data-action="open-class-progress"]{border-color:#8fb9ea;background:linear-gradient(135deg,#f5faff,#d9eaff);color:#1e5b9e;box-shadow:0 4px 11px rgba(47,107,170,.14),inset 0 1px 0 #fff;font-weight:900;}
+.class-management-card .card-actions [data-action="open-score-class"],.class-management-card .card-actions [data-action="open-class-curriculum"]{border-color:#d5dfeb;background:rgba(255,255,255,.72);color:#667b94;box-shadow:inset 0 1px 0 rgba(255,255,255,.95);font-weight:750;}
+.class-management-card .class-management-warning{border:1px solid #f4d48f;box-shadow:inset 0 1px 0 rgba(255,255,255,.85);}
+@media(max-width:760px){.class-management-facts p{grid-template-columns:82px minmax(0,1fr);padding:7px 6px!important}.class-level-logo{width:34px;height:34px;border-radius:10px;font-size:14px}.class-level-logo.is-wide{width:42px;font-size:10px}.class-management-card .class-status-control{align-items:center;flex-direction:row}.class-management-card .class-status-select{width:auto;}}
+@media(max-width:420px){.class-management-facts p{grid-template-columns:76px minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.class-management-grid .class-management-card,.class-management-card .card-actions .btn{transition:none}.class-management-grid .class-management-card:hover,.class-management-card .card-actions .btn:hover{transform:none}}
+
+/* Curriculum cards: clearer title hierarchy and a compact, deliberate action row. */
+.curricula .curriculum-card{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto;align-items:start;gap:12px 16px;min-width:0;padding:22px;border:1px solid #e0eaf4;border-radius:20px;background:linear-gradient(145deg,#fff 10%,#fbfdff 72%,#f4f9ff);box-shadow:0 8px 22px rgba(28,69,116,.07);}
+.curricula .curriculum-card>.book{display:grid;place-items:center;width:64px;height:64px;margin:0;border-radius:19px;background:#fff0e8;color:#ff4b0b;font-size:32px;font-weight:800;}
+.curricula .curriculum-card>.curriculum-card__logo:not(.curriculum-card__logo--wide){font-size:24px;letter-spacing:-.035em;}
+.curricula .curriculum-card>.curriculum-card__logo--wide{padding:0 5px;box-sizing:border-box;font-size:14px;letter-spacing:-.045em;white-space:nowrap;}
+.curriculum-card__identity{min-width:0;align-self:center;}
+.curriculum-card__identity h2{margin:0 0 5px!important;color:#172642;font-size:22px!important;font-weight:850;letter-spacing:-.025em;line-height:1.2;overflow-wrap:anywhere;}
+.curriculum-card__identity p{display:flex;flex-wrap:wrap;align-items:center;gap:7px 10px;margin:0!important;color:#657995;font-size:14px;line-height:1.4;}
+.curriculum-card__identity p strong{color:#526b8c;font-weight:800;}
+.curriculum-card__identity p span{padding-left:10px;border-left:1px solid #dce5ef;}
+.curriculum-card__source{display:inline-flex;margin-top:12px;padding:6px 10px;border:1px solid #e4edf6;border-radius:9px;background:#f7faff;color:#5c7290;font-size:12px;font-weight:700;}
+.curricula .curriculum-card__actions{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;margin:3px 0 0;}
+.curriculum-card__actions .btn{min-width:0;min-height:46px;margin:0;padding:10px 12px;border-radius:12px;font-weight:850;line-height:1.25;}
+.curriculum-card__actions [data-action="curriculum-edit"]{border:1px solid #1c5eb3!important;background:linear-gradient(135deg,#f7fbff,#eaf4ff)!important;color:#0757a8!important;-webkit-text-fill-color:#0757a8!important;box-shadow:0 5px 12px rgba(6,75,155,.12);}
+.curriculum-card__actions [data-action="duplicate-curriculum"]{border-color:#d2deeb;background:#fff;color:#12569d;}
+.curriculum-card__actions .hold-ring{grid-column:1/-1;justify-self:end;flex:0 1 224px;width:min(100%,224px);min-width:0;min-height:48px;gap:8px;padding:5px 10px;border-color:#f1d0d0;border-radius:13px;background:#fff8f7;color:#b43c3c;}
+.curriculum-card__actions .hold-ring__visual{flex-basis:34px;width:34px;height:34px;}
+.curriculum-card__actions .hold-ring__svg{width:34px;height:34px;}
+.curriculum-card__actions .hold-ring__disc{width:27px;height:27px;}
+.curriculum-card__actions .hold-ring__trash,.curriculum-card__actions .hold-ring__check{width:16px;height:16px;}
+.curriculum-card__actions .hold-ring__text{min-width:0;text-align:left;}
+.curriculum-card__actions .hold-ring__label,.curriculum-card__actions .hold-ring__label-done{font-size:12px;}
+.curriculum-card__actions .hold-ring__hint{font-size:10px;}
+.curriculum-card__actions .hold-ring:hover{border-color:#e6aaaa;background:#fff1ef;}
+@media(max-width:760px){.curricula .curriculum-card{padding:17px;grid-template-columns:54px minmax(0,1fr);gap:10px 13px}.curricula .curriculum-card>.book{width:54px;height:54px;border-radius:16px;font-size:27px}.curricula .curriculum-card>.curriculum-card__logo:not(.curriculum-card__logo--wide){font-size:21px}.curricula .curriculum-card>.curriculum-card__logo--wide{font-size:12px}.curriculum-card__identity h2{font-size:19px!important}.curricula .curriculum-card__actions .btn{min-height:43px;padding-inline:8px;font-size:13px}.curricula .curriculum-card__actions .hold-ring{justify-self:stretch;width:100%;}}
+@media(prefers-reduced-motion:reduce){.curriculum-card__actions .btn{transition:none}}

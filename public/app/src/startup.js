@@ -1,0 +1,160 @@
+// This deliberately has no static imports.  If a browser has a stale or
+// partially cached module, the failure stays inside this try/catch instead of
+// producing a blank white page before IPU can render anything.
+const root = document.querySelector('#app');
+
+const loadingCopy = {
+  student: {
+    quotes: [
+      'Deadline còn đó, nhưng panic thì không cần. Mình vào học từng bước nhé!',
+      'IELTS 8.0 không chạy mất đâu — hôm nay mình chỉ cần tiến thêm một chút.',
+      'Mỗi bài nộp là một bước lên núi. IPU đang tìm đúng chặng cho bạn đây!'
+    ]
+  },
+  staff: {
+    quotes: [
+      'Việc nhiều cứ chia nhỏ; IPU đang xếp đúng lớp, đúng việc cho bạn đây.',
+      'Cà phê tinh thần đã pha. Mình chuẩn bị xử lý từng việc thật gọn nhé!',
+      'Hít một hơi, mở đúng màn hình, rồi chinh phục từng đầu việc. Bạn làm được!'
+    ]
+  },
+  generic: {
+    quotes: [
+      'Chờ một chút nhé — mình sắp bắt đầu rồi!',
+      'Sẵn sàng nạp thêm một chút năng lượng IPU chưa?'
+    ]
+  }
+};
+const loadingContentFor = role => role === 'student' ? loadingCopy.student : role ? loadingCopy.staff : loadingCopy.generic;
+const stopQuoteRotation = target => {
+  if (target?._ipuQuoteTimer) window.clearInterval(target._ipuQuoteTimer);
+  if (target) delete target._ipuQuoteTimer;
+};
+const loaderMarkup = quote => `<main class="ipu-login-loader" role="status" aria-live="polite"><section class="ipu-login-loader-card"><span class="ipu-login-loader-spinner" aria-hidden="true"><i></i></span><blockquote class="ipu-login-loader-quote" data-loader-quote>“${quote}”</blockquote></section></main>`;
+const renderLoader = (target, role) => {
+  stopQuoteRotation(target);
+  const quotes = loadingContentFor(role).quotes;
+  let quoteIndex = Math.floor(Math.random() * quotes.length);
+  target.innerHTML = loaderMarkup(quotes[quoteIndex]);
+  if (quotes.length > 1) {
+    target._ipuQuoteTimer = window.setInterval(() => {
+      if (!target.isConnected) return stopQuoteRotation(target);
+      quoteIndex = (quoteIndex + 1) % quotes.length;
+      const quote = target.querySelector('[data-loader-quote]');
+      if (!quote) return stopQuoteRotation(target);
+      quote.classList.add('is-changing');
+      window.setTimeout(() => {
+        if (!target.isConnected || !quote.isConnected) return;
+        quote.textContent = `“${quotes[quoteIndex]}”`;
+        quote.classList.remove('is-changing');
+      }, 180);
+    }, 5500);
+  }
+};
+const roleFromUrl = () => new URLSearchParams(window.location.search).get('role');
+const renderBootLoading = role => {
+  renderLoader(root, role);
+  root.setAttribute('aria-busy', 'true');
+};
+renderBootLoading(roleFromUrl());
+window.ipuShowLoginLoading = role => {
+  let overlay = document.querySelector('#ipu-login-loading-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'ipu-login-loading-overlay';
+    overlay.className = 'ipu-login-loading-overlay';
+    document.body.append(overlay);
+  }
+  renderLoader(overlay, role);
+};
+window.ipuHideLoginLoading = () => {
+  const overlay = document.querySelector('#ipu-login-loading-overlay');
+  stopQuoteRotation(overlay);
+  overlay?.remove();
+};
+
+const renderBootError = error => {
+  stopQuoteRotation(root);
+  console.error('IPU startup error:', error);
+  const detail = error instanceof Error ? error.message : String(error || 'Unknown startup error');
+  root.innerHTML = `<main class="login-shell"><section class="login-card"><p class="eyebrow">IPU / KẾT NỐI</p><h1>IPU chưa thể mở</h1><p>Trang vừa gặp lỗi khi khởi động. Dữ liệu của bạn vẫn an toàn trên IPU.</p><p class="muted" style="font-size:.8rem;word-break:break-word">${detail.replace(/[<>&]/g, char => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[char]))}</p><button class="btn primary" type="button" id="ipu-retry">Tải lại trang</button></section></main>`;
+  root.setAttribute('aria-busy', 'false');
+  document.querySelector('#ipu-retry')?.addEventListener('click', () => window.location.reload());
+};
+
+try {
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.scrollTo(0, 0);
+
+  const [prototypeModule, certificateModule, authModule] = await Promise.all([
+    import('./prototype.js?v=204'),
+    import('./certificate.js?v=11'),
+    import('./supabase-auth.js?v=18'),
+  ]);
+  const { createPrototype } = prototypeModule;
+  const { drawCertificate, downloadCertificate } = certificateModule;
+  const { createIpuAuthBridge } = authModule;
+  const authBridge = await createIpuAuthBridge();
+  const authenticatedAccount = await authBridge.restoreSession?.();
+  if (authenticatedAccount) renderBootLoading(authenticatedAccount.role);
+  const liveDomainData = authenticatedAccount ? await authBridge.loadDomainData?.(authenticatedAccount) : null;
+  stopQuoteRotation(root);
+  createPrototype(root, { drawCertificate, downloadCertificate }, authBridge, authenticatedAccount, liveDomainData);
+  root.setAttribute('aria-busy', 'false');
+
+  if (authenticatedAccount) {
+    let refreshTimer = null;
+    let refreshInFlight = false;
+    let refreshPending = false;
+    const runRefresh = async () => {
+      if (refreshInFlight) {
+        // Keep the latest server state request instead of dropping Realtime
+        // events that arrive while the previous snapshot is still loading.
+        refreshPending = true;
+        return;
+      }
+      refreshInFlight = true;
+      try { await window.ipuReloadLiveData?.({ renderView:Boolean(window.ipuShouldRenderRealtime?.()) }); }
+      catch { /* The next Realtime event, poll, or tab-focus retries. */ }
+      finally {
+        refreshInFlight = false;
+        if (refreshPending) {
+          refreshPending = false;
+          refreshFromSupabase();
+        }
+      }
+    };
+    const refreshFromSupabase = () => {
+      if (refreshInFlight) {
+        refreshPending = true;
+        return;
+      }
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(runRefresh, 180);
+    };
+    const refreshFromPoll = () => {
+      // A poll is only a fallback. Do not queue another full-domain read when
+      // a slow snapshot is already running; Realtime events remain queued.
+      if (!refreshInFlight) refreshFromSupabase();
+    };
+    const unsubscribe = authBridge.subscribeDomainChanges?.(refreshFromSupabase);
+    // Keep the teacher inbox fresh even if this project's Postgres publication
+    // is not emitting Realtime events. The short poll runs only in visible tabs;
+    // Realtime still refreshes immediately when it is available.
+    const livePoll = window.setInterval(() => {
+      if (!document.hidden && window.ipuShouldRenderRealtime?.()) refreshFromPoll();
+    }, 10000);
+    const refreshWhenVisible = () => {
+      if (!document.hidden && window.ipuShouldRenderRealtime?.()) refreshFromPoll();
+    };
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    window.addEventListener('pagehide', () => {
+      window.clearInterval(livePoll);
+      window.clearTimeout(refreshTimer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      unsubscribe?.();
+    }, { once:true });
+  }
+} catch (error) {
+  renderBootError(error);
+}

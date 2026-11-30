@@ -1,0 +1,105 @@
+/* Flight-style date selection shared by teacher leave and advisor calendars. */
+.leave-page-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(290px,.9fr);align-items:start;gap:18px}
+.leave-form,.advisor-calendar-card,.holiday-history{border:1px solid rgba(255,255,255,.86)!important;border-radius:22px!important;background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(245,249,255,.9))!important;box-shadow:0 14px 34px rgba(30,66,108,.08),inset 0 1px 0 #fff!important;backdrop-filter:blur(18px) saturate(1.18);-webkit-backdrop-filter:blur(18px) saturate(1.18)}
+.leave-form{display:grid;gap:16px;padding:22px!important}
+.leave-form-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.leave-form-heading h2{margin:3px 0 0;color:#172b4b;font-size:20px}
+.leave-role-chip,.leave-history-count{display:inline-flex;align-items:center;min-height:30px;padding:0 11px;border:1px solid #d3e3f5;border-radius:999px;color:#285a91;background:linear-gradient(135deg,#f4f9ff,#eaf3ff);font-size:12px;font-weight:800}
+.leave-calendar-picker{position:relative;min-width:0;padding:16px;border:1px solid rgba(192,214,239,.9);border-radius:18px;background:linear-gradient(150deg,rgba(255,255,255,.9),rgba(239,247,255,.82));box-shadow:0 8px 20px rgba(36,78,124,.07),inset 0 1px 0 #fff}
+.leave-mode-toggle{display:flex;gap:4px;padding:4px;border:1px solid rgba(177,204,236,.84);border-radius:14px;background:rgba(228,239,253,.72);box-shadow:inset 0 1px 3px rgba(32,70,119,.08)}
+.leave-mode-toggle button{flex:1;min-height:38px;padding:7px 12px;border:1px solid transparent;border-radius:10px;color:#58718f;background:transparent;font:inherit;font-size:12px;font-weight:800;cursor:pointer;transition:transform .18s ease,color .18s ease,background .18s ease,box-shadow .18s ease}
+.leave-mode-toggle button:hover{color:#174f9d;background:rgba(255,255,255,.6)}
+.leave-mode-toggle button.is-active{border-color:rgba(255,255,255,.88);color:#fff;background:linear-gradient(145deg,#4b8bf4,#1c59bf);box-shadow:0 4px 11px rgba(38,99,198,.24),inset 0 1px 0 rgba(255,255,255,.3)}
+.leave-mode-toggle button:focus-visible{outline:3px solid rgba(63,129,221,.35);outline-offset:2px}
+.leave-calendar-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;margin-bottom:13px;padding:10px 12px;border:1px solid rgba(207,224,244,.8);border-radius:13px;background:rgba(255,255,255,.72)}
+.leave-calendar-caption{color:#7388a3;font-size:10px;font-weight:900;letter-spacing:.11em}
+.leave-calendar-summary p{margin:3px 0 0;color:#314966;font-size:13px;line-height:1.45}
+.leave-calendar-summary p b{color:#174f9d}
+.leave-today-link{flex:0 0 auto;padding:7px 10px;border:1px solid #c8dcf5;border-radius:999px;color:#1754a0;background:rgba(255,255,255,.85);font-size:12px;font-weight:800;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.leave-today-link:hover{transform:translateY(-1px);background:#fff;box-shadow:0 5px 14px rgba(26,79,143,.12)}
+.leave-calendar-head{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;margin:0 0 10px}
+.leave-calendar-head h3{margin:0;text-align:center;color:#1a3152;font-size:16px;font-weight:900;text-transform:capitalize}
+.leave-month-arrow{display:grid;width:34px;height:34px;place-items:center;border:1px solid #dae6f3;border-radius:11px;color:#365e8a;background:rgba(255,255,255,.8);font-size:22px;line-height:1;cursor:pointer;transition:transform .18s ease,background .18s ease,box-shadow .18s ease}
+.leave-month-arrow:hover{transform:translateY(-1px);background:#fff;box-shadow:0 4px 12px rgba(27,66,110,.1)}
+.leave-weekdays,.leave-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.leave-weekdays{margin-bottom:5px}
+.leave-weekdays span{display:grid;min-height:27px;place-items:center;color:#778aa3;font-size:10px;font-weight:900}
+.leave-calendar-day,.leave-calendar-empty{position:relative;display:grid;min-width:0;aspect-ratio:2/1;place-items:center;border:1px solid transparent;border-radius:11px}
+.leave-calendar-day{color:#314967;background:rgba(255,255,255,.76);font-size:13px;font-weight:750;cursor:pointer;transition:transform .16s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease}
+.leave-calendar-day.is-active-date{outline:3px solid rgba(45,110,206,.2);outline-offset:1px}.leave-calendar-day>i{position:absolute;right:7px;bottom:2px;color:#ff641f;font-size:17px;font-style:normal;line-height:1}
+.leave-weekdays span:last-child{border-radius:8px;color:#e95820;background:rgba(255,103,45,.1)}
+.leave-calendar-day:nth-child(7n):not(.is-selected):not(.is-in-range){color:#a44927;background:rgba(255,241,230,.8)}
+.leave-calendar-day.is-global-holiday{border-color:#f7b889;color:#a84214;background:linear-gradient(145deg,#fff0e3,#ffe0c9)}
+.leave-calendar-day.is-class-holiday{border-color:#9cc9f3;color:#14528e;background:linear-gradient(145deg,#eaf5ff,#d5eaff)}
+.leave-calendar-day.is-teacher-leave{border-color:#c5a8eb;color:#693b9d;background:linear-gradient(145deg,#f5efff,#e9dcff)}
+.leave-calendar-day.is-global-holiday.is-class-holiday{box-shadow:inset 0 0 0 2px #9cc9f3}
+.leave-calendar-day.is-global-holiday.is-teacher-leave{box-shadow:inset 0 0 0 2px #c5a8eb}
+.leave-calendar-day.is-class-holiday.is-teacher-leave{box-shadow:inset 0 0 0 2px #c5a8eb}
+.leave-calendar-day.is-global-holiday:nth-child(7n),.leave-calendar-day.is-class-holiday:nth-child(7n),.leave-calendar-day.is-teacher-leave:nth-child(7n){color:inherit}
+.leave-calendar-day:hover{z-index:1;transform:translateY(-1px);border-color:#a9c8ef;background:#fff;box-shadow:0 5px 12px rgba(32,81,141,.12)}
+.leave-calendar-day.is-today{border-color:#8eb3e5;box-shadow:inset 0 0 0 1px rgba(112,163,223,.18)}
+.leave-calendar-day.is-today::after{position:absolute;right:4px;bottom:4px;width:4px;height:4px;border-radius:50%;background:#ff641f;content:""}
+.leave-calendar-day.is-in-range{border-radius:6px;color:#154b90;background:linear-gradient(180deg,rgba(216,234,255,.95),rgba(230,241,255,.91))}
+.leave-calendar-day.is-range-start{border-radius:11px 6px 6px 11px}
+.leave-calendar-day.is-range-end{border-radius:6px 11px 11px 6px}
+.leave-calendar-day.is-selected{z-index:1;border-color:#2869cb;color:#fff;background:linear-gradient(145deg,#4b8bf4,#1c59bf);box-shadow:0 5px 13px rgba(38,99,198,.26);font-weight:900}
+.leave-calendar-day.is-selected.is-today::after{background:#fff}
+.leave-day-class-picker{position:absolute;z-index:25;top:0;left:0;box-sizing:border-box;display:grid;width:min(360px,calc(100vw - 32px));max-height:min(52dvh,380px);gap:9px;overflow-y:auto;margin:0;padding:12px;border:1px solid #a9c9ef;border-radius:14px;background:linear-gradient(145deg,#f7fbff,#eaf4ff);box-shadow:0 12px 28px rgba(32,81,141,.2);animation:leave-picker-in .16s ease-out}.leave-day-class-picker>header{display:flex;align-items:center;justify-content:space-between;gap:10px}.leave-day-class-picker>header>div{display:grid;gap:3px}.leave-day-class-picker>header b{color:#173e70;font-size:13px}.leave-day-class-picker>header small{color:#71849b;font-size:11px}.leave-day-class-picker>header button{width:29px;height:29px;border:1px solid #d0dfef;border-radius:9px;color:#526d8b;background:#fff;font-size:19px;line-height:1;cursor:pointer}.leave-day-class-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;max-height:210px;overflow:auto}.leave-day-class-group{display:grid;align-content:start;gap:5px;padding:8px;border:1px solid #dce9f6;border-radius:11px;background:rgba(255,255,255,.76)}.leave-day-class-group>b{color:#205b9a;font-size:11px;font-weight:900}.leave-day-class-group label{display:flex;align-items:center;gap:7px;min-height:30px;padding:5px 6px;border-radius:8px;color:#314c69;font-size:11px;font-weight:750;cursor:pointer}.leave-day-class-group label:hover{background:#edf5ff}.leave-day-class-group input{width:15px;height:15px;flex:none;accent-color:#2467c6}.leave-day-class-picker>footer{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#637b96;font-size:11px;font-weight:800}.leave-day-class-picker>footer button{padding:5px 8px;border:1px solid #f0c4b6;border-radius:8px;color:#a7472c;background:#fff6f2;font:inherit;font-size:11px;font-weight:800;cursor:pointer}.leave-day-class-empty{margin:0;padding:12px;border:1px dashed #cfdeed;border-radius:10px;color:#71849b;background:rgba(255,255,255,.64);font-size:12px;text-align:center}@keyframes leave-picker-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.leave-calendar-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;color:#6e8199;font-size:11px}
+.leave-calendar-legend span{display:inline-flex;align-items:center;gap:6px}
+.leave-calendar-legend i{width:9px;height:9px;border:1px solid #8eb3e5;border-radius:50%;background:#fff}
+.leave-calendar-legend .range-dot{border-color:#3975d2;background:#3975d2}
+.leave-calendar-legend .global-holiday-dot{border-color:#ef874e;background:#ffdfc6}
+.leave-calendar-legend .class-holiday-dot{border-color:#6aa4dc;background:#d8ebff}
+.leave-calendar-legend .teacher-leave-dot{border-color:#a37bce;background:#eadfff}
+.leave-calendar-native{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;clip-path:inset(50%)!important}
+.leave-note-field{display:grid;gap:7px;color:#263c59;font-size:13px;font-weight:800}
+.leave-note-field input,.advisor-calendar-card input:not([type="date"]),.advisor-calendar-card select{min-height:43px;padding:0 12px;border:1px solid #cfdded;border-radius:12px;color:#243a58;background:rgba(255,255,255,.84);outline:none;transition:border-color .18s ease,box-shadow .18s ease}
+.leave-note-field input:focus,.advisor-calendar-card input:focus{border-color:#6d9cdd;box-shadow:0 0 0 4px rgba(57,116,195,.12)}
+.leave-impact{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #d9e7f5;border-radius:14px;background:rgba(242,248,255,.78)}
+.leave-impact-icon{display:grid;width:30px;height:30px;flex:0 0 30px;place-items:center;border-radius:10px;color:#2362b1;background:#e4efff;font-size:19px}
+.leave-impact b{color:#294767;font-size:12px}
+.leave-impact p{margin:3px 0 0;color:#71839a;font-size:12px;line-height:1.45}
+.leave-form-actions{display:flex;justify-content:flex-end}
+.leave-form-actions .btn{min-height:44px;padding-inline:19px}
+.holiday-history{padding:22px!important}
+.holiday-history .leave-form-heading{margin-bottom:13px}
+.leave-empty-state{display:grid;justify-items:center;gap:7px;padding:30px 14px;border:1px dashed #c9d9eb;border-radius:16px;color:#7487a0;background:rgba(248,251,255,.72);text-align:center}
+.leave-empty-state>span{display:grid;width:42px;height:42px;place-items:center;border:1px solid #d8e6f5;border-radius:14px;color:#356fae;background:#edf5ff;font-size:21px}
+.leave-empty-state b{color:#395570;font-size:13px}
+.leave-empty-state p{max-width:260px;margin:0;font-size:12px;line-height:1.5}
+.holiday-list{display:grid;gap:9px}
+.holiday-list>div{display:grid;gap:5px;padding:12px 13px;border:1px solid #dce8f5;border-radius:14px;background:rgba(255,255,255,.76)}
+.holiday-list>div b{color:#294767;font-size:13px}
+.holiday-list>div span{color:#6e829b;font-size:12px;line-height:1.5}
+.advisor-calendar-card{display:grid;align-content:start;gap:12px;padding:20px!important}
+.advisor-calendar-card:has(#class-holiday-teacher){grid-template-columns:repeat(2,minmax(0,1fr))}
+.advisor-calendar-card:has(#class-holiday-teacher)>:not(label:has(#class-holiday-teacher)):not(label:has(#class-holiday-search)){grid-column:1/-1}
+.advisor-calendar-card>label:has(#class-holiday-teacher){grid-column:1}
+.advisor-calendar-card>label:has(#class-holiday-search){grid-column:2}
+.advisor-calendar-card>h2{margin:0;color:#1b3151;font-size:19px}
+.advisor-calendar-card>p{margin:-5px 0 0;line-height:1.5}
+.advisor-calendar-card>label,.holiday-exception-search>label{display:grid;gap:6px;color:#2b415f;font-size:12px;font-weight:800}
+.advisor-calendar-card .leave-calendar-picker{padding:12px}
+.advisor-calendar-card .leave-calendar-summary{margin-bottom:8px;padding:8px 9px}
+.advisor-calendar-card .leave-calendar-days{gap:3px}
+.advisor-calendar-card .leave-weekdays{gap:3px}
+.advisor-calendar-card .leave-calendar-day,.advisor-calendar-card .leave-calendar-empty{border-radius:9px;font-size:12px}
+.advisor-calendar-card .holiday-exception-search{display:grid;gap:9px}
+.advisor-calendar-card .holiday-class-option{margin:2px 5px 2px 0}
+.advisor-calendar-card .holiday-selected{display:flex;flex-wrap:wrap;gap:5px}
+.class-holiday-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:150px;overflow:auto;padding:2px}
+.class-holiday-results .holiday-class-option{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:8px 10px;border:1px solid #d4e4f4;border-radius:11px;color:#28527e;background:linear-gradient(145deg,#fafdff,#edf6ff);text-align:left;cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease,background .16s ease}
+.class-holiday-results .holiday-class-option:hover{transform:translateY(-1px);border-color:#8cb7e2;box-shadow:0 4px 12px rgba(35,85,140,.1)}
+.class-holiday-results .holiday-class-option.is-selected{border-color:#5795d1;color:#124d88;background:linear-gradient(140deg,#e6f4ff,#cfe8fc);box-shadow:inset 0 0 0 1px rgba(71,139,201,.2),0 4px 12px rgba(35,85,140,.12)}
+.class-holiday-results .holiday-class-option small{color:#7389a3;font-size:10px;white-space:nowrap}
+.class-holiday-empty{grid-column:1/-1;padding:8px 4px;color:#8292a6;font-size:12px}
+.selected-class-holiday{padding:8px 10px;border:1px solid #c9e2d5;border-radius:11px;color:#2c6848;background:rgba(233,249,241,.76);font-size:12px}
+.selected-class-holiday.is-empty{border-color:#d9e4f0;color:#7a8da4;background:rgba(246,249,253,.8)}
+.advisor-calendar-card .btn{justify-self:start}
+.calendar-grid{align-items:start}
+@media(max-width:980px){.leave-page-grid{grid-template-columns:1fr}.calendar-grid.two{grid-template-columns:1fr}}
+@media(max-width:520px){.leave-form,.holiday-history,.advisor-calendar-card{padding:16px!important;border-radius:18px!important}.leave-calendar-picker{padding:11px}.leave-weekdays,.leave-calendar-days{gap:3px}.leave-calendar-day,.leave-calendar-empty{border-radius:9px;font-size:12px}.leave-calendar-summary p{font-size:12px}.leave-calendar-legend{gap:8px;font-size:10px}.class-holiday-results{grid-template-columns:1fr;max-height:132px}}
+@media(max-width:640px){.advisor-calendar-card:has(#class-holiday-teacher)>label:has(#class-holiday-teacher),.advisor-calendar-card:has(#class-holiday-teacher)>label:has(#class-holiday-search){grid-column:1/-1}}
+@media(max-width:420px){.leave-mode-toggle{flex-direction:column}.leave-mode-toggle button{flex:none;width:100%}}
+@media(prefers-reduced-motion:reduce){.leave-today-link,.leave-month-arrow,.leave-calendar-day,.leave-note-field input,.advisor-calendar-card input{transition:none!important}}

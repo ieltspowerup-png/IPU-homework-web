@@ -1,0 +1,19 @@
+.sidebar-help{margin-top:10px!important;border-top:1px dashed #d7e2ef!important;padding-top:12px!important;color:#0757a7!important}
+.sidebar-help i{color:#0757a7!important}
+.ipu-tour-overlay{position:fixed;z-index:5000;inset:0;pointer-events:none}
+.ipu-guide-shade{position:fixed;z-index:0;background:rgb(8 20 38 / 76%);pointer-events:none;transition:all .18s ease-out}
+.ipu-guide-spotlight{position:fixed;z-index:1;border:2px solid #ff6a2a;border-radius:12px;box-shadow:0 0 0 3px rgb(255 255 255 / 92%),0 0 28px rgb(255 106 42 / 48%);pointer-events:none;transition:all .18s ease-out}
+.ipu-tour-card{position:fixed;z-index:2;width:min(420px,calc(100vw - 32px));max-height:min(280px,calc(100dvh - 32px));overflow:auto;padding:18px 20px 14px;border:1px solid #cfe0f2;border-top:4px solid #ff4b0b;border-radius:16px;background:#fff;box-shadow:0 18px 55px rgb(4 20 43 / 32%);color:#1d3557;pointer-events:auto}
+.ipu-tour-card__top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ipu-tour-card__eyebrow{display:block;color:#ff4b0b;font-size:10px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+.ipu-tour-card__counter{display:block;margin-top:4px;color:#7286a1;font-size:10px;font-weight:850;letter-spacing:.04em}
+.ipu-tour-card__close{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:9px;background:#edf4fc;color:#52708f;font-size:22px;line-height:1;cursor:pointer}
+.ipu-tour-card h2{margin:8px 0 6px;color:#173c70;font-size:19px;line-height:1.25}
+.ipu-tour-card__body{margin:0;color:#465f7c;font-size:14px;line-height:1.6}
+.ipu-guide__footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding-top:11px;border-top:1px solid #e5edf6;color:#7b8da4;font-size:10px}
+.ipu-guide__footer button{min-height:35px;padding:7px 11px;border:1px solid #d5e1ef;border-radius:9px;background:#fff;color:#536b88;font-size:12px;font-weight:800;cursor:pointer}
+.ipu-guide__footer button:disabled{opacity:.42;cursor:not-allowed}
+.ipu-guide__footer .ipu-tour-next{border-color:#0757a7;background:linear-gradient(135deg,#2e75d3,#0757a7);color:white}
+.ipu-tour-card button:focus-visible{outline:3px solid #ff9d66;outline-offset:2px}
+@media(max-width:600px){.sidebar-help{margin-top:0!important;border-top:0!important;border-left:1px dashed #d7e2ef!important;padding:8px 9px!important}.ipu-tour-card{padding:15px 15px 12px}.ipu-tour-card h2{font-size:17px}.ipu-tour-card__body{font-size:13px}.ipu-guide__footer span{max-width:105px;text-align:center}}
+@media(prefers-reduced-motion:reduce){.ipu-guide-shade,.ipu-guide-spotlight{transition:none}}

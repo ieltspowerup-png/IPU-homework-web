@@ -1,0 +1,33 @@
+.crm-create-student-body {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.crm-create-student-body > .crm-create-student-section:first-child,
+.crm-create-student-body > .crm-create-student-login,
+.crm-create-student-body > .crm-create-student-fee {
+  grid-column: 1 / -1;
+}
+
+.crm-create-student-grid > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.crm-create-student-grid > label > b {
+  color: #ff4b0b;
+  font-weight: 900;
+}
+
+.crm-create-student-grid > label > input,
+.crm-create-student-grid > label > select {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .crm-create-student-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
