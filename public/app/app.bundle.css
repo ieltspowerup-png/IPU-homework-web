@@ -7296,3 +7296,49 @@ html[data-ipu-role="academic"] #modal-root .modal-close > svg {
   .crm-table select { width: 100%; }
 }
 
+/* Sổ tay học viên, vòng 3: chip hạn/trạng thái (D3-A), nút tròn (D4-D), chip đếm buổi (D5-D),
+   hiệu ứng: chuyển buổi trượt (E1-B), thẻ bài trượt lên (E2-C), mở bài trượt từ phải (E3-C),
+   xung tròn khi chọn buổi (E4-D), dấu ✓ vẽ khi nộp xong (E5-A). */
+.nb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;min-width:0}
+.nb-chips .nb-chip{display:inline-flex;align-items:center;gap:5px;min-height:24px;max-width:100%;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:800;line-height:1.25;letter-spacing:0;text-transform:none;white-space:normal;border:1px solid transparent}
+.nb-chips .nb-chip.nb-chip--ok{background:#e8f1fc;color:#064b9b}
+.nb-chips .nb-chip.nb-chip--soon{background:#fff3cf;color:#7a4e00;border-color:#e3b341}
+.nb-chips .nb-chip.nb-chip--late{background:#c62828;color:#fff;border-color:#c62828}
+.nb-chips .nb-chip.nb-chip--done{background:#e2f5e9;color:#14663f}
+.nb-chips .nb-chip.nb-chip--none{background:#eef2f7;color:#33465e;border-color:#c5d2e3}
+.nb-chips .nb-chip.nb-chip--plain{background:transparent;color:#5b6b82;border-color:#d6deea}
+.nb-chips .nb-chip span{color:inherit;font:inherit;letter-spacing:inherit;text-transform:none}
+.nb-check{width:14px;height:14px;flex:none}
+.nb-chips--head{align-self:center}
+.notebook-page-head .nb-chips .nb-chip{font-size:13px}
+.notebook-assignment.has-round{grid-template-columns:minmax(0,1fr) 44px;align-items:center}
+.notebook-assignment.has-round .notebook-assignment__actions{display:grid;place-items:center}
+.notebook-task-link--round{box-sizing:border-box;width:44px;height:44px;min-width:44px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:900;line-height:1}
+.notebook-task-link--round:focus-visible{outline:3px solid rgba(31,110,214,.45);outline-offset:2px}
+.notebook-assignment__top{min-width:0}
+/* E1-B: trang mới trượt vào theo hướng chuyển buổi, 220ms */
+.learning-notebook.is-arriving .learning-notebook__page{animation:nb-slide-in .22s cubic-bezier(.2,.75,.25,1) both;clip-path:none;will-change:transform,opacity}
+@keyframes nb-slide-in{from{opacity:0;transform:translateX(calc(var(--nb-dir,1)*40px))}to{opacity:1;transform:none}}
+/* E2-C: các bài trượt lên 16px, 260ms, nối nhau 70ms */
+.learning-notebook.is-arriving .notebook-assignment{animation:nb-rise .26s cubic-bezier(.2,.75,.25,1) both}
+.learning-notebook.is-arriving .notebook-assignment:nth-child(2){animation-delay:70ms}
+.learning-notebook.is-arriving .notebook-assignment:nth-child(3){animation-delay:140ms}
+.learning-notebook.is-arriving .notebook-assignment:nth-child(4){animation-delay:210ms}
+.learning-notebook.is-arriving .notebook-assignment:nth-child(n+5){animation-delay:280ms}
+@keyframes nb-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+/* E3-C: bài mở ra trượt từ phải 260ms */
+.notebook-inline-task{animation:nb-open-right .26s cubic-bezier(.2,.75,.25,1) both}
+@keyframes nb-open-right{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
+/* E4-D: xung tròn khi chọn buổi (thay làn sóng) */
+.notebook-bookmark.is-pulse{animation:nb-pulse .45s ease-out}
+@keyframes nb-pulse{from{box-shadow:0 0 0 0 rgba(6,75,155,.5)}to{box-shadow:0 0 0 7px rgba(6,75,155,0)}}
+/* E5-A: dấu ✓ vẽ 400ms + nền xanh nháy khi vừa nộp xong */
+.notebook-assignment.is-just-done{animation:nb-flash .7s ease both}
+.notebook-assignment.is-just-done .nb-check path{stroke-dasharray:24;stroke-dashoffset:24;animation:nb-draw .4s ease-out .1s forwards}
+@keyframes nb-flash{from{background:#c9eed7}to{background:#effaf2}}
+@keyframes nb-draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){
+ .learning-notebook.is-arriving .learning-notebook__page,.learning-notebook.is-arriving .notebook-assignment,.notebook-inline-task,.notebook-bookmark.is-pulse,.notebook-assignment.is-just-done,.notebook-assignment.is-just-done .nb-check path{animation:none!important}
+ .notebook-assignment.is-just-done .nb-check path{stroke-dashoffset:0}
+}
+

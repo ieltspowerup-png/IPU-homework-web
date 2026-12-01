@@ -3933,6 +3933,34 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if(state.studentExtraViewing){const task=mine.find(item=>item.id===state.studentExtraViewing),versions=task?submissionVersionsFor(studentId,task,classId):[],version=versions[0];if(task&&version)return `<section class="student-extra-detail"><button class="plain" data-action="back-student-extra-inbox">← Hòm thư bài nộp thêm</button><p class="eyebrow">${escape(skill[task.type]?.label||'BÀI NỘP THÊM')}</p><h2>${escape(task.title)}</h2>${version.promptText?`<article><b>${task.type==='wt2'?'Đề bài':task.type==='speaking'?'Câu hỏi Speaking':'Ghi chú'}</b><p>${escape(version.promptText)}</p></article>`:''}${task.type==='wt1'?`<div class="student-extra-detail-images">${version.signedExtraImages.map((item,index)=>item.url?`<button data-action="zoom-student-extra-url" data-url="${escape(item.url)}"><img src="${escape(item.url)}" alt="Ảnh bài nộp ${index+1}"></button>`:'').join('')}</div>`:''}${version.text?`<article class="student-extra-answer"><b>Bài viết</b><div>${version.text}</div></article>`:''}${version.submittedVideoUrl?`<a class="btn outline" href="${escape(version.submittedVideoUrl)}" target="_blank" rel="noopener">Mở video đã gửi ↗</a>`:''}<p class="student-extra-sent">Đã gửi ${escape(versionDate(version.submittedAt))} · Không thể sửa phiên bản đã gửi; bạn có thể tạo bài mới nếu cần bổ sung.</p></section>`;}
     return `<section class="student-extra-inbox"><header><div><span class="eyebrow">KHÔNG GẮN VỚI BUỔI HỌC</span><h2>Hòm thư nộp bài thêm</h2>${studentExtraCountPills(studentId,classId)}</div><button type="button" class="btn primary" data-action="new-student-extra">＋ Tạo bài nộp</button></header>${state.studentExtraCompose?studentExtraComposer():`<div class="student-extra-list">${mine.map(task=>{const status=submissionStatusFor(studentId,task,classId),latest=submissionVersionsFor(studentId,task,classId)[0],marked=Boolean(markingStatusFor(studentId,task.id,classId));return `<article class="student-extra-item--${escape(task.type)}"><span class="student-extra-kind is-${escape(task.type)}">${escape(skill[task.type]?.label||task.type)}</span><b>${escape(task.title)}</b><small>${latest?`Đã gửi ${escape(versionDate(latest.submittedAt))}`:'Chưa gửi'}${marked?' · Đã có feedback':''}</small><button class="plain" data-action="view-student-extra" data-id="${escape(task.id)}">${status==='submitted'?'Xem bài đã gửi':'Mở bài'} →</button></article>`;}).join('')||`<div class="student-extra-empty"><span>✦</span><b>Chưa có bài nộp thêm</b><p>Bắt đầu bằng cách tạo Writing hoặc Speaking để Giáo viên chấm riêng.</p><button class="btn outline" data-action="new-student-extra">Tạo bài đầu tiên</button></div>`}</div>`}</section>`;
   };
+  const nbCheckSvg='<svg class="nb-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  // Sổ tay chỉ để nộp bài: hạn nộp là chip có chữ ("Còn 2 ngày", "Trễ 3 ngày"), không dựa vào màu.
+  const notebookDueInfo=(dueTimestamp,done)=>{
+    const due=dueTimestamp?new Date(dueTimestamp):null;if(!due||!Number.isFinite(due.getTime()))return null;
+    const text=new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}).format(due),diff=due.getTime()-Date.now(),day=864e5;
+    if(done)return {tone:'plain',label:`Hạn ${text}`};
+    if(diff<0)return {tone:'late',label:`Trễ ${Math.max(1,Math.ceil(-diff/day))} ngày`,title:`Hạn nộp ${text}`};
+    if(diff<day)return {tone:'soon',label:`Hạn ${text} · Hết hạn hôm nay`};
+    const days=Math.ceil(diff/day);return {tone:days<=3?'soon':'ok',label:`Hạn ${text} · Còn ${days} ngày`};
+  };
+  const notebookTaskChips=(task,status,done,dueTimestamp)=>{
+    if(status==='not_applicable')return '<small>Không cần làm · đã hoàn thành một đề</small>';
+    const info=notebookDueInfo(dueTimestamp,done);
+    const stateChip=done?`<span class="nb-chip nb-chip--done">${nbCheckSvg}${status==='late'?'Nộp muộn':'Đã nộp'}</span>`:'<span class="nb-chip nb-chip--none"><span aria-hidden="true">○</span> Chưa nộp</span>';
+    return `<div class="nb-chips">${info?`<span class="nb-chip nb-chip--${info.tone}"${info.title?` title="${escape(info.title)}"`:''}>${info.tone==='late'?'<span aria-hidden="true">! </span>':''}${escape(info.label)}</span>`:''}${stateChip}</div>`;
+  };
+  const notebookSessionChips=(selected,studentId,classId)=>{
+    if(!selected.units.length)return '<p>Nội dung đang được cập nhật</p>';
+    let done=0,pending=0,overdue=0;
+    selected.units.forEach(unit=>{
+      const status=commitmentUnitStatusFor(studentId,unit,classId);
+      if(status==='not_applicable')return;
+      if(['submitted','late'].includes(status)){done++;return;}
+      const dues=unit.tasks.map(task=>dueFor(task,classId)).filter(due=>due&&Number.isFinite(new Date(due).getTime())).map(due=>new Date(due).getTime());
+      if(dues.length&&Math.min(...dues)<Date.now())overdue++;else pending++;
+    });
+    return `<div class="nb-chips nb-chips--head" aria-label="Tiến độ buổi này"><span class="nb-chip nb-chip--done">${nbCheckSvg}Đã nộp ${done}</span><span class="nb-chip nb-chip--none"><span aria-hidden="true">○</span> Chưa nộp ${pending}</span>${overdue?`<span class="nb-chip nb-chip--late"><span aria-hidden="true">! </span>Quá hạn ${overdue}</span>`:''}</div>`;
+  };
   course = function(){
     const classId=currentStudentClassId(),studentId=currentStudentId(),record=database.classes.find(item=>item.id===classId),sessionCount=record?.sessionCount||database.curricula[record?.curriculumId]?.sessions||42;
     const sessions=Array.from({length:sessionCount},(_,index)=>index+1),tasksForClass=classCurriculumTasks(classId).filter(task=>!task.pathwayOnly||enrollmentCategory(studentId,classId)==='learning_path');
@@ -3947,18 +3975,22 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       if(task.type==='quizlet')return `<div class="notebook-quizlet-actions">${resourceUrl?`<a class="notebook-task-link" href="${escape(resourceUrl)}" target="_blank" rel="noopener">Mở Quizlet ↗</a>`:'<span class="notebook-task-link is-unavailable" aria-disabled="true">Chưa có link Quizlet</span>'}${button(completed?'✓ Đã hoàn thành':'Đánh dấu là đã hoàn thành','complete-self-task',completed?'outline':'primary',`data-id="${escape(task.id)}" data-class-id="${escape(classId)}" ${completed?'disabled aria-pressed="true"':'aria-pressed="false"'}`)}</div>`;
       if(mode==='self_completion')return button(completed?'✓ Đã hoàn thành':'Đánh dấu là đã hoàn thành','complete-self-task',completed?'outline':'primary',`data-id="${escape(task.id)}" data-class-id="${escape(classId)}" ${completed?'disabled aria-pressed="true"':'aria-pressed="false"'}`);
       if(!task.requiresTeacherMarking&&['resource_completion'].includes(mode))return `${button(completed?'Đã hoàn thành':'Đánh dấu hoàn thành','complete-self-task','outline',`data-id="${task.id}" data-class-id="${classId}"`)}`;
-      return `<button class="notebook-task-link" data-action="open-notebook-task" data-id="${escape(task.id)}">${mode==='folder_link'?'Nộp link':mode==='document'?'Mở tài liệu':mode==='rl_score'?'Nhập điểm Read–Lis':task.type==='speaking'?'Mở bài Speaking':'Làm bài Writing'} <span>→</span></button>`;
+      {const verb=completed?'Xem lại':mode==='folder_link'?'Nộp link':mode==='document'?'Mở tài liệu':mode==='rl_score'?'Nhập điểm Read–Lis':task.type==='speaking'?'Mở bài Speaking':'Làm bài Writing',label=`${verb}: ${shortTaskTitle(task)}`;return `<button class="notebook-task-link notebook-task-link--round" data-action="open-notebook-task" data-id="${escape(task.id)}" aria-label="${escape(label)}" title="${escape(verb)}"><span aria-hidden="true">${completed?'↺':'▶'}</span></button>`;}
     };
+    const doneMemo=window.ipuNbDoneMemo||={},justDone=window.ipuNbJustDone||={},memoKey=`${studentId}:${classId}:${selected.session}`,doneNow=selected.list.filter(isComplete).map(task=>task.id);
+    if(doneMemo[memoKey])doneNow.forEach(id=>{if(!doneMemo[memoKey].includes(id))justDone[id]=Date.now();});
+    doneMemo[memoKey]=doneNow;
     const taskStrip=selected.list.map(task=>{
       const status=taskStatus(task),mode=submissionModeFor(task),group=choiceGroupMetaFor(task,classId),due=dueFor(task,classId);
       const dueTimestamp=due&&Number.isFinite(new Date(due).getTime())?new Date(due).toISOString():'';
       const dueDate=dueTimestamp?new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(dueTimestamp)):'';
       const taskKind=normalizeTaskKind(task.taskKind||task.type,task);
-      return `<article class="notebook-assignment ${task.type==='quizlet'?'is-quizlet':''} ${mode==='self_completion'?'is-self-study':''} ${group?'is-choice-option':''} ${isComplete(task)?'is-done':status==='late'?'is-late':status==='not_applicable'?'is-not-needed':''}" data-task-kind="${escape(taskKind)}"><div class="notebook-assignment__top"><div class="notebook-assignment__info">${group?`<span class="notebook-choice-label">${escape(group.label)} · Chọn 1 trong ${group.tasks.length}</span>`:`<span>${mode==='self_completion'?'Tự ôn':escape(classOverviewTaskTypeLabel(task))}</span>`}<b>${escape(shortTaskTitle(task))}</b><small>${isComplete(task)?'Đã hoàn thành':status==='late'?'Nộp muộn':status==='not_applicable'?'Không cần làm · đã hoàn thành một đề':'Chưa hoàn thành'}</small></div>${dueDate?`<div class="notebook-assignment__deadline"><span>Hạn nộp</span><time datetime="${escape(dueTimestamp)}">${escape(dueDate)}</time></div>`:''}</div><div class="notebook-assignment__actions">${taskButton(task)}</div></article>`;
+      const actionHtml=taskButton(task),isRound=actionHtml.includes('notebook-task-link--round'),isJustDone=Date.now()-(justDone[task.id]||0)<1500;
+      return `<article data-task-id="${escape(task.id)}" class="notebook-assignment ${isRound?'has-round':''} ${isJustDone?'is-just-done':''} ${task.type==='quizlet'?'is-quizlet':''} ${mode==='self_completion'?'is-self-study':''} ${group?'is-choice-option':''} ${isComplete(task)?'is-done':status==='late'?'is-late':status==='not_applicable'?'is-not-needed':''}" data-task-kind="${escape(taskKind)}"><div class="notebook-assignment__top"><div class="notebook-assignment__info">${group?`<span class="notebook-choice-label">${escape(group.label)} · Chọn 1 trong ${group.tasks.length}</span>`:`<span>${mode==='self_completion'?'Tự ôn':escape(classOverviewTaskTypeLabel(task))}</span>`}<b>${escape(shortTaskTitle(task))}</b>${notebookTaskChips(task,status,isComplete(task),dueTimestamp)}</div></div><div class="notebook-assignment__actions">${actionHtml}</div></article>`;
     }).join('')||'<p class="notebook-empty-strip">Buổi này chưa có bài tập cần thực hiện.</p>';
     const resourceButton=classResourceFolderFromLibrary(classId,false).replace('sticky-resource-row','notebook-resource-button');
     const isExtra=state.studentExtraInbox===true;
-    let markup=`<section class="notebook-course-heading"><div><p class="eyebrow">HỌC VIÊN / SỔ TAY HỌC TẬP</p><div class="notebook-course-heading__title-row"><h1>Sổ tay học tập</h1><p class="notebook-course-class-code">${escape(record?.name||'Lớp của bạn')}</p></div></div>${resourceButton}</section><section class="learning-notebook" aria-label="Sổ tay học tập"><main class="learning-notebook__page">${isExtra?studentExtraInboxPage(studentId,classId):`<header class="notebook-page-head"><div><span>BUỔI ${selected.session}</span><h2>${escape(sessionName(selected.session))}</h2></div><p>${selected.units.length?`${selected.completed}/${selected.units.length} bài đã hoàn thành`:'Nội dung đang được cập nhật'}</p></header><div class="notebook-assignment-grid">${taskStrip}</div>`}</main><aside class="learning-notebook__bookmark-rail"><form class="notebook-session-jump" data-notebook-session-jump><label for="notebook-session-input">Đi tới buổi</label><input id="notebook-session-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Nhập số" aria-label="Nhập số buổi"></form>${studentExtraButton(studentId,classId,isExtra)}<nav class="learning-notebook__bookmarks student-notebook-ring-list" aria-label="Chọn buổi học">${sessionData.map(item=>`<button type="button" class="notebook-bookmark student-notebook-ring-option is-${item.tone} ${!isExtra&&item.session===selected.session?'active':''}" data-action="select-notebook-session" data-session="${item.session}" aria-current="${!isExtra&&item.session===selected.session?'page':'false'}" aria-label="Buổi ${item.session}: ${item.completed} trên ${item.units.length} bài đã hoàn thành"><span class="student-notebook-ring-center">B${item.session}</span>${learnerSessionProgressRing(item.units,studentId,classId)}</button>`).join('')}</nav></aside></section>`;
+    let markup=`<section class="notebook-course-heading"><div><p class="eyebrow">HỌC VIÊN / SỔ TAY HỌC TẬP</p><div class="notebook-course-heading__title-row"><h1>Sổ tay học tập</h1><p class="notebook-course-class-code">${escape(record?.name||'Lớp của bạn')}</p></div></div>${resourceButton}</section><section class="learning-notebook" aria-label="Sổ tay học tập"><main class="learning-notebook__page">${isExtra?studentExtraInboxPage(studentId,classId):`<header class="notebook-page-head"><div><span>BUỔI ${selected.session}</span><h2>${escape(sessionName(selected.session))}</h2></div>${notebookSessionChips(selected,studentId,classId)}</header><div class="notebook-assignment-grid">${taskStrip}</div>`}</main><aside class="learning-notebook__bookmark-rail"><form class="notebook-session-jump" data-notebook-session-jump><label for="notebook-session-input">Đi tới buổi</label><input id="notebook-session-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Nhập số" aria-label="Nhập số buổi"></form>${studentExtraButton(studentId,classId,isExtra)}<nav class="learning-notebook__bookmarks student-notebook-ring-list" aria-label="Chọn buổi học">${sessionData.map(item=>`<button type="button" class="notebook-bookmark student-notebook-ring-option is-${item.tone} ${!isExtra&&item.session===selected.session?'active':''}" data-action="select-notebook-session" data-session="${item.session}" aria-current="${!isExtra&&item.session===selected.session?'page':'false'}" aria-label="Buổi ${item.session}: ${item.completed} trên ${item.units.length} bài đã hoàn thành"><span class="student-notebook-ring-center">B${item.session}</span>${learnerSessionProgressRing(item.units,studentId,classId)}</button>`).join('')}</nav></aside></section>`;
     return markup;
   };
   document.head.insertAdjacentHTML('beforeend','<style id="student-choice-groups">.notebook-assignment.is-choice-option{border-color:#f0d5ad;background:linear-gradient(135deg,#fffaf1,#fff)}.notebook-choice-label{display:inline-flex!important;width:max-content;margin-bottom:4px;padding:3px 8px;border-radius:999px;background:#fff0d7;color:#9b5a10!important;font-size:12px!important;font-weight:850}.notebook-assignment.is-not-needed{opacity:.66}.notebook-assignment.is-not-needed .notebook-task-link{color:#72839a;background:#f1f4f7;cursor:default}.notebook-assignment.is-not-needed .notebook-task-link:hover{transform:none}</style>');
@@ -4047,7 +4079,9 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if(trigger.dataset.action==='select-notebook-session'){
       event.preventDefault();event.stopImmediatePropagation();
       const classId=currentStudentClassId(),studentId=currentStudentId(),session=Number(trigger.dataset.session);
-      state.studentExtraInbox=false;state.studentExtraCompose=false;state.studentExtraViewing='';state.notebookTaskId='';rememberNotebookPage(studentId,classId,session);
+      state.studentExtraInbox=false;state.studentExtraCompose=false;state.studentExtraViewing='';state.notebookTaskId='';
+      document.querySelector('.learning-notebook')?.style.setProperty('--nb-dir',session>=(Number(state.notebookSession)||session)?'1':'-1');
+      rememberNotebookPage(studentId,classId,session);
       refreshLearningNotebook(true);
       return;
     }
@@ -4055,8 +4089,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       event.preventDefault();event.stopImmediatePropagation();
       const task=taskById(trigger.dataset.id);if(!task)return;
       state.notebookTaskId=task.id;
-      document.querySelector('.learning-notebook__page')?.classList.add('is-opening-task');
-      window.setTimeout(refreshLearningNotebook,120);
+      refreshLearningNotebook();
     }
   },true);
   document.addEventListener('input',event=>{
@@ -4090,7 +4123,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const classId=currentStudentClassId(),studentId=currentStudentId(),maximum=database.classes.find(item=>item.id===classId)?.sessionCount||database.curricula[database.classes.find(item=>item.id===classId)?.curriculumId]?.sessions||42;
     const session=Number(form.querySelector('input')?.value);
     if(!Number.isInteger(session)||session<1||session>maximum){form.querySelector('input')?.focus();return;}
-    state.notebookTaskId='';rememberNotebookPage(studentId,classId,session);refreshLearningNotebook(true);
+    state.notebookTaskId='';document.querySelector('.learning-notebook')?.style.setProperty('--nb-dir',session>=(Number(state.notebookSession)||session)?'1':'-1');rememberNotebookPage(studentId,classId,session);refreshLearningNotebook(true);
     requestAnimationFrame(()=>document.querySelector(`.notebook-bookmark[data-session="${session}"]`)?.scrollIntoView({block:'center',behavior:'smooth'}));
   },true);
   const refreshStudentCourseBrowser=()=>{
@@ -8385,6 +8418,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if (event.button !== 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const control = event.target.closest?.('.shell .btn.primary, .shell .btn.outline, .shell .icon-button, .shell .notification-bell, .shell .sidebar-account, .shell .notebook-bookmark, .shell .student-course-option, .shell .marking-session-option');
     if (!control || control.disabled || control.getAttribute('aria-disabled') === 'true') return;
+    if (control.matches('.notebook-bookmark')) { control.classList.remove('is-pulse'); void control.offsetWidth; control.classList.add('is-pulse'); window.setTimeout(() => control.classList.remove('is-pulse'), 480); return; }
     const bounds = control.getBoundingClientRect();
     const diameter = Math.ceil(Math.max(bounds.width, bounds.height) * 2.4);
     const ripple = document.createElement('span');
