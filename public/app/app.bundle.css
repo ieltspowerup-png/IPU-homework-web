@@ -7342,3 +7342,14 @@ html[data-ipu-role="academic"] #modal-root .modal-close > svg {
  .notebook-assignment.is-just-done .nb-check path{stroke-dashoffset:0}
 }
 
+/* L2-A: dải "Việc cần nộp" */
+.nb-need{display:grid;gap:4px;margin:0 0 16px;padding:10px 12px;border:1px solid #f0d3bd;border-radius:12px;background:#fff7f0}
+.nb-need h3{margin:0 0 2px;font-size:12.5px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;color:#8a4a1a}
+.nb-need__row{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:36px;padding:3px 6px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;color:#14253d}
+.nb-need__row:hover{background:rgba(255,255,255,.7)}
+.nb-need__row:focus-visible{outline:3px solid rgba(31,110,214,.45);outline-offset:2px}
+.nb-need__row b{flex:1;min-width:0;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-need__row small{flex:none;font-size:12.5px;font-weight:700;color:#5b6b82}
+.nb-need__row .nb-chips{margin:0;flex:none}
+.nb-need__more{margin:2px 6px 0;font-size:12.5px;font-weight:700;color:#5b6b82}
+
