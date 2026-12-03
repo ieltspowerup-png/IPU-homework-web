@@ -28,6 +28,48 @@ export function isStudentPhoneIdentifier(value) {
   return digits.length >= 9 && digits.length <= 12 && !/^hv-/i.test(String(value || '').trim());
 }
 
+// Incremental reader for large, rarely-changing tables (class_tasks,
+// curriculum_tasks). The first read downloads every row. Later reads download
+// only a light index (id + updated_at) and then fetch just the rows that are
+// new or changed, so an automatic refresh no longer re-downloads every task's
+// long instruction HTML. Rows that disappeared from the index (deleted, or no
+// longer visible under RLS) are dropped from the cache. The returned rows are
+// complete `select('*')` rows, exactly the shape the full read returned.
+export async function readRowsIncrementally(client, table, cache, { fetchBatchSize = 50 } = {}) {
+  const readAll = async () => {
+    const { data, error } = await client.from(table).select('*');
+    if (error) throw new Error(error.message || `Không tải được ${table}`);
+    return data || [];
+  };
+  const remember = rows => {
+    cache.clear();
+    rows.forEach(row => { if (row?.id != null) cache.set(row.id, row); });
+    return rows;
+  };
+  // Without a usable cache (first load, or rows without id/updated_at) fall
+  // back to the original full read.
+  if (!cache.size) return remember(await readAll());
+  const { data: index, error: indexError } = await client.from(table).select('id,updated_at');
+  if (indexError || !Array.isArray(index) || index.some(item => item?.id == null || item.updated_at == null)) {
+    return remember(await readAll());
+  }
+  const stale = index
+    .filter(item => !cache.has(item.id) || cache.get(item.id)?.updated_at !== item.updated_at)
+    .map(item => item.id);
+  const fetched = new Map();
+  for (let offset = 0; offset < stale.length; offset += fetchBatchSize) {
+    const batch = stale.slice(offset, offset + fetchBatchSize);
+    const { data, error } = await client.from(table).select('*').in('id', batch);
+    if (error) return remember(await readAll());
+    (data || []).forEach(row => fetched.set(row.id, row));
+  }
+  const liveIds = new Set(index.map(item => item.id));
+  for (const id of [...cache.keys()]) if (!liveIds.has(id)) cache.delete(id);
+  fetched.forEach((row, id) => cache.set(id, row));
+  // A row deleted between the index and the detail read is simply absent.
+  return index.map(item => cache.get(item.id)).filter(Boolean);
+}
+
 export async function createSignedUrlMap(storage, bucket, paths, expiresIn = 3600, cache = null) {
   const uniquePaths = [...new Set((paths || []).filter(path => typeof path === 'string' && path.trim()))];
   const signedUrls = new Map();
@@ -183,6 +225,10 @@ export async function createIpuAuthBridge() {
     }
     const client = await createSupabaseAuthClient(config);
     const signedStorageUrlCache = new Map();
+    // Raw rows of the two large task tables, kept per signed-in account so a
+    // later automatic refresh only downloads tasks that actually changed.
+    let taskRowCacheOwner = null;
+    const taskRowCaches = { class_tasks: new Map(), curriculum_tasks: new Map() };
     const accountForUser = async (user) => {
       if (!user) return null;
       const { data: account, error: accountError } = await client
@@ -273,10 +319,21 @@ export async function createIpuAuthBridge() {
       // tables and temporarily render an older/incomplete browser snapshot:
       // every signed-in screen starts from one complete, permission-scoped
       // read of the current domain.
+      // Task tables are the heaviest reads. Reset the cache whenever a
+      // different account signs in on this page.
+      if (taskRowCacheOwner !== (account?.id || null)) {
+        taskRowCacheOwner = account?.id || null;
+        Object.values(taskRowCaches).forEach(map => map.clear());
+      }
+      const readCurriculumTasks = () => readRowsIncrementally(client, 'curriculum_tasks', taskRowCaches.curriculum_tasks)
+        .catch(error => { throw new Error(`Không tải được dữ liệu giáo án (curriculum_tasks): ${error.message}`); });
+      // Same fail-soft behaviour as read(): a permission/network error yields
+      // an empty collection rather than breaking the whole snapshot.
+      const readClassTasks = () => readRowsIncrementally(client, 'class_tasks', taskRowCaches.class_tasks).catch(() => []);
       const readDeferred = (table, columns = '*') => read(table, columns);
       const [curricula, revisions, sessions, curriculumTasks, classes, enrollments, students, classTasks, submissions, versions, feedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents, shares, certificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, speakingFeedbackAudio, externalSubmissionReviews, classTaskProgressOverrides] = await Promise.all([
-        readCurriculumData('curricula'), readCurriculumData('curriculum_revisions'), readCurriculumData('curriculum_sessions'), readCurriculumData('curriculum_tasks'),
-        read('classes'), read('enrollments'), read('students'), read('class_tasks'), read('submissions'),
+        readCurriculumData('curricula'), readCurriculumData('curriculum_revisions'), readCurriculumData('curriculum_sessions'), readCurriculumTasks(),
+        read('classes'), read('enrollments'), read('students'), readClassTasks(), read('submissions'),
         read('submission_versions'), read('feedback'), read('feedback_comments'), read('feedback_focus_criteria'),
         readDeferred('course_scores'), readDeferred('real_exam_attempts'), read('class_calendar_entries'), readDeferred('student_crm'),
         readDeferred('fee_payments'), readDeferred('teacher_document_folders'), readDeferred('teacher_documents'), read('class_resource_shares'),
