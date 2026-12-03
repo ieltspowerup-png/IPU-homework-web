@@ -764,7 +764,9 @@
 .task-rollout-class input { accent-color:#0d62b7; }
 .task-rollout-class span { display:grid; gap:2px; }
 .task-rollout-class small { color:#708097; font-size:12px; font-weight:700; }
-.task-builder-shell { display:grid; width:100%; height:min(720px,calc(100vh - 84px)); min-height:0; grid-template-rows:auto auto minmax(0,1fr) auto; }
+.task-builder-shell { display:flex; flex-direction:column; width:100%; height:min(720px,calc(100vh - 84px)); min-height:0; }
+.task-builder-shell>.task-builder-layout { flex:1 1 auto; min-height:0; }
+.task-builder-shell>.task-builder-head,.task-builder-shell>.task-builder-footer,.task-builder-shell>p { flex:none; }
 .task-builder-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:10px; }
 .task-builder-head h2 { margin:2px 0 0; color:#14213d; }
 .task-builder-existing-note { margin:0 0 14px; padding:10px 12px; border:1px solid #b8d9fb; border-radius:10px; background:#eff8ff; color:#58708e; font-size:13px; }
@@ -2069,3 +2071,27 @@
 .version-picker-actions .hold-ring__hint{font-size:9px}
 @media(max-width:520px){.version-picker-row--link{grid-template-columns:minmax(0,1fr) 126px;gap:6px}.version-picker-row--link .version-picker-link{gap:6px;padding:9px}.version-picker-row--link .version-picker-link em{font-size:10px}}
 @media(max-width:390px){.version-picker-row--link{grid-template-columns:minmax(0,1fr)}.version-picker-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+/* ---- Giáo án: thanh Version (layout A) ---- */
+.curriculum-rollout.academic-version-bar{display:flex!important;align-items:center;justify-content:space-between;gap:16px;margin:12px 0 0!important;padding:12px 16px!important;border:1px solid #d6e4f2!important;border-radius:14px!important;background:#f5f9fe!important;flex-wrap:wrap}
+.academic-version-bar .avb-info{display:grid;gap:6px;min-width:0}
+.academic-version-bar .avb-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.academic-version-bar .avb-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;font-size:12px;font-weight:800;border:1px solid transparent}
+.academic-version-bar .avb-chip.draft{background:#fff1d6;color:#8a4b00;border-color:#8a4b00}
+.academic-version-bar .avb-chip.live{background:#e1f3e7;color:#1e6b3a;border-color:#1e6b3a}
+.academic-version-bar .avb-chip.old{background:#eef0f4;color:#475569;border-color:#94a3b8}
+.academic-version-bar .avb-usage{font-size:13px;color:#4b5b72}
+.academic-version-bar .avb-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rollout-class-option.is-disabled{opacity:.6}
+.rollout-class-option .rollout-from{display:block;margin-top:2px;color:#0d6f66;font-weight:700}
+.rollout-class-option.is-disabled .rollout-from{color:#64748b}
+.revision-in-use{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid #94a3b8;border-radius:10px;font-size:12px;font-weight:800;color:#475569;background:#eef0f4}
+.task-builder-footnote{flex:1;color:#64748b;font-size:12px;align-self:center}
+
+.rollout-choice{display:flex;align-items:flex-start;gap:10px;padding:8px 0}
+.rollout-choice>span{display:grid;gap:2px}
+.rollout-choice small{display:block;color:#64748b;font-size:12px}
+.rollout-choice>input[type=radio],.rollout-class-option>input[type=checkbox]{flex:none;width:18px!important;height:18px;min-height:0!important;margin:2px 0 0!important;padding:0!important}
+.rollout-class-option{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#modal-root label.rollout-choice,#modal-root label.rollout-class-option{display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:10px}
+#modal-root label.rollout-class-option{justify-content:space-between}
