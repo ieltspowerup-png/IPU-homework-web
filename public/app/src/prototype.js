@@ -2390,7 +2390,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       if(action==='submit-writing'){
         const editor=document.querySelector('#essay');
         const writingMethod=document.querySelector('[data-writing-submission-method]:checked')?.value||'ipu_editor';
-        if(writingMethod==='google_docs'&&['wt1','wt2'].includes(task.type)){
+        if(writingMethod==='google_docs'&&['wt1','wt2','writing'].includes(task.type)){
           const linkUrl=document.querySelector('#writing-docs-link')?.value.trim()||'';
           try{const parsed=new URL(linkUrl);if(parsed.protocol!=='https:'||parsed.hostname!=='docs.google.com'||!/^\/document\/d\/[A-Za-z0-9_-]+(?:\/|$)/.test(parsed.pathname))throw new Error();}
           catch{notify('Hãy dán link Google Docs hợp lệ dạng docs.google.com/document/d/…/edit.');document.querySelector('#writing-docs-link')?.focus();return;}
@@ -4002,7 +4002,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       const mode=submissionModeFor(task),completed=isComplete(task),notNeeded=taskStatus(task)==='not_applicable'&&Boolean(choiceGroupMetaFor(task,classId)),resourceUrl=task.resource?.url||'';
       if(notNeeded)return '<span class="notebook-task-link is-unavailable" aria-disabled="true">Không cần làm · đã hoàn thành một đề</span>';
       if(task.type==='resource'&&slidePreviewUrl(resourceUrl))return `<button class="notebook-task-link" data-action="open-notebook-task" data-id="${escape(task.id)}">Xem slide</button>`;
-      if(task.type==='quizlet')return `<div class="notebook-quizlet-actions">${resourceUrl?`<a class="notebook-task-link" href="${escape(resourceUrl)}" target="_blank" rel="noopener">Mở Quizlet <i class=ic-ext></i></a>`:'<span class="notebook-task-link is-unavailable" aria-disabled="true">Chưa có link Quizlet</span>'}${button(completed?'<i class=ic-check></i> Đã hoàn thành':'Đánh dấu là đã hoàn thành','complete-self-task',completed?'outline':'primary',`data-id="${escape(task.id)}" data-class-id="${escape(classId)}" ${completed?'disabled aria-pressed="true"':'aria-pressed="false"'}`)}</div>`;
+      if(task.type==='quizlet')return `<div class="notebook-quizlet-actions">${resourceUrl?`<a class="notebook-task-link" href="${escape(resourceUrl)}" target="_blank" rel="noopener">Mở Quizlet <i class=ic-ext></i></a>`:'<span class="notebook-task-link is-unavailable" aria-disabled="true">Chưa có link Quizlet</span>'}${button(completed?'<i class=ic-check></i> Đã hoàn thành':'Đã học xong','complete-self-task',completed?'outline':'primary',`data-id="${escape(task.id)}" data-class-id="${escape(classId)}" ${completed?'disabled aria-pressed="true"':'aria-pressed="false"'}`)}</div>`;
       if(mode==='self_completion')return button(completed?'<i class=ic-check></i> Đã hoàn thành':'Đánh dấu là đã hoàn thành','complete-self-task',completed?'outline':'primary',`data-id="${escape(task.id)}" data-class-id="${escape(classId)}" ${completed?'disabled aria-pressed="true"':'aria-pressed="false"'}`);
       if(!task.requiresTeacherMarking&&['resource_completion'].includes(mode))return `${button(completed?'Đã hoàn thành':'Đánh dấu hoàn thành','complete-self-task','outline',`data-id="${task.id}" data-class-id="${classId}"`)}`;
       {const verb=completed?'Xem lại':mode==='folder_link'?'Nộp link':mode==='document'?'Mở tài liệu':mode==='rl_score'?'Nhập điểm Read–Lis':task.type==='speaking'?'Mở bài Speaking':'Làm bài Writing',label=`${verb}: ${shortTaskTitle(task)}`;return `<button class="notebook-task-link notebook-task-link--round" data-action="open-notebook-task" data-id="${escape(task.id)}" aria-label="${escape(label)}" title="${escape(verb)}"><span aria-hidden="true">${completed?'↺':'▶'}</span></button>`;}
@@ -4295,6 +4295,8 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       // A duration checkpoint must reach IPU, not only local browser storage.
       // This makes the next learner session and the teacher's selected Version
       // agree even after refresh, navigation, or a brief connection drop.
+      // Google Docs submissions have nothing to autosave on IPU.
+      if(document.querySelector('[data-writing-submission-method]:checked')?.value==='google_docs')return;
       persistStudentWork(task,{mode:'draft',contentHtml:document.querySelector('#essay')?.innerHTML||'',elapsedSeconds:Math.floor(Number(record.elapsedSeconds)||0)}).catch(()=>{});
     },15000);
   };
@@ -7546,7 +7548,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const className=database.classes.find(item=>item.id===classId)?.name||classId;
     let view=markingWithVersionSelection(task).replace(/<b>Cô Lan<\/b>/g,`<b>${teacherName}</b>`).replace(' / WS K12',` / ${escape(className)}`);
     if(!selected||!task)return view;
-    if(['wt1','wt2'].includes(task.type)&&selected.metadata?.submissionMethod==='google_docs'){
+    if(['wt1','wt2','writing'].includes(task.type)&&selected.metadata?.submissionMethod==='google_docs'){
       const review=database.externalSubmissionReviews?.[selected.id],link=selected.submittedLinkUrl||'';
       return `<section class="external-docs-marking"><p class="eyebrow">CHẤM WRITING / ${escape(className)}</p><h1>${escape(task.title)}</h1><p><b>${escape(database.students?.[studentId]?.name||studentId)}</b> · ${studentId}</p><div class="external-docs-marking__version"><b>Version ${escape(String(selected.version))} · Nộp ${escape(versionDate(selected.submittedAt))}</b><span class="chip">Học viên nộp link Google Docs</span></div>${versions.length>1?`<nav class="external-docs-marking__versions" aria-label="Chọn version">${versions.map(version=>button(`Version ${version.version}${version.id===selected.id?' · Đang xem':''}`,'grade-submission-version','outline',`data-id="${escape(task.id)}" data-student-id="${escape(studentId)}" data-class-id="${escape(classId)}" data-version-id="${escape(version.id)}"`)).join('')}</nav>`:''}${link?`<a class="btn primary external-docs-marking__open" href="${escape(link)}" target="_blank" rel="noopener">Mở bài trên Google Docs <i class=ic-ext></i></a>`:'<p class="error">Version này chưa có link Google Docs hợp lệ.</p>'}<p>Phần chấm chữa diễn ra trong Google Docs, không xuất bản feedback trên IPU. Sau khi chấm xong, hãy cập nhật trạng thái dưới đây để học viên và thống kê biết bài đã được chấm.</p><button class="btn ${review?'outline':'primary'}" data-action="toggle-external-review" data-version-id="${escape(selected.id)}" data-task-id="${escape(task.id)}" data-student-id="${escape(studentId)}" data-class-id="${escape(classId)}">${review?'<i class=ic-check></i> Đã chấm trên Google Docs · Bỏ đánh dấu':'Đánh dấu đã chấm'}</button></section>`;
     }
@@ -8309,11 +8311,19 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   const writingWithSubmissionMethodChoice=writing;
   writing=function(task){
     const view=writingWithSubmissionMethodChoice(task);
-    if(state.role!=='student'||!task||!['wt1','wt2'].includes(task.type))return view;
-    const studentId=currentStudentId(),classId=currentStudentClassId(),versions=database.submissions?.[studentId]?.versions?.[classTaskIdFor(classId,task)]||[],latest=versions.slice().sort((a,b)=>Number(b.version)-Number(a.version))[0];
-    const method=latest?.metadata?.submissionMethod==='google_docs'?'google_docs':'ipu_editor',link=latest?.submittedLinkUrl||'';
-    const selector=`<fieldset class="writing-submission-methods" data-writing-submission-methods><legend>Cách nộp bài</legend><label><input type="radio" name="writing-submission-method" data-writing-submission-method value="ipu_editor" ${method==='ipu_editor'?'checked':''}> Viết trực tiếp trên IPU</label><label><input type="radio" name="writing-submission-method" data-writing-submission-method value="google_docs" ${method==='google_docs'?'checked':''}> Nộp link Google Docs</label></fieldset>`;
-    const linkField=`<label class="writing-docs-url-field" data-writing-docs-field ${method==='google_docs'?'':'hidden'}>Link Google Docs của bài viết<input id="writing-docs-link" type="url" inputmode="url" autocomplete="url" value="${escape(link)}" placeholder="https://docs.google.com/document/d/.../edit"><small>Chỉnh sửa bài trong Google Docs; IPU chỉ lưu link để Giáo viên mở và chấm tại Docs.</small></label>`;
+    if(state.role!=='student'||!task||!['wt1','wt2','writing'].includes(task.type))return view;
+    const studentId=currentStudentId(),classId=currentStudentClassId(),key=classTaskIdFor(classId,task),versions=database.submissions?.[studentId]?.versions?.[key]||[],latest=versions.slice().sort((a,b)=>Number(b.version)-Number(a.version))[0];
+    // From 2026-12-04 learners no longer write on IPU: Writing is submitted as a
+    // Google Docs link. The only exception is an unfinished draft already
+    // written on IPU, which can be submitted one last time.
+    const plain=html=>String(html||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
+    const draftText=plain(database.submissions?.[studentId]?.drafts?.[key]);
+    const unfinishedWebDraft=Boolean(draftText)&&(!latest||(latest.metadata?.submissionMethod!=='google_docs'&&plain(latest.text)!==draftText));
+    const method=unfinishedWebDraft?'ipu_editor':'google_docs',link=latest?.submittedLinkUrl||'';
+    const selector=unfinishedWebDraft
+      ?`<fieldset class="writing-submission-methods" data-writing-submission-methods><legend>Cách nộp bài</legend><p class="writing-docs-notice">Bạn còn một bài viết dở trên IPU: có thể nộp nốt trên IPU lần này. Từ bài sau, IPU chỉ nhận link Google Docs.</p><label><input type="radio" name="writing-submission-method" data-writing-submission-method value="ipu_editor" checked> Nộp nốt bài viết trên IPU</label><label><input type="radio" name="writing-submission-method" data-writing-submission-method value="google_docs"> Nộp link Google Docs</label></fieldset>`
+      :`<fieldset class="writing-submission-methods" data-writing-submission-methods hidden><input type="radio" name="writing-submission-method" data-writing-submission-method value="google_docs" checked></fieldset>`;
+    const linkField=`<label class="writing-docs-url-field" data-writing-docs-field ${method==='google_docs'?'':'hidden'}>Link Google Docs của bài viết<input id="writing-docs-link" type="url" inputmode="url" autocomplete="url" value="${escape(link)}" placeholder="https://docs.google.com/document/d/.../edit"><small>Viết bài trên Google Docs, bật chia sẻ "Bất kỳ ai có đường liên kết" với quyền Người nhận xét, rồi dán link vào đây.</small></label>`;
     return view.replace(/<div contenteditable="true" id="essay"/,`${selector}<div ${method==='google_docs'?'hidden ':''}contenteditable="true" id="essay"`).replace('<footer>',`${linkField}<footer>`);
   };
   const writingWithNotebookSurface=writing;
@@ -8649,7 +8659,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if(saved){saved.dataset.studentDraftStatus='';saved.classList.add('student-workspace-draft-status');saved.textContent=answer.innerText.trim()?'Nháp đã lưu trên IPU':'Chưa có nháp được lưu';}
     const main=document.createElement('section');main.className='student-workspace-main';main.append(header);if(methodChoice)main.append(methodChoice);main.append(answer);if(docsField)main.append(docsField);
     const task=taskById(submitButton?.dataset.id||saveButton?.dataset.id||(state.route==='course'?state.notebookTaskId:state.params.id)),panel=makeStudentActionPanel(task,saved,saveButton,submitButton);
-    if(docsSelected&&['wt1','wt2'].includes(task?.type)){const saveRow=panel.querySelector('[data-action="save-draft"]')?.closest('.student-workspace-action-row');if(saveRow)saveRow.hidden=true;}
+    if(docsSelected&&['wt1','wt2','writing'].includes(task?.type)){const saveRow=panel.querySelector('[data-action="save-draft"]')?.closest('.student-workspace-action-row');if(saveRow)saveRow.hidden=true;}
     const split=document.createElement('div');split.className='student-workspace-split';split.append(main,panel);editor.replaceChildren(split);
   };
   let studentDocumentDraftTimer=0;
