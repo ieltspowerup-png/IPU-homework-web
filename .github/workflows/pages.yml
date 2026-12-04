@@ -1,0 +1,55 @@
+name: Deploy IPU web lên GitHub Pages
+
+# Tự chạy mỗi khi có commit mới trên nhánh main (hoặc bấm tay trong tab Actions).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gom trang tĩnh vào _site
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "Thiếu biến SUPABASE_URL (Settings > Secrets and variables > Actions > Variables)"; exit 1; }
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Thiếu biến SUPABASE_PUBLISHABLE_KEY"; exit 1; }
+          mkdir -p _site
+          cp -R public/app _site/app
+          cp public/favicon.svg _site/favicon.svg 2>/dev/null || true
+          # Khoá publishable được thiết kế để nằm trong trình duyệt; dữ liệu vẫn do Supabase Auth + RLS bảo vệ.
+          python3 - <<'PY'
+          import json, os
+          json.dump({
+            "enabled": True, "authRequested": True, "configured": True,
+            "url": os.environ["SUPABASE_URL"],
+            "publishableKey": os.environ["SUPABASE_PUBLISHABLE_KEY"],
+          }, open("_site/app/auth-config.json", "w"))
+          PY
+          printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=app/"><title>IPU</title><a href="app/">Mở IPU</a>' > _site/index.html
+          touch _site/.nojekyll
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
