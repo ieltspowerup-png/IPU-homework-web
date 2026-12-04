@@ -147,7 +147,7 @@ body::before {
   box-shadow: 0 6px 16px rgba(23,63,112,.07);
 }
 
-.welcome-study-progress small { color: #61758d; font-size: 10px; font-weight: 850; letter-spacing: .08em; }
+.welcome-study-progress small { color: #61758d; font-size: 12px; font-weight: 850; letter-spacing: .08em; }
 .welcome-study-progress__main { display: flex; align-items: baseline; justify-content: space-between; gap: 15px; }
 .welcome-study-progress__main strong { color: #ff4b0b; font-size: 27px; font-weight: 950; white-space: nowrap; }
 .welcome-study-progress__main > span { padding: 9px 12px; border-radius: 11px; background: #064b9b; color: #fff; font-size: 12px; font-weight: 850; white-space: nowrap; }
@@ -359,7 +359,7 @@ button.welcome-study-progress:focus-visible { outline: 3px solid #ffad73; outlin
 
 .shell .sidebar-account .account-meta small {
   margin-top: 1px;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.15;
   color: rgb(255 255 255 / 78%);
 }

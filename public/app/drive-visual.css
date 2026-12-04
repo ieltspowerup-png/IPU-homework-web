@@ -52,7 +52,7 @@
 .teacher-drive__section { display: grid; gap: 8px; }
 .teacher-drive__label { padding: 2px 2px 1px; color: #203f63; }
 .teacher-drive__label b { font-size: 14px; }
-.teacher-drive__label span { color: #8292a5; font-size: 11px; }
+.teacher-drive__label span { color: #8292a5; font-size: 12px; }
 .teacher-drive__items { gap: 10px; }
 .teacher-drive__items.is-grid { grid-template-columns: repeat(auto-fill,minmax(205px,1fr)); }
 .teacher-drive-item { border-color: #dce6f0; border-radius: 13px; background: #fff; }
@@ -64,13 +64,13 @@
 .teacher-drive-item__open { padding-right: 37px; }
 .teacher-drive-item__open span { align-content: start; gap: 3px; }
 .teacher-drive-item__open b { color: #213b5c; font-size: 13px; }
-.teacher-drive-item__open small { color: #778ba2; font-size: 11px; }
+.teacher-drive-item__open small { color: #778ba2; font-size: 12px; }
 .teacher-drive-item__open em,.teacher-drive-item__open time { display: none; }
 .teacher-drive__items.is-list .teacher-drive-item__open span { grid-template-columns: minmax(200px,1fr) 140px 120px 110px; gap: 12px; }
 .teacher-drive__items.is-list .teacher-drive-item__open small { display: none; }
-.teacher-drive__items.is-list .teacher-drive-item__open em,.teacher-drive__items.is-list .teacher-drive-item__open time { display: block; color: #7489a0; font-size: 11px; font-style: normal; font-weight: 650; }
+.teacher-drive__items.is-list .teacher-drive-item__open em,.teacher-drive__items.is-list .teacher-drive-item__open time { display: block; color: #7489a0; font-size: 12px; font-style: normal; font-weight: 650; }
 .teacher-drive__items.is-list .teacher-drive-item__open .teacher-drive-kind { color: #245c91; }
-.teacher-drive__list-head { grid-template-columns: minmax(200px,1fr) 140px 120px 110px; gap: 12px; padding: 0 54px 3px; color: #788ba0; font-size: 11px; }
+.teacher-drive__list-head { grid-template-columns: minmax(200px,1fr) 140px 120px 110px; gap: 12px; padding: 0 54px 3px; color: #788ba0; font-size: 12px; }
 .teacher-drive-starred { position: absolute; top: 9px; right: 39px; color: #e89216; font-size: 16px; }
 .teacher-drive__empty { min-height: 190px; border-color: #c9deef; background: linear-gradient(135deg,#f8fbff,#fff); }
 .teacher-drive-new-menu { min-width: 320px; gap: 8px; }
@@ -81,7 +81,7 @@
 .teacher-drive-menu .teacher-drive-menu__item { border-radius: 8px; }
 .ipu-confirm-dialog { display:grid; grid-template-columns:42px minmax(0,1fr); align-items:start; gap:4px 13px; min-width:min(360px,calc(100vw - 48px)); }
 .ipu-confirm-dialog__icon { display:grid; width:40px; height:40px; place-items:center; border:1px solid #f5c9b9; border-radius:13px; background:#fff1e9; color:#e95119; font-size:22px; font-weight:950; }
-.ipu-confirm-dialog__copy .eyebrow { margin:0 0 4px; color:#e95119; font-size:10px; font-weight:850; letter-spacing:.07em; }
+.ipu-confirm-dialog__copy .eyebrow { margin:0 0 4px; color:#e95119; font-size:12px; font-weight:850; letter-spacing:.07em; }
 .ipu-confirm-dialog__copy h2 { margin:0 0 6px; color:#19385e; font-size:18px; }
 .ipu-confirm-dialog__copy p:not(.eyebrow) { margin:0 0 9px; color:#647b95; font-size:13px; line-height:1.5; }
 .ipu-confirm-dialog__item { display:block; overflow-wrap:anywhere; color:#284a70; font-size:13px; }
@@ -104,7 +104,7 @@
 .teacher-document-viewer { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; gap: 12px; }
 .teacher-document-viewer > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 0; }
 .teacher-document-viewer > header > div:first-child { min-width: 0; }
-.teacher-document-viewer .eyebrow { margin: 0 0 3px; color: #e95119; font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.teacher-document-viewer .eyebrow { margin: 0 0 3px; color: #e95119; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
 .teacher-document-viewer h2 { max-width: min(70vw, 760px); margin: 0; overflow: hidden; color: #19385e; font-size: 17px; text-overflow: ellipsis; white-space: nowrap; }
 .teacher-document-viewer__actions { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
 .teacher-document-viewer__actions .btn { min-height: 38px; }
@@ -192,7 +192,7 @@
 .teacher-drive--reference .teacher-drive__toolbar select { min-width: 132px; height: 59px; padding: 0 42px 0 19px; border-color: #d5d8dc; border-radius: 999px; color: #4d535a; font-size: 16px; font-weight: 600; }
 .teacher-drive--reference .teacher-drive-shared { min-height: 59px; padding: 0 21px; border: 1px solid #91bafa; border-radius: 999px; background: #dcecff; color: #1e579a; font: inherit; font-size: 15px; font-weight: 750; white-space: nowrap; cursor: pointer; }
 .teacher-drive--reference .teacher-drive-shared:hover,.teacher-drive--reference .teacher-drive-shared.active { border-color: #4d90e8; background: #c6e0ff; }
-.teacher-drive--reference .teacher-drive-shared small { margin-left: 5px; color: #4b76a7; font-size: 11px; }
+.teacher-drive--reference .teacher-drive-shared small { margin-left: 5px; color: #4b76a7; font-size: 12px; }
 .teacher-drive--reference .teacher-drive__section { gap: 10px; }
 .teacher-drive--reference .teacher-drive__section h2 { margin: 10px 0 1px; color: #5a5f65; font-size: 17px; font-weight: 600; }
 .teacher-drive--reference .teacher-drive__items.is-folders { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px 14px; }
@@ -223,7 +223,7 @@
 .teacher-drive--reference .teacher-drive-file__title>b { overflow: hidden; font-size: 15px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .teacher-drive--reference .teacher-drive-file__footer>em,.teacher-drive--reference .teacher-drive-file__footer>time { display: none; }
 .teacher-drive--reference .teacher-drive-file__type { display: grid; flex: 0 0 24px; width: 24px; height: 26px; place-items: center; color: #205c9e; font-size: 19px; font-style: normal; }
-.teacher-drive--reference .teacher-drive-file__type.pdf { color: #b7312b; font-size: 10px; font-weight: 900; }
+.teacher-drive--reference .teacher-drive-file__type.pdf { color: #b7312b; font-size: 12px; font-weight: 900; }
 .teacher-drive--reference .teacher-drive-file__type svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .teacher-drive--reference .teacher-drive-item__meta { display: none; }
 .teacher-drive--reference .teacher-drive-file .teacher-drive-item__menu { position: absolute; top: 7px; right: 3px; z-index: 1; }
@@ -234,7 +234,7 @@
 .teacher-drive--reference .teacher-drive__items.is-files.is-list .teacher-drive-file__preview { display: none; }
 .teacher-drive--reference .teacher-drive__items.is-files.is-list .teacher-drive-file__footer { display: grid; grid-template-columns: minmax(0,1fr) 140px 120px 110px; align-items: center; gap: 12px; min-height: 56px; padding-right: 14px; }
 .teacher-drive--reference .teacher-drive__items.is-files.is-list .teacher-drive-file__title { min-width: 0; }
-.teacher-drive--reference .teacher-drive__items.is-files.is-list .teacher-drive-file__footer>em,.teacher-drive--reference .teacher-drive__items.is-files.is-list .teacher-drive-file__footer>time { display: block; overflow: hidden; color: #7489a0; font-size: 11px; font-style: normal; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.teacher-drive--reference .teacher-drive__items.is-files.is-list .teacher-drive-file__footer>em,.teacher-drive--reference .teacher-drive__items.is-files.is-list .teacher-drive-file__footer>time { display: block; overflow: hidden; color: #7489a0; font-size: 12px; font-style: normal; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .teacher-drive--reference .teacher-drive__items.is-files.is-list .teacher-drive-item__menu { position: relative; top: auto; right: auto; }
 .teacher-drive--reference .teacher-drive__items.is-list .teacher-drive-folder { min-height: 56px; }
 .teacher-drive--reference .teacher-drive__list-head { display: grid; grid-template-columns: minmax(200px,1fr) 140px 120px 110px; margin-top: 8px; }
@@ -280,7 +280,7 @@
   .teacher-drive--reference .teacher-drive__breadcrumbs { gap: 4px; font-size: 20px; }
   .teacher-drive--reference .teacher-drive__crumb { max-width: 34vw; }
   .teacher-drive--reference .teacher-drive__header-tools { gap: 7px; }
-  .teacher-drive--reference .teacher-drive-class-context { max-width: 145px; min-height: 39px; padding-inline: 10px; font-size: 11px; }
+  .teacher-drive--reference .teacher-drive-class-context { max-width: 145px; min-height: 39px; padding-inline: 10px; font-size: 12px; }
   .teacher-drive--reference .teacher-drive-location-menu__panel { left: auto; right: -8px; min-width: min(300px,calc(100vw - 40px)); }
   .teacher-drive--reference .teacher-drive__view button { width: 42px; height: 42px; }
   .teacher-drive--reference .teacher-drive__toolbar { grid-template-columns: 1fr 1fr; gap: 8px; }

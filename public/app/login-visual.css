@@ -433,7 +433,7 @@
 .forgot-password-preview .forgot-password-eyebrow {
   margin: 0;
   color: #f0440a;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .13em;
   text-transform: uppercase;
@@ -510,7 +510,7 @@
   .modal:has(.forgot-password-preview) { padding: 22px 18px; border-radius: 21px; }
   .forgot-password-preview h2 { font-size: 24px; }
   .forgot-password-steps { gap: 4px; }
-  .forgot-password-steps > div { gap: 4px; font-size: 10px; }
+  .forgot-password-steps > div { gap: 4px; font-size: 12px; }
   .forgot-password-steps > div > span:first-child { width: 22px; height: 22px; flex-basis: 22px; }
   .forgot-password-actions { flex-wrap: wrap; }
 }
