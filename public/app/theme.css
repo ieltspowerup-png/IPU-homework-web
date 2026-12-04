@@ -5,7 +5,8 @@
    Rules (checked by tests/theme.test.mjs):
    - Every other CSS file uses these variables; brand hex codes
      (#ff4b0b, #14213d, #064b9b, #c2410c …) may only appear in this file.
-   - All roles (HV, GV, Team Aca, Tư vấn, Quản lý) share the same theme.
+   - All roles share the same theme; only --ipu-accent differs per role
+     (see the role blocks at the end of this file).
    ===================================================================== */
 :root,
 html,
@@ -60,8 +61,27 @@ html[data-ipu-role] {
   --green: var(--ipu-st-done);
   --shadow: var(--ipu-shadow);
 
-  /* One accent for every role (was a different colour per role) */
+  /* Role accent follows --ipu-accent (set per role at the end of this file) */
   --ipu-role-accent: var(--ipu-accent);
   --ipu-role-glow: var(--ipu-accent-soft);
   --ipu-role-tint: var(--ipu-accent-soft);
+}
+
+/* Each role keeps its own accent colour (Thầy, 2026-12-04). Everything else
+   (nền, chữ, viền, nhãn trạng thái) stays the same for every role.
+   Shades are dark enough for white text on buttons (≥4.5:1). */
+html[data-ipu-role="student"] {
+  --ipu-accent: #c2410c; --ipu-accent-strong: #9a3412; --ipu-accent-soft: #f8ebdc;
+}
+html[data-ipu-role="teacher"] {
+  --ipu-accent: #2563eb; --ipu-accent-strong: #1d4ed8; --ipu-accent-soft: #e8effc;
+}
+html[data-ipu-role="academic"] {
+  --ipu-accent: #0f766e; --ipu-accent-strong: #115e59; --ipu-accent-soft: #e3f3f0;
+}
+html[data-ipu-role="advisor"] {
+  --ipu-accent: #be123c; --ipu-accent-strong: #9f1239; --ipu-accent-soft: #fbe9ee;
+}
+html[data-ipu-role="superintendent"] {
+  --ipu-accent: #0e7490; --ipu-accent-strong: #155e75; --ipu-accent-soft: #e2f2f6;
 }
