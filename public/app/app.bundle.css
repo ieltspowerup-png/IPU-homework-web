@@ -2397,6 +2397,18 @@ body,button,input,select,textarea{font-family:"Nunito",sans-serif!important}.bra
 body .student-workspace-actions .student-workspace-action-row[hidden],body [data-writing-submission-methods][hidden]{display:none!important}
 body :is(.notebook-task-workspace,.app-main,main):has([data-writing-submission-method][value="google_docs"]:checked) :is(#timer,#saved){display:none!important}
 body .notebook-quizlet-actions .btn.btn.btn:not(#x){white-space:normal;height:auto;min-height:34px;line-height:1.25;padding-block:6px;text-overflow:clip;overflow:visible}
+/* Nộp link Google Docs cho mọi bài HV từng gõ trên web (2026-12-04) */
+.docs-link-task{display:grid;gap:18px}
+.docs-link-task__head h1{margin:4px 0;font-size:26px;color:#14213d}
+.docs-link-task__head p{margin:0;color:#526b87}
+.docs-link-task__grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr);gap:18px;align-items:start}
+.docs-link-task__prompt,.docs-link-task__submit{display:grid;gap:12px;padding:20px;border:1px solid #d5e3f3;border-radius:16px;background:#fff}
+.docs-link-task__prompt-html{max-height:60vh;overflow:auto;color:#14213d;line-height:1.6}
+.docs-link-task__prompt-html img{max-width:100%;height:auto}
+.docs-link-task__last{margin:0;font-size:14px}
+.docs-link-task__submit .btn{justify-self:start}
+.student-extra-docs{display:grid;gap:6px}
+@media (max-width:860px){.docs-link-task__grid{grid-template-columns:1fr}}
 
 /* Minimal line icons (replace emoji/symbol glyphs). Colour follows text colour. */
 [class^="ic-"]{display:inline-block;width:1.05em;height:1.05em;flex:none;vertical-align:-.17em;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat;font-style:normal}
