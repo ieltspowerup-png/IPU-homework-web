@@ -23,7 +23,7 @@
   text-align:center;
 }
 .template-upload-option b { color:#1e416b; font-size:14px; }
-.template-upload-option small { max-width:100%; margin:0; color:#71849d; font-size:11px; overflow-wrap:anywhere; }
+.template-upload-option small { max-width:100%; margin:0; color:#71849d; font-size:12px; overflow-wrap:anywhere; }
 .template-upload-option--choose {
   overflow:hidden;
   border:1px solid #c7d9ed;
@@ -81,7 +81,7 @@
 .certificate-template-controls .certificate-curriculum-id {
   margin:0 0 15px;
   color:#71849d;
-  font-size:11px;
+  font-size:12px;
   font-weight:700;
   letter-spacing:.02em;
 }

@@ -1,4 +1,4 @@
-.class-sort-control,.roster-toolbar label{display:flex;align-items:center;gap:7px;color:#5b708b;font-size:11px;font-weight:850;white-space:nowrap}
+.class-sort-control,.roster-toolbar label{display:flex;align-items:center;gap:7px;color:#5b708b;font-size:12px;font-weight:850;white-space:nowrap}
 .class-toolbar .class-sort-control select{min-width:150px}
 .roster-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px;color:#526b88;font-size:12px}
 .roster-toolbar>span{font-weight:750}

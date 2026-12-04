@@ -20,18 +20,18 @@
 .class-management-card[data-status="completed"] .class-management-status{background:linear-gradient(135deg,#eff9f3,#dff3e7);border-color:#c4e6d1;color:#267647;}
 .class-management-card-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;}
 .class-management-card-meta small{flex:1;min-width:0;}
-.class-delivery-mode-badge{display:inline-flex;align-items:center;gap:5px;flex:none;padding:4px 9px;border:1px solid #c7dcf1;border-radius:999px;background:linear-gradient(135deg,rgba(255,255,255,.94),rgba(229,242,255,.86));color:#285f96;font-size:11px;font-weight:850;line-height:1;box-shadow:inset 0 1px 0 #fff;}
+.class-delivery-mode-badge{display:inline-flex;align-items:center;gap:5px;flex:none;padding:4px 9px;border:1px solid #c7dcf1;border-radius:999px;background:linear-gradient(135deg,rgba(255,255,255,.94),rgba(229,242,255,.86));color:#285f96;font-size:12px;font-weight:850;line-height:1;box-shadow:inset 0 1px 0 #fff;}
 .class-delivery-mode-badge[data-mode="offline"]{border-color:#f3d2a8;background:linear-gradient(135deg,#fffaf1,#fff0d9);color:#9a5b14;}
 .class-delivery-mode-badge[data-mode="unknown"]{border-style:dashed;border-color:#d5dce6;background:#f5f7fa;color:#758397;}
 .class-management-facts{gap:0;}
 .class-management-facts p{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:baseline;gap:9px;min-width:0;min-height:0;padding:7px 9px!important;border:0;border-bottom:1px solid rgba(193,213,235,.52);border-radius:0;background:transparent;box-shadow:none;}
 .class-management-facts p:last-child{border-bottom:0;}
-.class-management-facts p b{font-size:11px;line-height:1.3;letter-spacing:0;color:#71859d;font-weight:750;}
+.class-management-facts p b{font-size:12px;line-height:1.3;letter-spacing:0;color:#71859d;font-weight:750;}
 .class-management-facts p span{font-size:13px;line-height:1.4;color:#203f65;font-weight:800;}
 .class-management-facts p .class-level-curriculum{display:flex;align-items:center;gap:10px;min-width:0;}
 .class-management-facts p .class-level-curriculum>span{min-width:0;font-size:13px;line-height:1.35;color:#203f65;font-weight:800;overflow-wrap:anywhere;}
 .class-level-logo{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;margin:0;border-radius:12px;background:#fff0e8;color:#ff4b0b;font-size:16px;font-weight:900;line-height:1;letter-spacing:-.035em;}
-.class-level-logo.is-wide{width:48px;padding-inline:4px;box-sizing:border-box;font-size:11px;letter-spacing:-.05em;white-space:nowrap;}
+.class-level-logo.is-wide{width:48px;padding-inline:4px;box-sizing:border-box;font-size:12px;letter-spacing:-.05em;white-space:nowrap;}
 .class-management-facts p:nth-child(2) b,.class-management-facts p:nth-child(2) span{color:#2869a7;}
 .class-management-facts p:nth-child(3) b,.class-management-facts p:nth-child(3) span{color:#87611f;}
 .class-management-facts p:nth-child(4) b{color:#71859d;}
@@ -70,7 +70,7 @@
 .class-management-card .card-actions [data-action="open-class-progress"]{border-color:#8fb9ea;background:linear-gradient(135deg,#f5faff,#d9eaff);color:#1e5b9e;box-shadow:0 4px 11px rgba(47,107,170,.14),inset 0 1px 0 #fff;font-weight:900;}
 .class-management-card .card-actions [data-action="open-score-class"],.class-management-card .card-actions [data-action="open-class-curriculum"]{border-color:#d5dfeb;background:rgba(255,255,255,.72);color:#667b94;box-shadow:inset 0 1px 0 rgba(255,255,255,.95);font-weight:750;}
 .class-management-card .class-management-warning{border:1px solid #f4d48f;box-shadow:inset 0 1px 0 rgba(255,255,255,.85);}
-@media(max-width:760px){.class-management-facts p{grid-template-columns:82px minmax(0,1fr);padding:7px 6px!important}.class-level-logo{width:34px;height:34px;border-radius:10px;font-size:14px}.class-level-logo.is-wide{width:42px;font-size:10px}.class-management-card .class-status-control{align-items:center;flex-direction:row}.class-management-card .class-status-select{width:auto;}}
+@media(max-width:760px){.class-management-facts p{grid-template-columns:82px minmax(0,1fr);padding:7px 6px!important}.class-level-logo{width:34px;height:34px;border-radius:10px;font-size:14px}.class-level-logo.is-wide{width:42px;font-size:12px}.class-management-card .class-status-control{align-items:center;flex-direction:row}.class-management-card .class-status-select{width:auto;}}
 @media(max-width:420px){.class-management-facts p{grid-template-columns:76px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.class-management-grid .class-management-card,.class-management-card .card-actions .btn{transition:none}.class-management-grid .class-management-card:hover,.class-management-card .card-actions .btn:hover{transform:none}}
 
@@ -96,7 +96,7 @@
 .curriculum-card__actions .hold-ring__trash,.curriculum-card__actions .hold-ring__check{width:16px;height:16px;}
 .curriculum-card__actions .hold-ring__text{min-width:0;text-align:left;}
 .curriculum-card__actions .hold-ring__label,.curriculum-card__actions .hold-ring__label-done{font-size:12px;}
-.curriculum-card__actions .hold-ring__hint{font-size:10px;}
+.curriculum-card__actions .hold-ring__hint{font-size:12px;}
 .curriculum-card__actions .hold-ring:hover{border-color:#e6aaaa;background:#fff1ef;}
 @media(max-width:760px){.curricula .curriculum-card{padding:17px;grid-template-columns:54px minmax(0,1fr);gap:10px 13px}.curricula .curriculum-card>.book{width:54px;height:54px;border-radius:16px;font-size:27px}.curricula .curriculum-card>.curriculum-card__logo:not(.curriculum-card__logo--wide){font-size:21px}.curricula .curriculum-card>.curriculum-card__logo--wide{font-size:12px}.curriculum-card__identity h2{font-size:19px!important}.curricula .curriculum-card__actions .btn{min-height:43px;padding-inline:8px;font-size:13px}.curricula .curriculum-card__actions .hold-ring{justify-self:stretch;width:100%;}}
 @media(prefers-reduced-motion:reduce){.curriculum-card__actions .btn{transition:none}}
