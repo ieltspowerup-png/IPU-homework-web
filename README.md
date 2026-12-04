@@ -42,3 +42,15 @@ SQL changes belong in new, timestamped migration files under `supabase/migration
 2. Keep generated output, local checkouts, dependencies, local env files, and credentials out of Git.
 3. Confirm migrations are documented and ordered, then run the checks appropriate to the change.
 4. Push the exact commit intended for the hosted Site before saving/deploying a new Site version.
+
+## Deploy bằng GitHub Pages (không phụ thuộc GPT)
+
+Workflow `.github/workflows/pages.yml` tự đóng gói `public/app` và deploy mỗi khi có commit mới trên `main`.
+
+Thiết lập một lần:
+1. Settings > Pages > Source: **GitHub Actions**.
+2. Settings > Secrets and variables > Actions > tab **Variables**: thêm `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` (khoá publishable, không phải service-role).
+3. Địa chỉ web: `https://ieltspowerup-png.github.io/IPU-homework-web/app/`.
+4. Supabase: Authentication > URL Configuration, đặt Site URL và thêm Redirect URL theo địa chỉ trên; hàm `ipu-google-drive` cần biến `IPU_SITE_ORIGIN=https://ieltspowerup-png.github.io/IPU-homework-web/` và được deploy lại.
+
+`public/app/auth-config.json` được workflow tạo lúc build, không commit vào repo.

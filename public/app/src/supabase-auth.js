@@ -172,7 +172,10 @@ function loginErrorMessage(error) {
 
 export async function createIpuAuthBridge() {
   try {
-    const response = await fetch('/api/ipu-auth-config', { cache: 'no-store' });
+    // Ưu tiên file tĩnh auth-config.json (GitHub Pages); nếu không có thì dùng endpoint cũ /api/ipu-auth-config.
+    let response = await fetch(new URL('auth-config.json', document.baseURI), { cache: 'no-store' }).catch(() => null);
+    const staticOk = response && response.ok && /json/i.test(response.headers.get('content-type') || '');
+    if (!staticOk) response = await fetch('/api/ipu-auth-config', { cache: 'no-store' });
     if (!response.ok) return { enabled: false, initializationError: new Error('Không kết nối được dịch vụ đăng nhập IPU. Vui lòng thử lại sau.') };
     const config = await response.json();
     if (!config.enabled) {
