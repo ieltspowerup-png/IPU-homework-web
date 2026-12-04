@@ -35,6 +35,16 @@ export function isStudentPhoneIdentifier(value) {
 // long instruction HTML. Rows that disappeared from the index (deleted, or no
 // longer visible under RLS) are dropped from the cache. The returned rows are
 // complete `select('*')` rows, exactly the shape the full read returned.
+export function isDraftAutosaveEvent(payload, now = Date.now()) {
+  if (payload?.table !== 'submissions') return false;
+  const row = payload.new || {};
+  if (payload.eventType === 'INSERT') return row.status === 'missing' && !row.submitted_at;
+  if (payload.eventType !== 'UPDATE' || !row.last_edited_at) return false;
+  const edited = Date.parse(row.last_edited_at);
+  if (!Number.isFinite(edited) || Math.abs(now - edited) > 60000) return false;
+  return row.submitted_at !== row.last_edited_at && row.self_completed_at !== row.last_edited_at;
+}
+
 export async function readRowsIncrementally(client, table, cache, { fetchBatchSize = 50 } = {}) {
   const readAll = async () => {
     const { data, error } = await client.from(table).select('*');
@@ -442,7 +452,18 @@ export async function createIpuAuthBridge() {
       }));
       return { curricula, revisions, sessions, curriculumTasks:signedCurriculumTasks, classes, enrollments, students, classTasks:signedClassTasks, submissions:signedSubmissions, versions:signedInlineVersions, feedback:signedFeedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents:signedDocuments, shares, certificates:signedCertificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, speakingFeedbackAudio:signedSpeakingFeedbackAudio, externalSubmissionReviews, classTaskProgressOverrides };
     };
+    // Cache the learner's student id per signed-in user: autosave runs every
+    // 15 s and previously asked the Auth server and the students table each time.
+    let ownStudentIdCache = { userId: null, studentId: null };
     const ownStudentId = async () => {
+      const { data: { session } } = await client.auth.getSession();
+      const sessionUserId = session?.user?.id || null;
+      if (sessionUserId && ownStudentIdCache.userId === sessionUserId && ownStudentIdCache.studentId) return ownStudentIdCache.studentId;
+      const studentId = await resolveOwnStudentId();
+      if (sessionUserId) ownStudentIdCache = { userId: sessionUserId, studentId };
+      return studentId;
+    };
+    const resolveOwnStudentId = async () => {
       const { data: { user } } = await client.auth.getUser();
       if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       // Legacy imports can have more than one student profile linked to the
@@ -521,7 +542,9 @@ export async function createIpuAuthBridge() {
         // records are unique by (class_task_id, student_id).  Never let an old
         // duplicate stop a learner from submitting: continue from the most
         // recently edited workspace and preserve its version history.
-        .select('*').eq('class_task_id', classTaskId).eq('student_id', studentId)
+        // Only the id and version counter are needed here; the old draft HTML
+        // is not re-downloaded on every autosave.
+        .select('id,latest_version_number,status,last_edited_at').eq('class_task_id', classTaskId).eq('student_id', studentId)
         .order('last_edited_at', { ascending: false }).limit(1);
       if (error) throw new Error(error.message || 'Không thể đọc bài làm hiện có.');
       return { studentId, submission: data?.[0] || null };
@@ -911,7 +934,15 @@ export async function createIpuAuthBridge() {
         // reloads through domainSnapshot, so the interface never trusts the
         // payload of a browser event as its source of truth.
         const channel = client.channel(`ipu-domain-${crypto.randomUUID()}`)
-          .on('postgres_changes', { event: '*', schema: 'public' }, onChange)
+          .on('postgres_changes', { event: '*', schema: 'public' }, payload => {
+            // Learner autosaves update `submissions` every 15 s. They do not
+            // change anything staff screens show, so they must not make every
+            // open staff tab reload. Submits set submitted_at to the same
+            // instant as last_edited_at; teacher actions do not touch
+            // last_edited_at; both still trigger a refresh.
+            if (isDraftAutosaveEvent(payload)) return;
+            onChange(payload);
+          })
           .subscribe();
         return () => client.removeChannel(channel);
       },

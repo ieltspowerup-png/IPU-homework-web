@@ -166,3 +166,17 @@ test('incremental reader falls back to a full read when the light index fails', 
   assert.deepEqual(rows.map(row => row.id), ['a']);
   assert.deepEqual(log.map(item => item.columns), ['*']);
 });
+
+test("draft autosave Realtime events are ignored; submits and teacher actions are not", async () => {
+  const { isDraftAutosaveEvent } = await import("../public/app/src/supabase-auth.js");
+  const now = Date.parse("2026-12-04T10:00:30Z");
+  const t = "2026-12-04T10:00:20Z";
+  assert.equal(isDraftAutosaveEvent({ table: "submissions", eventType: "UPDATE", new: { last_edited_at: t, submitted_at: null } }, now), true);
+  assert.equal(isDraftAutosaveEvent({ table: "submissions", eventType: "UPDATE", new: { last_edited_at: t, submitted_at: "2026-12-01T00:00:00Z" } }, now), true);
+  assert.equal(isDraftAutosaveEvent({ table: "submissions", eventType: "UPDATE", new: { last_edited_at: t, submitted_at: t } }, now), false);
+  assert.equal(isDraftAutosaveEvent({ table: "submissions", eventType: "UPDATE", new: { last_edited_at: t, self_completed_at: t } }, now), false);
+  assert.equal(isDraftAutosaveEvent({ table: "submissions", eventType: "UPDATE", new: { last_edited_at: "2026-12-03T00:00:00Z" } }, now), false);
+  assert.equal(isDraftAutosaveEvent({ table: "submissions", eventType: "INSERT", new: { status: "missing", submitted_at: null } }, now), true);
+  assert.equal(isDraftAutosaveEvent({ table: "submission_versions", eventType: "INSERT", new: {} }, now), false);
+  assert.equal(isDraftAutosaveEvent({ table: "submissions", eventType: "UPDATE", new: {} }, now), false);
+});

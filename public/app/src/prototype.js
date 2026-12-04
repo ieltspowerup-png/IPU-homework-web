@@ -786,6 +786,10 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
         const result = await original.apply(authBridge, args);
         const serverTime=serverMutationTimeFrom(result);
         if(serverTime)window.ipuLastServerMutationAt=serverTime;
+        // A learner's draft autosave (every 15 s while writing) already updates
+        // local state from the returned row. Reloading every table after each
+        // autosave made one writing learner trigger ~4 full reads per minute.
+        if(method==='saveStudentWorkspace'&&result?.status==='draft')return result;
         scheduleLiveReload();
         return result;
       };
