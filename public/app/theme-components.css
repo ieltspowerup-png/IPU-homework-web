@@ -1,0 +1,152 @@
+/* =====================================================================
+   IPU theme — shared component rules, loaded LAST so the theme wins over
+   older stylesheets. Only variables from theme.css are used here.
+   Lab vòng 2: 1D (nền kem + Merriweather), 2C (ô tài khoản chữ cái đầu),
+   6B (nhãn trạng thái có hình), 11C (màn hình chờ), 12C (dấu tick lớn).
+   ===================================================================== */
+
+/* ---------- Page ---------- */
+html body:not(#x) { background: var(--ipu-bg) !important; color: var(--ipu-ink); font-family: var(--ipu-font); }
+html body::before, html body::after { display: none !important; }
+#app main, .shell main { background: transparent !important; }
+
+/* ---------- Headings: page titles in Merriweather ---------- */
+.shell .page h1:not(#x),
+.shell .heading h1:not(#x),
+.shell .course-overview h1:not(#x),
+.shell .welcome h1:not(#x),
+.ipu-login h1:not(#x) {
+  font-family: var(--ipu-font-heading) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  color: var(--ipu-ink) !important;
+}
+.shell .page h2, .shell .page h3 { color: var(--ipu-ink); }
+.shell .eyebrow { color: var(--ipu-accent) !important; }
+
+/* ---------- Sidebar (2A) ---------- */
+html .shell .sidebar:not(#x) {
+  background: var(--ipu-surface) !important;
+  border-right: 1px solid var(--ipu-line) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html .shell .sidebar .nav-item:not(#x) { color: var(--ipu-ink) !important; background: transparent !important; box-shadow: none !important; }
+html .shell .sidebar .nav-item:not(#x):hover { background: var(--ipu-surface-soft) !important; }
+html .shell .sidebar .nav-item.active:not(#x) { background: var(--ipu-link-soft) !important; color: var(--ipu-link) !important; font-weight: 800; }
+html .shell .sidebar .nav-item.active:not(#x) i { color: var(--ipu-link) !important; }
+html .shell .sidebar .nav-item:not(.active):not(#x) i { color: var(--ipu-muted) !important; }
+
+/* ---------- Account pill at the foot of the sidebar (2C) ---------- */
+html .shell .sidebar .sidebar-account:not(#x),
+html[data-ipu-role] .shell .sidebar .sidebar-account:not(#x) {
+  background: var(--ipu-surface-soft) !important;
+  color: var(--ipu-ink) !important;
+  border: 1px solid var(--ipu-line) !important;
+  box-shadow: none !important;
+}
+html .shell .sidebar .sidebar-account:not(#x):hover,
+html .shell .sidebar .sidebar-account[aria-expanded="true"]:not(#x) { background: var(--ipu-accent-soft) !important; border-color: var(--ipu-line-strong) !important; }
+html .shell .sidebar .sidebar-account:not(#x) > b {
+  background: var(--ipu-ink) !important; color: #fff !important;
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800;
+}
+html .shell .sidebar .sidebar-account:not(#x) strong { color: var(--ipu-ink) !important; }
+html .shell .sidebar .sidebar-account:not(#x) small,
+html .shell .sidebar .sidebar-account:not(#x) .account-caret { color: var(--ipu-muted) !important; }
+html .shell .account-menu:not(#x) { background: var(--ipu-surface) !important; border: 1px solid var(--ipu-line) !important; border-radius: var(--ipu-radius-lg) !important; }
+html .shell .account-menu:not(#x) button { color: var(--ipu-ink) !important; }
+html .shell .account-menu:not(#x) button:hover { background: var(--ipu-surface-soft) !important; }
+
+/* ---------- Cards, tables, modals: one line colour, no heavy shadows ---------- */
+.shell :is(.card, .strength, .progress-card, .queue, .table-wrap, .session-body, .assignment-list article, .timeline-list article):not(#x) {
+  border-color: var(--ipu-line) !important;
+  box-shadow: none !important;
+}
+.shell .metrics > div:not(#x), .modal:not(#x) { border-color: var(--ipu-line) !important; }
+.shell th:not(#x) { background: var(--ipu-surface-soft) !important; color: var(--ipu-muted) !important; }
+.shell :is(th, td):not(#x) { border-color: var(--ipu-line) !important; }
+
+/* ---------- Buttons: same colours for every role ---------- */
+.shell .btn:not(.outline):not(.ghost):not(.danger):not(#x),
+#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x) {
+  background: var(--ipu-accent) !important; border-color: var(--ipu-accent) !important; color: #fff !important;
+  background-image: none !important; box-shadow: none !important;
+}
+.shell .btn:not(.outline):not(.ghost):not(.danger):not(#x):hover,
+#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x):hover { background: var(--ipu-accent-strong) !important; }
+.shell .btn.outline:not(#x), #modal-root .btn.outline:not(#x) {
+  background: var(--ipu-surface) !important; border-color: var(--ipu-line-strong) !important; color: var(--ipu-link) !important; box-shadow: none !important;
+}
+
+/* ---------- Status labels (6B): shape + text, readable in grayscale ---------- */
+.shell .cell-status:not(#x) { background: transparent !important; padding-inline: 0 !important; }
+.shell .cell-status.on:not(#x) { color: var(--ipu-st-done) !important; }
+.shell .cell-status.late:not(#x) { color: var(--ipu-st-late) !important; }
+.shell .cell-status.missing:not(#x) { color: var(--ipu-st-todo) !important; }
+.shell .cell-status.on::before { content: "● "; }
+.shell .cell-status.late::before { content: "▲ "; }
+.shell .cell-status.missing::before { content: "○ "; }
+.ipu-st { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; line-height: 1.3; }
+.ipu-st::before { font-size: 12px; }
+.ipu-st--todo { color: var(--ipu-st-todo); } .ipu-st--todo::before { content: "○"; }
+.ipu-st--due { color: var(--ipu-st-due); } .ipu-st--due::before { content: "◷"; }
+.ipu-st--today { color: var(--ipu-st-today); } .ipu-st--today::before { content: "△"; }
+.ipu-st--late { color: var(--ipu-st-late); } .ipu-st--late::before { content: "▲"; }
+.ipu-st--done { color: var(--ipu-st-done); } .ipu-st--done::before { content: "●"; }
+.ipu-st--graded { color: var(--ipu-st-graded); } .ipu-st--graded::before { content: "■"; }
+
+/* ---------- Loading screen (11C) ---------- */
+.ipu-login-loader:not(#x) { background: var(--ipu-bg) !important; }
+.ipu-login-loader .ipu-login-loader-card:not(#x) {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  display: grid; justify-items: center; gap: 16px; max-width: 520px; padding: 24px; text-align: center;
+}
+.ipu-loader-eyebrow { margin: 0; font: 800 12px/1 var(--ipu-font); letter-spacing: .1em; color: var(--ipu-accent); }
+.ipu-login-loader .ipu-login-loader-quote:not(#x) {
+  margin: 0; font-family: var(--ipu-font-heading) !important; font-style: italic; font-weight: 400;
+  font-size: clamp(17px, 2.2vw, 21px); line-height: 1.55; color: var(--ipu-ink) !important;
+}
+.ipu-loader-bar { display: block; width: 140px; height: 4px; border-radius: 2px; background: var(--ipu-line); overflow: hidden; }
+.ipu-loader-bar i { display: block; width: 40%; height: 100%; border-radius: 2px; background: var(--ipu-accent); animation: ipu-loader-slide 1.2s ease-in-out infinite; }
+@keyframes ipu-loader-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.ipu-login-loader-spinner { display: none !important; }
+
+/* ---------- Big tick after submitting (12C) ---------- */
+#ipu-done { position: fixed; inset: 0; z-index: 10030; display: grid; place-items: center; pointer-events: none; background: color-mix(in srgb, var(--ipu-bg) 55%, transparent); animation: ipu-done-in .18s ease-out; }
+#ipu-done.is-leaving { opacity: 0; transition: opacity .35s ease; }
+.ipu-done__card { display: grid; justify-items: center; gap: 10px; padding: 24px 32px; border-radius: var(--ipu-radius-lg); background: var(--ipu-surface); border: 1px solid var(--ipu-line); }
+.ipu-done__card b { font: 700 18px/1.3 var(--ipu-font-heading); color: var(--ipu-ink); text-align: center; max-width: 320px; }
+.ipu-done__card svg { animation: ipu-done-pop .35s cubic-bezier(.2,.9,.3,1.3); }
+@keyframes ipu-done-in { from { opacity: 0; } }
+@keyframes ipu-done-pop { from { transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) { #ipu-done, .ipu-done__card svg, .ipu-loader-bar i { animation: none !important; } }
+
+/* ---------- Toast ---------- */
+#toast:not(#x) { background: var(--ipu-ink) !important; color: #fff !important; border-radius: var(--ipu-radius) !important; }
+
+/* ---------- Mobile bottom navigation (8A) ---------- */
+@media (max-width: 760px) {
+  html .shell .sidebar nav:not(#x) { background: var(--ipu-surface) !important; border-top: 1px solid var(--ipu-line) !important; box-shadow: none !important; }
+  html .shell .sidebar nav .nav-item:not(#x) { flex: 1 1 0 !important; min-width: 0 !important; border-radius: 0 !important; border-top: 3px solid transparent !important; background: transparent !important; }
+  html .shell .sidebar nav .nav-item.active:not(#x) { border-top-color: var(--ipu-accent) !important; color: var(--ipu-accent) !important; background: transparent !important; }
+  html .shell .sidebar nav .nav-item.active:not(#x) i { color: var(--ipu-accent) !important; }
+  html .shell .sidebar nav .nav-item:not(.active):not(#x):hover,
+  html .shell .sidebar nav .nav-item:not(.active):not(#x):focus { background: transparent !important; color: var(--ipu-ink) !important; }
+}
+
+/* ---------- Dashboards of every role: same panel look ---------- */
+.shell :is(.teacher-home-panel, .advisor-home-section, .curriculum-card):not(#x) {
+  background: var(--ipu-surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--ipu-line) !important;
+  border-top: 3px solid var(--ipu-line-strong) !important;
+  border-radius: var(--ipu-radius-lg) !important;
+  box-shadow: none !important;
+}
+.shell :is(.teacher-home-panel, .advisor-home-section) > header:not(#x) { background: var(--ipu-surface-soft) !important; background-image: none !important; border-color: var(--ipu-line) !important; }
+.shell .curriculum-card:not(#x) { border-top-width: 1px !important; }
+
+/* ---------- Sidebar icons: one neutral tile for every item ---------- */
+html .shell .sidebar .nav-item:not(#x) i { background: var(--ipu-surface-soft) !important; background-image: none !important; border-color: var(--ipu-line) !important; }
+html .shell .sidebar .nav-item.active:not(#x) i { background: var(--ipu-surface) !important; }

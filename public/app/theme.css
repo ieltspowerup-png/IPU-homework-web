@@ -1,0 +1,67 @@
+/* =====================================================================
+   IPU theme — the ONE place for colours, type, lines and radii.
+   Style: "Sổ tay giấy" (lab vòng 2 · 1D), chosen by Thầy 2026-12-04.
+
+   Rules (checked by tests/theme.test.mjs):
+   - Every other CSS file uses these variables; brand hex codes
+     (#ff4b0b, #14213d, #064b9b, #c2410c …) may only appear in this file.
+   - All roles (HV, GV, Team Aca, Tư vấn, Quản lý) share the same theme.
+   ===================================================================== */
+:root,
+html,
+html[data-ipu-role] {
+  /* Surfaces */
+  --ipu-bg: #fbf6ec;            /* nền kem ấm */
+  --ipu-surface: #ffffff;       /* thẻ */
+  --ipu-surface-soft: #f6efe2;  /* ô phụ, hover */
+  --ipu-line: #e5d6bb;          /* viền */
+  --ipu-line-strong: #d4c19e;
+
+  /* Text */
+  --ipu-ink: #17213a;           /* chữ chính, navy */
+  --ipu-muted: #5b6476;         /* chữ phụ (≥4.5:1 trên nền kem) */
+
+  /* Brand */
+  --ipu-accent: #c2410c;        /* cam đất: nút chính, mục nhấn */
+  --ipu-accent-strong: #9a3412;
+  --ipu-accent-soft: #f8ebdc;
+  --ipu-link: #064b9b;          /* liên kết, mục đang chọn */
+  --ipu-link-soft: #eef3fa;
+
+  /* Status (6B: mỗi trạng thái có hình riêng + chữ, in trắng đen vẫn phân biệt) */
+  --ipu-st-todo: #475569;       /* ○ Chưa nộp */
+  --ipu-st-due: #1e3a8a;        /* ◷ Còn N ngày */
+  --ipu-st-today: #9a3412;      /* △ Hạn hôm nay */
+  --ipu-st-late: #b91c1c;       /* ▲ Trễ */
+  --ipu-st-done: #166534;       /* ● Đã nộp */
+  --ipu-st-graded: #5b21b6;     /* ■ Đã chấm */
+  --ipu-st-done-soft: #eef8f1;
+  --ipu-st-late-soft: #fff4ea;
+
+  /* Type */
+  --ipu-font: "Nunito", system-ui, sans-serif;
+  --ipu-font-heading: "Merriweather", Georgia, "Times New Roman", serif;
+
+  /* Shape */
+  --ipu-radius: 10px;
+  --ipu-radius-lg: 14px;
+  --ipu-shadow: none;
+
+  /* Legacy names used by older stylesheets → same theme */
+  --orange: var(--ipu-accent);
+  --orange-soft: var(--ipu-accent-soft);
+  --navy: var(--ipu-ink);
+  --blue: var(--ipu-link);
+  --cream: var(--ipu-bg);
+  --ink: var(--ipu-ink);
+  --muted: var(--ipu-muted);
+  --line: var(--ipu-line);
+  --bg: var(--ipu-bg);
+  --green: var(--ipu-st-done);
+  --shadow: var(--ipu-shadow);
+
+  /* One accent for every role (was a different colour per role) */
+  --ipu-role-accent: var(--ipu-accent);
+  --ipu-role-glow: var(--ipu-accent-soft);
+  --ipu-role-tint: var(--ipu-accent-soft);
+}

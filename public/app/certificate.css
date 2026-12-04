@@ -10,7 +10,7 @@
 .certificate-form label {
   display: grid;
   gap: 8px;
-  color: var(--navy, #14213d);
+  color: var(--navy, var(--ipu-ink));
   font-weight: 800;
 }
 
@@ -19,13 +19,13 @@
   border: 1px solid #d8e0ec;
   border-radius: 12px;
   padding: 13px 14px;
-  color: #14213d;
+  color: var(--ipu-ink);
   font: 600 17px/1.4 "Nunito", "Avenir Next", sans-serif;
   outline: none;
 }
 
 .certificate-form input:focus {
-  border-color: #ff4b0b;
+  border-color: var(--ipu-accent);
   box-shadow: 0 0 0 4px rgba(255, 75, 11, 0.12);
 }
 
@@ -37,7 +37,7 @@
 
 .certificate-size-label input[type="range"] {
   flex: 1;
-  accent-color: #ff4b0b;
+  accent-color: var(--ipu-accent);
   padding: 0;
 }
 
@@ -45,7 +45,7 @@
   min-width: 42px;
   padding: 5px 8px;
   border-radius: 8px;
-  background: #fff0e8;
+  background: var(--ipu-accent-soft);
   color: #c63b08;
   font-size: 13px;
   font-weight: 800;
@@ -62,7 +62,7 @@
   margin-bottom: 14px;
 }
 
-.certificate-preview-heading h2 { margin: 0; color: var(--navy, #14213d); }
+.certificate-preview-heading h2 { margin: 0; color: var(--navy, var(--ipu-ink)); }
 .certificate-preview-heading small { color: #697992; font-size: 13px; font-weight: 700; }
 
 .certificate-pages { display: grid; gap: 22px; }

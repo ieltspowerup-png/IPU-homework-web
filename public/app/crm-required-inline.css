@@ -16,7 +16,7 @@
 }
 
 .crm-create-student-grid > label > b {
-  color: #ff4b0b;
+  color: var(--ipu-accent);
   font-weight: 900;
 }
 

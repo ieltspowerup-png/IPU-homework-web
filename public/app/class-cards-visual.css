@@ -30,7 +30,7 @@
 .class-management-facts p span{font-size:13px;line-height:1.4;color:#203f65;font-weight:800;}
 .class-management-facts p .class-level-curriculum{display:flex;align-items:center;gap:10px;min-width:0;}
 .class-management-facts p .class-level-curriculum>span{min-width:0;font-size:13px;line-height:1.35;color:#203f65;font-weight:800;overflow-wrap:anywhere;}
-.class-level-logo{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;margin:0;border-radius:12px;background:#fff0e8;color:#ff4b0b;font-size:16px;font-weight:900;line-height:1;letter-spacing:-.035em;}
+.class-level-logo{display:inline-grid;place-items:center;flex:none;width:40px;height:40px;margin:0;border-radius:12px;background:var(--ipu-accent-soft);color:var(--ipu-accent);font-size:16px;font-weight:900;line-height:1;letter-spacing:-.035em;}
 .class-level-logo.is-wide{width:48px;padding-inline:4px;box-sizing:border-box;font-size:12px;letter-spacing:-.05em;white-space:nowrap;}
 .class-management-facts p:nth-child(2) b,.class-management-facts p:nth-child(2) span{color:#2869a7;}
 .class-management-facts p:nth-child(3) b,.class-management-facts p:nth-child(3) span{color:#87611f;}
@@ -76,7 +76,7 @@
 
 /* Curriculum cards: clearer title hierarchy and a compact, deliberate action row. */
 .curricula .curriculum-card{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto auto;align-items:start;gap:12px 16px;min-width:0;padding:22px;border:1px solid #e0eaf4;border-radius:20px;background:linear-gradient(145deg,#fff 10%,#fbfdff 72%,#f4f9ff);box-shadow:0 8px 22px rgba(28,69,116,.07);}
-.curricula .curriculum-card>.book{display:grid;place-items:center;width:64px;height:64px;margin:0;border-radius:19px;background:#fff0e8;color:#ff4b0b;font-size:32px;font-weight:800;}
+.curricula .curriculum-card>.book{display:grid;place-items:center;width:64px;height:64px;margin:0;border-radius:19px;background:var(--ipu-accent-soft);color:var(--ipu-accent);font-size:32px;font-weight:800;}
 .curricula .curriculum-card>.curriculum-card__logo:not(.curriculum-card__logo--wide){font-size:24px;letter-spacing:-.035em;}
 .curricula .curriculum-card>.curriculum-card__logo--wide{padding:0 5px;box-sizing:border-box;font-size:14px;letter-spacing:-.045em;white-space:nowrap;}
 .curriculum-card__identity{min-width:0;align-self:center;}

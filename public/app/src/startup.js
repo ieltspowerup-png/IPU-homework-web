@@ -30,7 +30,7 @@ const stopQuoteRotation = target => {
   if (target?._ipuQuoteTimer) window.clearInterval(target._ipuQuoteTimer);
   if (target) delete target._ipuQuoteTimer;
 };
-const loaderMarkup = quote => `<main class="ipu-login-loader" role="status" aria-live="polite"><section class="ipu-login-loader-card"><span class="ipu-login-loader-spinner" aria-hidden="true"><i></i></span><blockquote class="ipu-login-loader-quote" data-loader-quote>“${quote}”</blockquote></section></main>`;
+const loaderMarkup = quote => `<main class="ipu-login-loader" role="status" aria-live="polite"><section class="ipu-login-loader-card"><p class="ipu-loader-eyebrow">CHỜ MỘT CHÚT NHÉ</p><blockquote class="ipu-login-loader-quote" data-loader-quote>“${quote}”</blockquote><span class="ipu-loader-bar" aria-hidden="true"><i></i></span></section></main>`;
 const renderLoader = (target, role) => {
   stopQuoteRotation(target);
   const quotes = loadingContentFor(role).quotes;
@@ -87,7 +87,7 @@ try {
   window.scrollTo(0, 0);
 
   const [prototypeModule, certificateModule, authModule] = await Promise.all([
-    import('./prototype.js?v=213'),
+    import('./prototype.js?v=214'),
     import('./certificate.js?v=11'),
     import('./supabase-auth.js?v=21'),
   ]);
