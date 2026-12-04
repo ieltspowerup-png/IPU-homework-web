@@ -1,0 +1,32 @@
+/* Hệ cỡ nút duy nhất cho toàn web (nạp SAU mọi CSS khác).
+   md = nút thường (mọi nút primary / outline / danger cùng cỡ)
+   sm = nút nằm trong bảng, thẻ, hàng thao tác dày
+   Không đặt chiều cao nút ở file khác; cần cỡ khác thì thêm class .btn-sm. */
+:root{--btn-h-md:42px;--btn-h-sm:34px;--btn-radius:10px;--btn-font-md:15px;--btn-font-sm:13px;--btn-weight:750}
+
+.btn.btn.btn:not(#x){
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:var(--btn-h-md)!important;height:auto;padding-top:0!important;padding-bottom:0!important;padding-left:18px!important;padding-right:18px!important;
+  border-radius:var(--btn-radius)!important;font-size:var(--btn-font-md)!important;font-weight:var(--btn-weight)!important;line-height:1.2!important;
+  white-space:nowrap;text-align:center;
+}
+/* cỡ nhỏ: nút trong bảng / thẻ / hàng thao tác */
+.btn.btn-sm.btn-sm.btn-sm:not(#x),
+.small-action.btn.btn.btn:not(#x),
+:is(.task-action-buttons,.class-curriculum-task-actions,.revision-actions,.drive-actions,.resource-manager-item,.academic-resource-actions,.commitment-task,.student-task-actions,.class-progress-table,.progress-cell,.advisor-home-row,.executive-staff-actions,.task-builder-deadline-inline,.teacher-marking-inline-workspace,.writing-marking-publish,.class-resource-folder,.notebook-quizlet-actions,.academic-list-actions,.academic-curriculum-table td) .btn.btn.btn:not(#x){
+  min-height:var(--btn-h-sm)!important;padding-left:12px!important;padding-right:12px!important;font-size:var(--btn-font-sm)!important;
+}
+@media(max-width:760px){
+  .btn.btn.btn:not(#x){min-height:44px!important}
+  .btn.btn-sm.btn-sm.btn-sm:not(#x),.small-action.btn.btn.btn:not(#x),
+  :is(.task-action-buttons,.class-curriculum-task-actions,.revision-actions,.drive-actions,.resource-manager-item,.academic-resource-actions,.commitment-task,.student-task-actions,.class-progress-table,.progress-cell,.advisor-home-row,.executive-staff-actions,.task-builder-deadline-inline,.teacher-marking-inline-workspace,.writing-marking-publish,.class-resource-folder,.notebook-quizlet-actions,.academic-list-actions,.academic-curriculum-table td) .btn.btn.btn:not(#x){min-height:40px!important}
+}
+/* nút chiếm hết hàng (modal, thẻ) vẫn giữ cùng chiều cao */
+.btn.btn.btn:not(#x) .ic,.btn.btn.btn:not(#x) [class^="ic-"]{flex:none}
+
+/* nút chỉ có icon: vuông 36px, một kích thước duy nhất */
+:is(.collapse,.leave-month-arrow,.ipu-tour-card__close,.teacher-drive-item__menu,.crm-note-add,.icon-button):not(#x){
+  box-sizing:border-box;min-width:36px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;
+}
+/* chip lọc / bật tắt chỉ số: một chiều cao */
+:is(.academic-filter-chip,.academic-class-chip,.metric-toggle):not(#x){box-sizing:border-box;min-height:36px;display:inline-flex;align-items:center}
