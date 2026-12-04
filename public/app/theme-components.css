@@ -150,3 +150,40 @@ html .shell .account-menu:not(#x) button:hover { background: var(--ipu-surface-s
 /* ---------- Sidebar icons: one neutral tile for every item ---------- */
 html .shell .sidebar .nav-item:not(#x) i { background: var(--ipu-surface-soft) !important; background-image: none !important; border-color: var(--ipu-line) !important; }
 html .shell .sidebar .nav-item.active:not(#x) i { background: var(--ipu-surface) !important; }
+
+/* ---------- One page layout for every screen ---------- */
+html .shell main > .page:not(#x) {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: var(--ipu-page-max) !important;
+  margin-inline: auto !important;
+  padding: var(--ipu-page-pad) !important;
+  zoom: 1 !important;
+}
+html .shell main > .page:has(.marking-grid, .teacher-marking, [class*="marking-workspace"]):not(#x) { max-width: var(--ipu-page-max-wide) !important; }
+@media (max-width: 760px) { html .shell main > .page:not(#x) { padding: var(--ipu-page-pad-mobile) !important; } }
+
+/* ---------- Filter chips / mode toggles: one size everywhere ---------- */
+.shell :is(.academic-filter-chip, .metric-toggle, .academic-class-chip, [data-action="teacher-leave-mode"], .segmented button, .filter-chip, .marking-view-toggle button, .teacher-drive-class-context):not(#x) {
+  min-height: var(--ipu-chip-h) !important; height: var(--ipu-chip-h) !important;
+  padding: 0 14px !important; border-radius: 999px !important;
+  font: var(--ipu-btn-weight) var(--ipu-btn-font-sm)/1 var(--ipu-font) !important;
+  display: inline-flex !important; align-items: center; gap: 6px;
+  border: 1px solid var(--ipu-line-strong) !important; background: var(--ipu-surface) !important; color: var(--ipu-ink) !important; box-shadow: none !important;
+}
+.shell :is(.academic-filter-chip, .metric-toggle, .academic-class-chip, [data-action="teacher-leave-mode"], .segmented button, .filter-chip, .marking-view-toggle button):is(.active, .is-active, [aria-pressed="true"]):not(#x) {
+  background: var(--ipu-accent) !important; border-color: var(--ipu-accent) !important; color: #fff !important;
+}
+
+/* ---------- Small controls and icon buttons ---------- */
+.shell .class-status-select:not(#x) { min-height: var(--ipu-btn-h-sm) !important; height: var(--ipu-btn-h-sm) !important; border-radius: var(--ipu-radius) !important; font-size: var(--ipu-btn-font-sm) !important; }
+.shell :is(.teacher-drive-item__menu, .icon-button, .leave-month-arrow):not(#x) {
+  width: var(--ipu-icon-btn) !important; height: var(--ipu-icon-btn) !important; min-height: 0 !important; padding: 0 !important;
+  border-radius: var(--ipu-radius) !important; display: inline-grid !important; place-items: center; font-size: 18px !important;
+}
+.shell .link-button.crm-person:not(#x) { font-size: 14px !important; }
+
+/* ---------- Page titles: one size ---------- */
+.shell .page :is(.heading, .course-overview, .page-heading, header) h1:not(#x),
+.shell .page > h1:not(#x) { font-size: 30px !important; line-height: 1.25 !important; }
+@media (max-width: 760px) { .shell .page :is(.heading, .course-overview, .page-heading, header) h1:not(#x), .shell .page > h1:not(#x) { font-size: 24px !important; } }
