@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createSignedUrlMap } from '../public/app/src/supabase-auth.js';
+import { createSignedUrlMap, readRowsIncrementally } from '../public/app/src/supabase-auth.js';
 
 test('bulk signing deduplicates asset paths and preserves their URLs', async () => {
   const calls = [];
@@ -84,4 +84,85 @@ test('signed URLs are reused across realtime refresh snapshots until near expiry
 
   assert.equal(calls, 1);
   assert.equal(first.get('essay.png'), second.get('essay.png'));
+});
+
+
+// Fake PostgREST client that records every request and the rows it returns.
+function fakeTaskClient(rowsRef, log) {
+  return {
+    from(table) {
+      return {
+        select(columns) {
+          const run = async ids => {
+            log.push({ table, columns, ids: ids || null });
+            const rows = rowsRef.rows.filter(row => !ids || ids.includes(row.id));
+            const picked = columns === '*' ? rows : rows.map(row => Object.fromEntries(columns.split(',').map(key => [key, row[key]])));
+            return { data: picked, error: null };
+          };
+          // Lazy: nothing is requested until the query is awaited, like PostgREST.
+          return {
+            in: (_column, ids) => ({ then: (resolve, reject) => run(ids).then(resolve, reject) }),
+            then: (resolve, reject) => run(null).then(resolve, reject),
+          };
+        },
+      };
+    },
+  };
+}
+
+test('incremental reader downloads everything first, then only changed rows', async () => {
+  const rowsRef = { rows: [
+    { id: 'a', updated_at: '1', instructions_html: 'long A' },
+    { id: 'b', updated_at: '1', instructions_html: 'long B' },
+    { id: 'c', updated_at: '1', instructions_html: 'long C' },
+  ] };
+  const log = [];
+  const cache = new Map();
+  const client = fakeTaskClient(rowsRef, log);
+
+  const first = await readRowsIncrementally(client, 'class_tasks', cache);
+  assert.equal(first.length, 3);
+  assert.deepEqual(log.map(item => item.columns), ['*']);
+
+  log.length = 0;
+  const unchanged = await readRowsIncrementally(client, 'class_tasks', cache);
+  assert.deepEqual(unchanged.map(row => row.id), ['a', 'b', 'c']);
+  assert.deepEqual(log.map(item => item.columns), ['id,updated_at'], 'an unchanged refresh reads only the light index');
+
+  log.length = 0;
+  rowsRef.rows[1] = { id: 'b', updated_at: '2', instructions_html: 'edited B' };
+  rowsRef.rows.push({ id: 'd', updated_at: '1', instructions_html: 'new D' });
+  const changed = await readRowsIncrementally(client, 'class_tasks', cache);
+  assert.deepEqual(changed.map(row => row.id), ['a', 'b', 'c', 'd']);
+  assert.equal(changed.find(row => row.id === 'b').instructions_html, 'edited B');
+  assert.deepEqual(log.map(item => item.columns), ['id,updated_at', '*']);
+  assert.deepEqual(log[1].ids.sort(), ['b', 'd'], 'only the edited and the new row are downloaded');
+});
+
+test('incremental reader drops rows that were deleted or are no longer visible', async () => {
+  const rowsRef = { rows: [{ id: 'a', updated_at: '1' }, { id: 'b', updated_at: '1' }] };
+  const log = [];
+  const cache = new Map();
+  const client = fakeTaskClient(rowsRef, log);
+  await readRowsIncrementally(client, 'curriculum_tasks', cache);
+  rowsRef.rows = rowsRef.rows.filter(row => row.id !== 'a');
+  const after = await readRowsIncrementally(client, 'curriculum_tasks', cache);
+  assert.deepEqual(after.map(row => row.id), ['b']);
+  assert.equal(cache.has('a'), false);
+});
+
+test('incremental reader falls back to a full read when the light index fails', async () => {
+  const rowsRef = { rows: [{ id: 'a', updated_at: '1' }] };
+  const log = [];
+  const cache = new Map();
+  const base = fakeTaskClient(rowsRef, log);
+  await readRowsIncrementally(base, 'class_tasks', cache);
+  const failingIndex = { from: table => ({ select: columns => {
+    if (columns === 'id,updated_at') return Promise.resolve({ data: null, error: { message: 'boom' } });
+    return base.from(table).select(columns);
+  } }) };
+  log.length = 0;
+  const rows = await readRowsIncrementally(failingIndex, 'class_tasks', cache);
+  assert.deepEqual(rows.map(row => row.id), ['a']);
+  assert.deepEqual(log.map(item => item.columns), ['*']);
 });
