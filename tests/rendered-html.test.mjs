@@ -59,7 +59,7 @@ test("student extra inbox counts submitted work by skill and colors each type", 
   assert.match(styles, /\.notebook-course-actions \.notebook-bookmark--extra>b\{font-size:16px/);
   assert.match(styles, /\.notebook-course-actions \.notebook-resource-button \.class-resource-folder\{[^}]*height:56px/);
   const html = await readFile(new URL("index.html", appRoot), "utf8");
-  assert.match(html, /extra-inbox\.css\?v=4/);
+  assert.match(await readFile(new URL("../public/app/css-order.txt", import.meta.url), "utf8"), /^extra-inbox\.css$/m);
 });
 
 test("student submission history uses inline hold-to-confirm without a confirmation popup", async () => {
@@ -156,7 +156,7 @@ test("student home shows the last class session that has already happened and op
   assert.match(styles, /linear-gradient\(110deg,#0b4f9b,#064383\)/);
   const html = await readFile(new URL("../public/app/index.html", import.meta.url), "utf8");
   const startup = await readFile(new URL("../public/app/src/startup.js", import.meta.url), "utf8");
-  assert.match(html, /role-theme\.css\?v=11/);
+  assert.match(await readFile(new URL("../public/app/css-order.txt", import.meta.url), "utf8"), /^role-theme\.css$/m);
   assert.match(html, /startup\.js\?v=49/);
   assert.match(startup, /prototype\.js\?v=190/);
 });
@@ -229,7 +229,7 @@ test("Product Guide follows the active role and tab with a feature spotlight", a
   assert.doesNotMatch(prototype, /ipu-guide__roles|ipu-guide__index/);
   assert.match(styles, /\.ipu-guide-shade\{[^}]*rgb\(8 20 38 \/ 76%\)/);
   assert.match(styles, /\.ipu-guide-spotlight\{/);
-  assert.match(html, /product-tour\.css\?v=2/);
+  assert.match(await readFile(new URL("../public/app/css-order.txt", import.meta.url), "utf8"), /^product-tour\.css$/m);
 });
 
 test("application uses a viewport frame with independent feedback and history scrollers", async () => {
@@ -243,7 +243,7 @@ test("application uses a viewport frame with independent feedback and history sc
   assert.match(styles, /\.student-feedback-column-body\s*\{[\s\S]*?overflow-y:\s*auto/);
   assert.match(styles, /\.student-submission-list\s*\{[\s\S]*?overflow-y:\s*auto/);
   assert.match(styles, /\.table-wrap\s*\{[\s\S]*?max-height:/);
-  assert.match(html, /mobile-responsive\.css\?v=14/);
+  assert.match(await readFile(new URL("../public/app/css-order.txt", import.meta.url), "utf8"), /^mobile-responsive\.css$/m);
 });
 
 test("certificate page keeps its form fixed while only the PDF preview scrolls", async () => {
@@ -285,7 +285,7 @@ test("teacher student directory keeps search filters fixed and scrolls only resu
   assert.match(styles, /\.shell:has\(\.teacher-student-filters\)\s*\{[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden/);
   assert.match(styles, /\.page:has\(\.teacher-student-filters\)\s*\{[^}]*display:\s*flex;[^}]*overflow:\s*hidden/);
   assert.match(styles, /\.teacher-student-directory\s*\{[^}]*flex:\s*1 1 0%;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto/);
-  assert.match(html, /mobile-responsive\.css\?v=14/);
+  assert.match(await readFile(new URL("../public/app/css-order.txt", import.meta.url), "utf8"), /^mobile-responsive\.css$/m);
 });
 
 test("teacher marking page uses the viewport without scrolling the whole page", async () => {
@@ -358,7 +358,7 @@ test("comment feedback visually links the selected passage and its matching card
   const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
   const html = await readFile(new URL("../public/app/index.html", import.meta.url), "utf8");
 
-  assert.match(html, /comment-link-visual\.css\?v=1/);
+  assert.match(await readFile(new URL("../public/app/css-order.txt", import.meta.url), "utf8"), /^comment-link-visual\.css$/m);
   assert.match(prototype, /#teacher-essay \.comment-anchor\[data-comment-id\]/);
   assert.match(prototype, /#comment-list article\[data-comment-id\]/);
   assert.match(prototype, /document\.addEventListener\('pointerover'/);
