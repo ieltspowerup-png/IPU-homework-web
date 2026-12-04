@@ -109,7 +109,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  accent-color: #ff4b0b;
+  accent-color: var(--ipu-accent);
   box-shadow: none;
   cursor: pointer;
 }
@@ -317,7 +317,7 @@
 .ipu-login .login-quote {
   display: block;
   height: .54em;
-  color: #ff4b0b;
+  color: var(--ipu-accent);
   font-family: Georgia, serif;
   font-size: clamp(50px, 5vw, 68px);
   font-weight: 800;
@@ -326,7 +326,7 @@
 .ipu-login .login-story-copy h1 {
   max-width: 680px;
   margin: 0 0 14px;
-  color: #14213d;
+  color: var(--ipu-ink);
   font-family: "Cormorant Garamond", "Arapey", Georgia, serif;
   font-size: clamp(42px, 5vw, 70px);
   font-weight: 600;
@@ -520,4 +520,4 @@
 }
 
 /* A role-aware welcome while authentication and the permitted workspace load. */
-.ipu-login-loader{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;min-height:100dvh;padding:24px;background:radial-gradient(ellipse at 18% 18%,rgba(255,224,184,.8),transparent 40%),radial-gradient(ellipse at 82% 84%,rgba(187,218,247,.7),transparent 46%),linear-gradient(135deg,#fffaf2 0%,#f4f8ff 55%,#eef5fd 100%)}.ipu-login-loader-card{display:grid;justify-items:center;width:min(100%,440px);padding:28px 30px;border:1px solid rgba(255,255,255,.88);border-radius:26px;background:rgba(255,255,255,.76);box-shadow:0 28px 80px rgba(26,61,102,.16),inset 0 1px 0 rgba(255,255,255,.9);text-align:center;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}.ipu-login-loader-spinner{position:relative;display:grid;place-items:center;width:72px;height:72px;margin:0 0 22px;border:6px solid #dbeafa;border-top-color:#ff4b0b;border-right-color:#2f73c8;border-radius:50%;animation:ipu-login-spin .9s linear infinite;box-shadow:0 5px 18px rgba(30,91,161,.13)}.ipu-login-loader-spinner i{width:23px;height:23px;border-radius:50%;background:linear-gradient(135deg,#ff814f,#ff4b0b);box-shadow:0 0 0 6px rgba(255,75,11,.1)}.ipu-login-loader-quote{margin:0;padding:15px 18px;border:1px solid #dbe7f4;border-left:4px solid #ff7543;border-radius:5px 14px 14px 5px;background:linear-gradient(120deg,rgba(255,247,231,.9),rgba(240,247,255,.9));color:#23476e;font-size:15px;font-weight:800;line-height:1.6;transition:opacity .18s ease,transform .18s ease}.ipu-login-loader-quote.is-changing{opacity:0;transform:translateY(4px)}.ipu-login-loading-overlay{position:fixed;inset:0;z-index:10020}.ipu-login-loading-overlay .ipu-login-loader{position:absolute}@keyframes ipu-login-spin{to{transform:rotate(360deg)}}@media(max-width:520px){.ipu-login-loader{padding:16px}.ipu-login-loader-card{border-radius:22px;padding:24px 20px}.ipu-login-loader-spinner{width:66px;height:66px;margin-bottom:18px}.ipu-login-loader-quote{font-size:14px}}@media(prefers-reduced-motion:reduce){.ipu-login-loader-spinner{animation-duration:2.5s}.ipu-login-loader-quote{transition:none}}
+.ipu-login-loader{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;min-height:100dvh;padding:24px;background:radial-gradient(ellipse at 18% 18%,rgba(255,224,184,.8),transparent 40%),radial-gradient(ellipse at 82% 84%,rgba(187,218,247,.7),transparent 46%),linear-gradient(135deg,#fffaf2 0%,#f4f8ff 55%,#eef5fd 100%)}.ipu-login-loader-card{display:grid;justify-items:center;width:min(100%,440px);padding:28px 30px;border:1px solid rgba(255,255,255,.88);border-radius:26px;background:rgba(255,255,255,.76);box-shadow:0 28px 80px rgba(26,61,102,.16),inset 0 1px 0 rgba(255,255,255,.9);text-align:center;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}.ipu-login-loader-spinner{position:relative;display:grid;place-items:center;width:72px;height:72px;margin:0 0 22px;border:6px solid #dbeafa;border-top-color:var(--ipu-accent);border-right-color:#2f73c8;border-radius:50%;animation:ipu-login-spin .9s linear infinite;box-shadow:0 5px 18px rgba(30,91,161,.13)}.ipu-login-loader-spinner i{width:23px;height:23px;border-radius:50%;background:linear-gradient(135deg,#ff814f,var(--ipu-accent));box-shadow:0 0 0 6px rgba(255,75,11,.1)}.ipu-login-loader-quote{margin:0;padding:15px 18px;border:1px solid #dbe7f4;border-left:4px solid #ff7543;border-radius:5px 14px 14px 5px;background:linear-gradient(120deg,rgba(255,247,231,.9),rgba(240,247,255,.9));color:#23476e;font-size:15px;font-weight:800;line-height:1.6;transition:opacity .18s ease,transform .18s ease}.ipu-login-loader-quote.is-changing{opacity:0;transform:translateY(4px)}.ipu-login-loading-overlay{position:fixed;inset:0;z-index:10020}.ipu-login-loading-overlay .ipu-login-loader{position:absolute}@keyframes ipu-login-spin{to{transform:rotate(360deg)}}@media(max-width:520px){.ipu-login-loader{padding:16px}.ipu-login-loader-card{border-radius:22px;padding:24px 20px}.ipu-login-loader-spinner{width:66px;height:66px;margin-bottom:18px}.ipu-login-loader-quote{font-size:14px}}@media(prefers-reduced-motion:reduce){.ipu-login-loader-spinner{animation-duration:2.5s}.ipu-login-loader-quote{transition:none}}

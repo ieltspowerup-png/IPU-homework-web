@@ -1,63 +1,33 @@
 @property --ipu-role-accent {
   syntax: "<color>";
   inherits: true;
-  initial-value: #ff4b0b;
+  initial-value: #c2410c;
 }
 
 @property --ipu-role-glow {
   syntax: "<color>";
   inherits: true;
-  initial-value: #ffd0bc;
+  initial-value: #f8ebdc;
 }
 
 @property --ipu-role-tint {
   syntax: "<color>";
   inherits: true;
-  initial-value: #fff0e8;
+  initial-value: #f8ebdc;
 }
 
 html {
-  --ipu-role-accent: #ff4b0b;
+  --ipu-role-accent: var(--ipu-accent);
   --ipu-role-glow: #ffd0bc;
-  --ipu-role-tint: #fff0e8;
+  --ipu-role-tint: var(--ipu-accent-soft);
   transition:
     --ipu-role-accent 600ms ease,
     --ipu-role-glow 600ms ease,
     --ipu-role-tint 600ms ease;
 }
 
-html[data-ipu-role="student"] {
-  --ipu-role-accent: #ff4b0b;
-  --ipu-role-glow: #ff8a5b;
-  --ipu-role-tint: #fff1e9;
-}
-
-html[data-ipu-role="teacher"] {
-  --ipu-role-accent: #2563eb;
-  --ipu-role-glow: #60a5fa;
-  --ipu-role-tint: #eff6ff;
-}
-
-html[data-ipu-role="academic"] {
-  --ipu-role-accent: #0d9488;
-  --ipu-role-glow: #2dd4bf;
-  --ipu-role-tint: #ecfdf9;
-}
-
-html[data-ipu-role="advisor"] {
-  --ipu-role-accent: #c2415b;
-  --ipu-role-glow: #fb7185;
-  --ipu-role-tint: #fff1f2;
-}
-
-html[data-ipu-role="superintendent"] {
-  --ipu-role-accent: #0891b2;
-  --ipu-role-glow: #67e8f9;
-  --ipu-role-tint: #ecfeff;
-}
-
 body {
-  background-color: color-mix(in srgb, var(--ipu-role-tint) 24%, #f7f8fb);
+  background-color: color-mix(in srgb, var(--ipu-role-tint) 24%, var(--ipu-bg));
   transition: background-color 600ms ease;
 }
 
@@ -149,8 +119,8 @@ body::before {
 
 .welcome-study-progress small { color: #61758d; font-size: 12px; font-weight: 850; letter-spacing: .08em; }
 .welcome-study-progress__main { display: flex; align-items: baseline; justify-content: space-between; gap: 15px; }
-.welcome-study-progress__main strong { color: #ff4b0b; font-size: 27px; font-weight: 950; white-space: nowrap; }
-.welcome-study-progress__main > span { padding: 9px 12px; border-radius: 11px; background: #064b9b; color: #fff; font-size: 12px; font-weight: 850; white-space: nowrap; }
+.welcome-study-progress__main strong { color: var(--ipu-accent); font-size: 27px; font-weight: 950; white-space: nowrap; }
+.welcome-study-progress__main > span { padding: 9px 12px; border-radius: 11px; background: var(--ipu-link); color: #fff; font-size: 12px; font-weight: 850; white-space: nowrap; }
 .welcome-study-progress__main i { color: #fff; font-style: normal; }
 button.welcome-study-progress { cursor: pointer; transition: transform 160ms ease, box-shadow 160ms ease; }
 button.welcome-study-progress:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(0,24,58,.22); }
@@ -218,7 +188,7 @@ button.welcome-study-progress:focus-visible { outline: 3px solid #ffad73; outlin
 }
 
 .shell .card:focus-within {
-  border-color: color-mix(in srgb, var(--ipu-role-accent) 40%, #e9edf2);
+  border-color: color-mix(in srgb, var(--ipu-role-accent) 40%, var(--ipu-line));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ipu-role-tint) 88%, #fff);
   transition: border-color 600ms ease, box-shadow 600ms ease;
 }
@@ -417,7 +387,7 @@ button.welcome-study-progress:focus-visible { outline: 3px solid #ffad73; outlin
 /* Keep the student account pill in vivid IPU orange instead of mixing it with navy. */
 html[data-ipu-role="student"] .shell .sidebar-account {
   border-color: rgb(255 255 255 / 58%);
-  background: linear-gradient(138deg, #ff713b, #ff4b0b 72%) !important;
+  background: linear-gradient(138deg, #ff713b, var(--ipu-accent) 72%) !important;
   box-shadow: inset 0 1px rgb(255 255 255 / 58%), inset 0 -1px rgb(173 46 7 / 12%),
     0 4px 14px rgb(255 75 11 / 24%);
 }

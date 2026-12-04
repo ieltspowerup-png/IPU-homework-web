@@ -1,3 +1,4 @@
+theme.css
 styles.css
 sidebar-fix.css
 comment-fix.css
@@ -30,3 +31,4 @@ ui-polish.css
 notebook-round3.css
 session-tiles.css
 buttons.css
+theme-components.css

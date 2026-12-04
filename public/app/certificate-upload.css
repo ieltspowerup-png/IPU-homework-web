@@ -74,7 +74,7 @@
 }
 .certificate-template-controls .certificate-level-name {
   margin:0 0 3px;
-  color:#ff4b0b;
+  color:var(--ipu-accent);
   font-size:clamp(22px,2vw,28px);
   line-height:1.18;
 }

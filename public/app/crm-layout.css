@@ -63,7 +63,7 @@
 }
 
 .crm-create-mode-tabs button.is-active {
-  border-bottom-color: #ff4b0b;
+  border-bottom-color: var(--ipu-accent);
   color: #174d89;
 }
 
