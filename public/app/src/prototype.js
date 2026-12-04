@@ -517,7 +517,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
         // Compatibility aliases keep existing role-aware views tied to the
         // immutable Supabase account UUID, never to a display name.
         teacherId: item.teacher_account_id, advisorId: item.primary_advisor_account_id,
-        learningStatus: item.learning_status, currentSession: item.current_session || 0, createdAt: item.created_at || null, teacherName: item.teacher_name_snapshot || 'Chưa phân công',
+        learningStatus: ['completed','cancelled'].includes(item.status) ? item.status : item.learning_status, currentSession: item.current_session || 0, createdAt: item.created_at || null, teacherName: item.teacher_name_snapshot || 'Chưa phân công',
         upsellCaredAt: item.upsell_cared_at || null, upsellCaredBy: item.upsell_cared_by || null,
         advisorName: item.advisor_name_snapshot || 'Chưa phân công', calendar: { holidays: [], teacherLeave: [] },
       }));
@@ -5968,8 +5968,8 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const record=database.classes.find(item=>item.id===select.dataset.classStatus);if(!record)return;
     if(!state.authenticated||!authBridge.enabled){notify('Hãy đăng nhập để cập nhật trạng thái lớp trên IPU.');render();return;}
     try{
-      await authBridge.updateClass({classId:record.id,learningStatus:select.value});
-      record.learningStatus=select.value;record.statusUpdatedBy='Tư vấn';record.statusUpdatedAt=new Date().toISOString();render();notify(`Đã cập nhật trạng thái ${record.name} trên Supabase.`);
+      await authBridge.updateClass({classId:record.id,learningStatus:select.value,...(['upcoming','in_progress','completed','cancelled'].includes(select.value)?{status:select.value}:{})});
+      record.learningStatus=select.value;if(['upcoming','in_progress','completed','cancelled'].includes(select.value))record.status=select.value;record.statusUpdatedBy='Tư vấn';record.statusUpdatedAt=new Date().toISOString();render();notify(`Đã cập nhật trạng thái ${record.name} trên Supabase.`);
     }catch(error){notify(error instanceof Error?error.message:'Không thể cập nhật trạng thái lớp.');render();}
   },true);
   // One shared, predictable toolbar for Writing, Speaking and document feedback.
