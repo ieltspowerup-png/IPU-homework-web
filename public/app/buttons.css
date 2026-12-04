@@ -2,7 +2,7 @@
    md = nút thường (mọi nút primary / outline / danger cùng cỡ)
    sm = nút nằm trong bảng, thẻ, hàng thao tác dày
    Không đặt chiều cao nút ở file khác; cần cỡ khác thì thêm class .btn-sm. */
-:root{--btn-h-md:42px;--btn-h-sm:34px;--btn-radius:10px;--btn-font-md:15px;--btn-font-sm:13px;--btn-weight:750}
+:root{--btn-h-md:var(--ipu-btn-h);--btn-h-sm:var(--ipu-btn-h-sm);--btn-radius:var(--ipu-radius);--btn-font-md:15px;--btn-font-sm:13px;--btn-weight:750}
 
 .btn.btn.btn:not(#x){
   box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;

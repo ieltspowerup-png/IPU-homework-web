@@ -85,3 +85,18 @@ html[data-ipu-role="advisor"] {
 html[data-ipu-role="superintendent"] {
   --ipu-accent: #0e7490; --ipu-accent-strong: #155e75; --ipu-accent-soft: #e2f2f6;
 }
+
+/* Sizes shared by every role (buttons, filter chips, page layout). */
+:root {
+  --ipu-btn-h: 42px;          /* nút chính */
+  --ipu-btn-h-sm: 34px;       /* nút nhỏ trong bảng, trong hàng */
+  --ipu-chip-h: 36px;         /* nút lọc, chuyển chế độ */
+  --ipu-icon-btn: 36px;       /* nút chỉ có biểu tượng */
+  --ipu-btn-font: 15px;
+  --ipu-btn-font-sm: 13px;
+  --ipu-btn-weight: 750;
+  --ipu-page-pad: 32px 42px 60px;
+  --ipu-page-pad-mobile: 16px 14px 96px;
+  --ipu-page-max: 1420px;
+  --ipu-page-max-wide: 1680px; /* màn hình chấm bài */
+}
