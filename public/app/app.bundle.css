@@ -7707,7 +7707,7 @@ html .shell .account-menu:not(#x) button:hover { background: var(--ipu-surface-s
   html .shell .sidebar nav:not(#x) { background: var(--ipu-surface) !important; border-top: 1px solid var(--ipu-line) !important; box-shadow: none !important; }
   html .shell .sidebar nav .nav-item:not(#x) { flex: 1 1 0 !important; min-width: 0 !important; border-radius: 0 !important; border-top: 3px solid transparent !important; background: transparent !important; }
   html .shell .sidebar nav .nav-item.active:not(#x) { border-top-color: var(--ipu-accent) !important; color: var(--ipu-accent) !important; background: transparent !important; }
-  html .shell .sidebar nav .nav-item.active:not(#x) i { color: var(--ipu-accent) !important; }
+  html .shell .sidebar nav .nav-item.active:not(#x) i { color: #fff !important; }
   html .shell .sidebar nav .nav-item:not(.active):not(#x):hover,
   html .shell .sidebar nav .nav-item:not(.active):not(#x):focus { background: transparent !important; color: var(--ipu-ink) !important; }
 }
@@ -7773,15 +7773,20 @@ html .shell main > .page:has(.marking-grid, .teacher-marking, [class*="marking-w
 .shell .teacher-home-panels--grading .teacher-home-panel h2 span { font-size: 13px; font-weight: 700; color: var(--ipu-muted); }
 .shell .teacher-home-panel__hint { margin: 2px 0 0; font-size: 12px; color: var(--ipu-muted); }
 .shell .teacher-home-panels--grading .teacher-home-panel__list:not(#x) { display: block !important; max-height: calc(100vh - 260px) !important; min-height: 220px; overflow: auto; padding: 0 !important; }
-.shell .teacher-home-grade-row:not(#x) { display: flex !important; flex-direction: column; gap: 8px; padding: 12px 16px !important; border-top: 1px solid var(--ipu-line) !important; background: var(--ipu-surface) !important; border-radius: 0 !important; }
+/* GV home row, layout B (2026-12-05): who + task on the left, due + actions on the right */
+.shell .teacher-home-grade-row:not(#x) { display: flex !important; flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px !important; border-top: 1px solid var(--ipu-line) !important; background: var(--ipu-surface) !important; border-radius: 0 !important; }
 .shell .teacher-home-grade-row:first-child { border-top: 0 !important; }
-.shell .teacher-home-grade-row__open { all: unset; cursor: pointer; display: grid; gap: 3px; min-width: 0; }
+.shell .teacher-home-grade-row__open { all: unset; cursor: pointer; flex: 1 1 auto; display: grid; gap: 3px; min-width: 0; }
 .shell .teacher-home-grade-row__open:focus-visible { outline: 2px solid var(--ipu-accent); outline-offset: 3px; border-radius: 6px; }
 .shell .teacher-home-grade-row__open:hover .teacher-home-grade-row__task { color: var(--ipu-accent); text-decoration: underline; }
-.shell .teacher-home-grade-row__task { font-size: 14px; font-weight: 800; color: var(--ipu-ink); overflow-wrap: anywhere; }
-.shell .teacher-home-grade-row__who { font-size: 12px; color: var(--ipu-muted); }
-.shell .teacher-home-grade-row__meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; color: var(--ipu-muted); }
-.shell .teacher-home-item__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.shell .teacher-home-grade-row__who { font-size: 14px; color: var(--ipu-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell .teacher-home-grade-row__who b { color: var(--ipu-ink); font-weight: 800; }
+.shell .teacher-home-grade-row__late { font-style: normal; font-size: 12px; font-weight: 800; color: var(--ipu-st-late); }
+.shell .teacher-home-grade-row__task { font-size: 13px; color: var(--ipu-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell .teacher-home-grade-row__side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.shell .teacher-home-grade-row__side .ipu-st { font-size: 12px; white-space: nowrap; }
+.shell .teacher-home-grade-row__done:not(#x) { width: var(--ipu-btn-h-sm) !important; padding: 0 !important; font-size: 15px !important; }
+.shell .teacher-home-item__actions { display: flex; gap: 6px; flex-wrap: nowrap; }
 .shell .teacher-home-item__actions .btn:not(#x) { min-height: var(--ipu-btn-h-sm) !important; height: var(--ipu-btn-h-sm) !important; padding: 0 12px !important; font-size: var(--ipu-btn-font-sm) !important; }
 @media (max-width: 1100px) { .shell .teacher-home-panels--grading:not(#x) { grid-template-columns: 1fr !important; } .shell .teacher-home-panels--grading .teacher-home-panel__list:not(#x) { max-height: 60vh !important; } }
 .shell .teacher-home-heading:not(#x) { height: auto !important; }
