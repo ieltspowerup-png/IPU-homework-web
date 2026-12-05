@@ -762,9 +762,15 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // result; later navigation reads this server-confirmed snapshot.
   if (supabaseOnly && authBridge) {
     let reloadTimer = null;
+    // While this reload is pending or running, the Realtime echo of the same
+    // write is redundant (startup.js skips it): one write = one full read, not two.
     const scheduleLiveReload = () => {
       window.clearTimeout(reloadTimer);
-      reloadTimer = window.setTimeout(() => window.ipuReloadLiveData?.({ renderView:false }).catch(() => {}), 80);
+      window.ipuMutationReloadPending = true;
+      reloadTimer = window.setTimeout(() => {
+        Promise.resolve(window.ipuReloadLiveData?.({ renderView:false })).catch(() => {})
+          .finally(() => { window.setTimeout(() => { window.ipuMutationReloadPending = false; }, 1500); });
+      }, 80);
     };
     [
       'saveStudentWorkspace','lockSubmissionForMarking','publishFeedback',

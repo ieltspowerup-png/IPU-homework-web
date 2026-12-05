@@ -87,9 +87,9 @@ try {
   window.scrollTo(0, 0);
 
   const [prototypeModule, certificateModule, authModule] = await Promise.all([
-    import('./prototype.js?v=217'),
+    import('./prototype.js?v=218'),
     import('./certificate.js?v=11'),
-    import('./supabase-auth.js?v=22'),
+    import('./supabase-auth.js?v=23'),
   ]);
   const { createPrototype } = prototypeModule;
   const { drawCertificate, downloadCertificate } = certificateModule;
@@ -141,6 +141,9 @@ try {
       }
     };
     const refreshFromSupabase = () => {
+      // This tab just wrote and is already reloading (or has just reloaded):
+      // the Realtime echo of its own write would only repeat that full read.
+      if (window.ipuMutationReloadPending) return;
       if (refreshInFlight) {
         refreshPending = true;
         return;
