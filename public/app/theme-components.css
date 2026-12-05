@@ -33,8 +33,9 @@ html .shell .sidebar:not(#x) {
 }
 html .shell .sidebar .nav-item:not(#x) { color: var(--ipu-ink) !important; background: transparent !important; box-shadow: none !important; }
 html .shell .sidebar .nav-item:not(#x):hover { background: var(--ipu-surface-soft) !important; }
-html .shell .sidebar .nav-item.active:not(#x) { background: var(--ipu-link-soft) !important; color: var(--ipu-link) !important; font-weight: 800; }
-html .shell .sidebar .nav-item.active:not(#x) i { color: var(--ipu-link) !important; }
+/* Active item carries the role accent so each role is recognisable at a glance (Thầy, 2026-12-05). */
+html .shell .sidebar .nav-item.active:not(#x) { background: var(--ipu-accent-soft) !important; color: var(--ipu-accent-strong) !important; font-weight: 800; }
+html .shell .sidebar .nav-item.active:not(#x) i { color: #fff !important; }
 html .shell .sidebar .nav-item:not(.active):not(#x) i { color: var(--ipu-muted) !important; }
 
 /* ---------- Account pill at the foot of the sidebar (2C) ---------- */
@@ -48,7 +49,7 @@ html[data-ipu-role] .shell .sidebar .sidebar-account:not(#x) {
 html .shell .sidebar .sidebar-account:not(#x):hover,
 html .shell .sidebar .sidebar-account[aria-expanded="true"]:not(#x) { background: var(--ipu-accent-soft) !important; border-color: var(--ipu-line-strong) !important; }
 html .shell .sidebar .sidebar-account:not(#x) > b {
-  background: var(--ipu-ink) !important; color: #fff !important;
+  background: var(--ipu-accent) !important; color: #fff !important;
   width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800;
 }
 html .shell .sidebar .sidebar-account:not(#x) strong { color: var(--ipu-ink) !important; }
@@ -149,7 +150,8 @@ html .shell .account-menu:not(#x) button:hover { background: var(--ipu-surface-s
 
 /* ---------- Sidebar icons: one neutral tile for every item ---------- */
 html .shell .sidebar .nav-item:not(#x) i { background: var(--ipu-surface-soft) !important; background-image: none !important; border-color: var(--ipu-line) !important; }
-html .shell .sidebar .nav-item.active:not(#x) i { background: var(--ipu-surface) !important; }
+html .shell .sidebar .nav-item.active:not(#x) i { background: var(--ipu-accent) !important; border-color: var(--ipu-accent) !important; color: #fff !important; }
+html .shell .sidebar:not(#x) { border-top: 4px solid var(--ipu-accent) !important; }
 
 /* ---------- One page layout for every screen ---------- */
 html .shell main > .page:not(#x) {
