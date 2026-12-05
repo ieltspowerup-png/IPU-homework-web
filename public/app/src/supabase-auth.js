@@ -35,6 +35,17 @@ export function isStudentPhoneIdentifier(value) {
 // long instruction HTML. Rows that disappeared from the index (deleted, or no
 // longer visible under RLS) are dropped from the cache. The returned rows are
 // complete `select('*')` rows, exactly the shape the full read returned.
+// Changes this tab has just written and already applied locally. Their
+// Realtime echo must not trigger a full domain reload (egress), so they are
+// ignored for a short while. Other tabs still receive and apply them.
+const ownRecentWrites = new Map();
+export function rememberOwnWrite(table, key, ttlMs = 60000) { if (key) ownRecentWrites.set(`${table}:${key}`, Date.now() + ttlMs); }
+export function isOwnRecentWrite(payload, now = Date.now()) {
+  const table = payload?.table; if (!table) return false;
+  const keys = [payload.new?.submission_version_id, payload.old?.submission_version_id].filter(Boolean);
+  return keys.some(key => { const at = ownRecentWrites.get(`${table}:${key}`); if (!at) return false; if (at < now) { ownRecentWrites.delete(`${table}:${key}`); return false; } return true; });
+}
+
 export function isDraftAutosaveEvent(payload, now = Date.now()) {
   if (payload?.table !== 'submissions') return false;
   const row = payload.new || {};
@@ -666,6 +677,7 @@ export async function createIpuAuthBridge() {
         if (!submissionVersionId) throw new Error('Không tìm thấy phiên bản bài nộp cần đánh dấu.');
         const { data: { user } } = await client.auth.getUser();
         if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+        rememberOwnWrite('external_submission_reviews', submissionVersionId);
         const { data, error } = await client.from('external_submission_reviews').upsert({
           submission_version_id: submissionVersionId,
           teacher_account_id: user.id,
@@ -676,6 +688,7 @@ export async function createIpuAuthBridge() {
       },
       async clearExternalSubmissionReview({ submissionVersionId }) {
         if (!submissionVersionId) throw new Error('Không tìm thấy phiên bản bài nộp cần cập nhật.');
+        rememberOwnWrite('external_submission_reviews', submissionVersionId);
         const { error } = await client.from('external_submission_reviews').delete().eq('submission_version_id', submissionVersionId);
         if (error) throw new Error(error.message || 'Không thể bỏ trạng thái đã chấm.');
       },
@@ -941,6 +954,7 @@ export async function createIpuAuthBridge() {
             // instant as last_edited_at; teacher actions do not touch
             // last_edited_at; both still trigger a refresh.
             if (isDraftAutosaveEvent(payload)) return;
+            if (isOwnRecentWrite(payload)) return;
             onChange(payload);
           })
           .subscribe();
