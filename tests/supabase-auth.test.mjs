@@ -199,3 +199,20 @@ test('reads past the 1000-row cap in stable pages; small tables stay one request
   assert.equal(new Set(res.data.map(r => r.id)).size, 2350);
   assert.deepEqual(big.log, ['plain', 'page', 'page', 'page']);
 });
+
+test('incremental reader applies a row filter to both the full read and the light index', async () => {
+  const filters = [];
+  const rows = [{ id: 'a', updated_at: '1', revision_id: 'r1' }, { id: 'b', updated_at: '1', revision_id: 'r2' }];
+  const client = { from() { return { select(columns) {
+    const run = ids => Promise.resolve({ data: rows.filter(row => !ids || ids.includes(row.id)).map(row => columns === '*' ? row : { id: row.id, updated_at: row.updated_at }), error: null });
+    return { in: (column, values) => { filters.push(`${columns}:${column}`); const picked = rows.filter(row => values.includes(row[column])); return { then: (resolve, reject) => Promise.resolve({ data: picked.map(row => columns === '*' ? row : { id: row.id, updated_at: row.updated_at }), error: null }).then(resolve, reject) }; },
+      then: (resolve, reject) => run(null).then(resolve, reject) };
+  } }; } };
+  const cache = new Map();
+  const filter = query => query.in('revision_id', ['r1']);
+  const first = await readRowsIncrementally(client, 'curriculum_tasks', cache, { filter });
+  assert.deepEqual(first.map(row => row.id), ['a']);
+  const again = await readRowsIncrementally(client, 'curriculum_tasks', cache, { filter });
+  assert.deepEqual(again.map(row => row.id), ['a']);
+  assert.deepEqual(filters, ['*:revision_id', 'id,updated_at:revision_id']);
+});

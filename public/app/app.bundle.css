@@ -7832,3 +7832,8 @@ html .shell main > .page:has(.marking-grid, .teacher-marking, [class*="marking-w
   .shell .teacher-home-grade-row.is-done .teacher-home-grade-row__done svg path { stroke-dashoffset: 0; }
 }
 
+/* Team Aca: dọn ảnh base64 trong đề cũ (2026-12-05) */
+.shell .inline-image-cleanup:not(#x) { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 18px !important; margin-bottom: 16px; border: 1px solid var(--ipu-line-strong) !important; background: var(--ipu-accent-soft) !important; }
+.shell .inline-image-cleanup p { margin: 4px 0 0; font-size: 13px; color: var(--ipu-muted); }
+.shell .inline-image-cleanup .btn { flex: none; }
+
