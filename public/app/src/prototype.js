@@ -5188,6 +5188,8 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
           promptImage=promptImagePath;
         } catch(error) { notify(error.message||'Không thể tải ảnh đề lên.'); return; }
       }
+      // Lưới an toàn: đề cũ còn ảnh base64 sẽ được chuyển vào kho tệp khi lưu lại.
+      const movedImages=await moveInlineDataImagesToStorage(document.querySelector('.rich-author-content'));if(movedImages)notify(`Đã chuyển ${movedImages} ảnh trong đề vào kho tệp.`);
       const authoredHtml=document.querySelector('.rich-author-content')?.innerHTML.trim()||'';
       const authoredText=document.querySelector('.rich-author-content')?.innerText.trim()||'';
       const task={id:editId||`${trigger.dataset.scope==='class'?'class':'curriculum'}-${Date.now()}`,session:Number(trigger.dataset.session),type:meta.type,taskKind:kind,title,instructions:authoredText,hints:document.querySelector('#builder-hints')?.value.trim()||'',video:document.querySelector('#builder-video')?.value.trim()||'',resource:baseKind==='quizlet'?{label:'Mở Quizlet',url:document.querySelector('#builder-quizlet')?.value.trim()}:baseKind==='resource'?{label:'Mở tài liệu',url:document.querySelector('#builder-resource')?.value.trim()}:undefined,promptImage,promptImagePath,minWords:baseKind==='writingPractice'?Math.max(0,Number(document.querySelector('#builder-min-words')?.value)||0):undefined,templateHtml:['personal','ksmm','slides','teacherExtra','selfStudy'].includes(baseKind)?authoredHtml:'',promptHtml:['wt1','wt2','finalWriting','writingPractice'].includes(baseKind)?authoredHtml:'',questionHtml:['speaking','finalSpeaking'].includes(baseKind)?authoredHtml:'',requiresTeacherMarking:document.querySelector('#builder-marking').checked,commitmentEligible:existingTask?.commitmentEligible??true,status:'missing',source:trigger.dataset.scope==='class'?'teacher_extra':'master'};
@@ -5296,6 +5298,38 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     rememberAuthorEditorSelection(editor);
     trigger.closest('.author-editor')?.querySelector('[data-author-image-input]')?.click();
   },true);
+  // Ảnh dán (Ctrl+V, kéo thả, copy từ Google Docs/Word) từng bị lưu thẳng vào
+  // đề dưới dạng base64 (một đề tới 578 KB), làm mọi HV tải lại mỗi lần mở web.
+  // Chuyển chúng vào kho tệp giống nút "chèn ảnh" (Thầy duyệt 2026-12-05).
+  const authorImageScope=()=>{const saveButton=document.querySelector('.task-builder-modal [data-action="save-configured-task"]');return {scope:saveButton?.dataset.scope||'academic',classId:saveButton?.dataset.classId||state.params.classId||defaultClassId};};
+  const uploadAuthorImageFile=async file=>{const {scope,classId}=authorImageScope();const storagePath=scope==='class'?await authBridge.uploadClassTaskImage(file,classId):await authBridge.uploadCurriculumImage(file,currentCurriculum().id);return {storagePath,src:await authBridge.createSignedCurriculumAssetUrl({path:storagePath})};};
+  const moveInlineDataImagesToStorage=async editor=>{
+    if(!editor||!state.authenticated||!authBridge?.enabled)return 0;
+    const images=[...editor.querySelectorAll('img[src^="data:image"]')];let moved=0;
+    for(const [index,image] of images.entries()){
+      try{
+        const blob=await (await fetch(image.getAttribute('src'))).blob();
+        const type=/^image\/(png|jpeg|webp)$/.test(blob.type)?blob.type:'image/png';
+        const file=new File([blob],`anh-de-${Date.now()}-${index}.${type.split('/')[1].replace('jpeg','jpg')}`,{type});
+        const {storagePath,src}=await uploadAuthorImageFile(file);
+        image.src=src;image.dataset.ipuStoragePath=storagePath;image.classList.add('ipu-task-template-image');moved++;
+      }catch(error){console.warn('[IPU] Không chuyển được ảnh dán vào kho tệp',error);}
+    }
+    if(moved)editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertFromPaste'}));
+    return moved;
+  };
+  document.addEventListener('paste',event=>{
+    const editor=event.target.closest?.('.rich-author-content');if(!editor||!state.authenticated||!authBridge?.enabled)return;
+    const files=[...(event.clipboardData?.files||[])].filter(file=>/^image\/(png|jpeg|webp)$/.test(file.type));
+    const hasHtml=Boolean(event.clipboardData?.getData('text/html'));
+    if(files.length&&!hasHtml){
+      event.preventDefault();event.stopImmediatePropagation();
+      (async()=>{for(const file of files){try{const {storagePath,src}=await uploadAuthorImageFile(file);if(!editor.isConnected)return;editor.focus({preventScroll:true});const image=document.createElement('img');image.src=src;image.alt='Ảnh trong đề bài';image.className='ipu-task-template-image';image.style.cssText='display:block;max-width:100%;height:auto;margin:10px 0;object-fit:contain';image.dataset.ipuStoragePath=storagePath;const selection=window.getSelection();const range=selection?.rangeCount&&editor.contains(selection.getRangeAt(0).commonAncestorContainer)?selection.getRangeAt(0):(()=>{const r=document.createRange();r.selectNodeContents(editor);r.collapse(false);return r;})();range.deleteContents();range.insertNode(image);range.setStartAfter(image);range.collapse(true);selection?.removeAllRanges();selection?.addRange(range);editor.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertFromPaste'}));notify('Đã tải ảnh dán vào kho tệp.');}catch(error){notify(error instanceof Error?error.message:'Không thể tải ảnh đã dán.');}}})();
+      return;
+    }
+    window.setTimeout(()=>moveInlineDataImagesToStorage(editor).then(n=>{if(n)notify(`Đã chuyển ${n} ảnh dán vào kho tệp.`);}),0);
+  },true);
+  document.addEventListener('drop',event=>{const editor=event.target.closest?.('.rich-author-content');if(editor)window.setTimeout(()=>moveInlineDataImagesToStorage(editor),0);},true);
   document.addEventListener('change',async event=>{
     const input=event.target.closest('[data-author-image-input]');if(!input)return;
     event.stopImmediatePropagation();
