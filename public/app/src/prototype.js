@@ -5032,6 +5032,21 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const base=curriculaWithTaskBuilder().replace('</div></div><div class="class-toolbar">','</div>'+button('+ Tạo giáo án','create-curriculum','outline')+'</div><div class="class-toolbar">');
     return items.length?base:base.replace('<div class="curricula', '<section class="card empty-live-dashboard"><h2>Chưa tải được danh sách giáo án</h2><p>Kiểm tra kết nối dữ liệu IPU rồi thử tải lại. Khi dữ liệu chưa sẵn sàng, trang sẽ không tự thay bằng giáo án mẫu.</p>'+button('Tải lại dữ liệu','reload-academic-curriculum','outline')+'</section><div class="curricula');
   };
+  // Nút dọn ảnh base64 còn sót trong đề cũ (Thầy duyệt 2026-12-05).
+  const curriculaWithImageCleanup=curricula;
+  curricula=function(){const html=curriculaWithImageCleanup(),count=state.authenticated&&authBridge?.enabled&&typeof authBridge.countInlineTaskImages==='function'?authBridge.countInlineTaskImages():0;if(!count)return html;const banner=`<section class="card inline-image-cleanup" role="status"><div><b>${count} đề còn ảnh dán thẳng trong nội dung</b><p>Các ảnh này làm mỗi lần HV mở web phải tải nặng hơn. Bấm “Dọn ảnh” để chuyển ảnh ra kho tệp, nội dung đề giữ nguyên.</p></div><button type="button" class="btn" data-action="clean-inline-task-images">Dọn ảnh</button></section>`;return html.includes('<div class="class-toolbar">')?html.replace('<div class="class-toolbar">',banner+'<div class="class-toolbar">'):banner+html;};
+  document.addEventListener('click',async event=>{
+    const trigger=event.target.closest('[data-action="clean-inline-task-images"]');if(!trigger)return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(!state.authenticated||!authBridge?.moveInlineTaskImagesToStorage){notify('Đăng nhập Team Học thuật để dọn ảnh.');return;}
+    trigger.disabled=true;
+    try{
+      const result=await authBridge.moveInlineTaskImagesToStorage((done,total)=>{trigger.textContent=`Đang dọn ${done}/${total}…`;});
+      await window.ipuReloadLiveData?.({renderView:false});render();
+      notify(result.failed.length?`Đã dọn ${result.tasks} đề (${result.images} ảnh). Chưa dọn được ${result.failed.length} đề: ${result.failed.join('; ')}`:`Đã dọn ${result.tasks} đề, chuyển ${result.images} ảnh ra kho tệp.`);
+    }catch(error){trigger.disabled=false;trigger.textContent='Dọn ảnh';notify(error instanceof Error?error.message:'Không thể dọn ảnh.');}
+  },true);
+
   const curriculumEditWithTaskBuilder=curriculumEdit;
   curriculumEdit=function(){
     const base=curriculumEditWithTaskBuilder();

@@ -61,14 +61,14 @@ export function isDraftAutosaveEvent(payload, now = Date.now()) {
 // saw missing classes, tasks and submissions. Small tables are read exactly as
 // before (one request); only a capped result is re-read in stable pages.
 export const SERVER_ROW_CAP = 1000;
-export async function selectAllPages(client, table, columns = '*', { pageSize = SERVER_ROW_CAP, orderBy = 'id' } = {}) {
-  const first = await client.from(table).select(columns);
+export async function selectAllPages(client, table, columns = '*', { pageSize = SERVER_ROW_CAP, orderBy = 'id', filter = query => query } = {}) {
+  const first = await filter(client.from(table).select(columns));
   if (first.error) return { data: null, error: first.error };
   const rows = first.data || [];
   if (rows.length < pageSize) return { data: rows, error: null };
   const all = [];
   for (let from = 0; ; from += pageSize) {
-    const { data, error } = await client.from(table).select(columns).order(orderBy, { ascending: true }).range(from, from + pageSize - 1);
+    const { data, error } = await filter(client.from(table).select(columns)).order(orderBy, { ascending: true }).range(from, from + pageSize - 1);
     if (error) {
       console.warn(`[IPU] ${table}: vượt ${pageSize} dòng nhưng không đọc theo trang được (${error.message}).`);
       return { data: rows, error: null };
@@ -79,9 +79,54 @@ export async function selectAllPages(client, table, columns = '*', { pageSize = 
   return { data: all, error: null };
 }
 
-export async function readRowsIncrementally(client, table, cache, { fetchBatchSize = 50 } = {}) {
+// Task tables are kept on the device between visits (IndexedDB), per account,
+// so a returning user downloads only the light id/updated_at index plus the
+// rows that changed (Thầy duyệt 2026-12-05). They hold task prompts only, never
+// submissions or personal data, and are wiped on sign-out.
+const DEVICE_CACHE_DB = 'ipu-task-cache';
+const openDeviceCache = () => new Promise(resolve => {
+  try {
+    if (typeof indexedDB === 'undefined') return resolve(null);
+    const request = indexedDB.open(DEVICE_CACHE_DB, 1);
+    request.onupgradeneeded = () => { request.result.createObjectStore('tables'); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+    request.onblocked = () => resolve(null);
+  } catch { resolve(null); }
+});
+export async function loadDeviceTaskCache(accountId) {
+  if (!accountId) return null;
+  const db = await openDeviceCache(); if (!db) return null;
+  return new Promise(resolve => {
+    try {
+      const request = db.transaction('tables', 'readonly').objectStore('tables').get(accountId);
+      request.onsuccess = () => { db.close(); resolve(request.result || null); };
+      request.onerror = () => { db.close(); resolve(null); };
+    } catch { db.close(); resolve(null); }
+  });
+}
+export async function saveDeviceTaskCache(accountId, value) {
+  if (!accountId) return;
+  const db = await openDeviceCache(); if (!db) return;
+  await new Promise(resolve => {
+    try {
+      const tx = db.transaction('tables', 'readwrite');
+      tx.objectStore('tables').put(value, accountId);
+      tx.oncomplete = tx.onerror = tx.onabort = () => { db.close(); resolve(); };
+    } catch { db.close(); resolve(); }
+  });
+}
+export async function clearDeviceTaskCache() {
+  try {
+    if (typeof indexedDB === 'undefined') return;
+    await new Promise(resolve => { const request = indexedDB.deleteDatabase(DEVICE_CACHE_DB); request.onsuccess = request.onerror = request.onblocked = () => resolve(); });
+  } catch { /* nothing cached */ }
+}
+const cacheSignature = cache => [...cache.values()].map(row => `${row.id}:${row.updated_at}`).sort().join('|');
+
+export async function readRowsIncrementally(client, table, cache, { fetchBatchSize = 50, filter = query => query } = {}) {
   const readAll = async () => {
-    const { data, error } = await selectAllPages(client, table, '*');
+    const { data, error } = await selectAllPages(client, table, '*', { filter });
     if (error) throw new Error(error.message || `Không tải được ${table}`);
     return data || [];
   };
@@ -93,7 +138,7 @@ export async function readRowsIncrementally(client, table, cache, { fetchBatchSi
   // Without a usable cache (first load, or rows without id/updated_at) fall
   // back to the original full read.
   if (!cache.size) return remember(await readAll());
-  const { data: index, error: indexError } = await selectAllPages(client, table, 'id,updated_at');
+  const { data: index, error: indexError } = await selectAllPages(client, table, 'id,updated_at', { filter });
   if (indexError || !Array.isArray(index) || index.some(item => item?.id == null || item.updated_at == null)) {
     return remember(await readAll());
   }
@@ -275,6 +320,7 @@ export async function createIpuAuthBridge() {
     // Raw rows of the two large task tables, kept per signed-in account so a
     // later automatic refresh only downloads tasks that actually changed.
     let taskRowCacheOwner = null;
+    let deviceCacheSignature = '';
     const taskRowCaches = { class_tasks: new Map(), curriculum_tasks: new Map() };
     const accountForUser = async (user) => {
       if (!user) return null;
@@ -371,22 +417,49 @@ export async function createIpuAuthBridge() {
       if (taskRowCacheOwner !== (account?.id || null)) {
         taskRowCacheOwner = account?.id || null;
         Object.values(taskRowCaches).forEach(map => map.clear());
+        deviceCacheSignature = '';
+        // First read on this page: start from the copy kept on this device.
+        const stored = await loadDeviceTaskCache(account?.id);
+        if (stored && stored.version === 1) {
+          for (const table of Object.keys(taskRowCaches)) (stored[table] || []).forEach(row => { if (row?.id != null) taskRowCaches[table].set(row.id, row); });
+          deviceCacheSignature = Object.keys(taskRowCaches).map(table => cacheSignature(taskRowCaches[table])).join('#');
+        }
       }
-      const readCurriculumTasks = () => readRowsIncrementally(client, 'curriculum_tasks', taskRowCaches.curriculum_tasks)
-        .catch(error => { throw new Error(`Không tải được dữ liệu giáo án (curriculum_tasks): ${error.message}`); });
+      // A learner only needs the master tasks of the curriculum version their
+      // own classes use, not every version of every course (Thầy duyệt 2026-12-05).
+      const learnerOnly = Array.isArray(account?.roles) && account.roles.length > 0 && account.roles.every(role => role === 'student');
+      const classesRead = read('classes');
+      const readCurriculumTasks = async () => {
+        let filter;
+        if (learnerOnly) {
+          const revisionIds = [...new Set((await classesRead).map(row => row.curriculum_revision_id).filter(Boolean))];
+          if (!revisionIds.length) return [];
+          filter = query => query.in('revision_id', revisionIds);
+        }
+        return readRowsIncrementally(client, 'curriculum_tasks', taskRowCaches.curriculum_tasks, { filter })
+          .catch(error => { throw new Error(`Không tải được dữ liệu giáo án (curriculum_tasks): ${error.message}`); });
+      };
       // Same fail-soft behaviour as read(): a permission/network error yields
       // an empty collection rather than breaking the whole snapshot.
       const readClassTasks = () => readRowsIncrementally(client, 'class_tasks', taskRowCaches.class_tasks).catch(() => []);
       const readDeferred = (table, columns = '*') => read(table, columns);
       const [curricula, revisions, sessions, curriculumTasks, classes, enrollments, students, classTasks, submissions, versions, feedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents, shares, certificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, speakingFeedbackAudio, externalSubmissionReviews, classTaskProgressOverrides] = await Promise.all([
         readCurriculumData('curricula'), readCurriculumData('curriculum_revisions'), readCurriculumData('curriculum_sessions'), readCurriculumTasks(),
-        read('classes'), read('enrollments'), read('students'), readClassTasks(), read('submissions'),
+        classesRead, read('enrollments'), read('students'), readClassTasks(), read('submissions'),
         read('submission_versions'), read('feedback'), read('feedback_comments'), read('feedback_focus_criteria'),
         readDeferred('course_scores'), readDeferred('real_exam_attempts'), read('class_calendar_entries'), readDeferred('student_crm'),
         readDeferred('fee_payments'), readDeferred('teacher_document_folders'), readDeferred('teacher_documents'), read('class_resource_shares'),
         readDeferred('certificate_templates'), read('curriculum_deadline_rules'), readDeferred('student_exam_plans'), readDeferred('teacher_student_handover_notes'),
         readDeferred('student_class_history'), readDeferred('teacher_class_history'), readDeferred('exam_assignments'), readDeferred('exam_papers'), readDeferred('student_certificate_preferences'), readDeferred('task_type_catalog'), readDeferred('teacher_feedback_templates'), readDeferred('teacher_feedback_drafts'), readDeferred('speaking_feedback_audio'), read('external_submission_reviews'), read('class_task_progress_overrides'),
       ]);
+      // Keep the task tables on this device for the next visit (only when they changed).
+      if (account?.id) {
+        const signature = Object.keys(taskRowCaches).map(table => cacheSignature(taskRowCaches[table])).join('#');
+        if (signature !== deviceCacheSignature) {
+          deviceCacheSignature = signature;
+          saveDeviceTaskCache(account.id, { version: 1, savedAt: Date.now(), ...Object.fromEntries(Object.entries(taskRowCaches).map(([table, map]) => [table, [...map.values()]])) });
+        }
+      }
       // Sign each bucket's assets in batches. The earlier implementation
       // issued one Storage request per image/file, which made login latency
       // grow with the entire submission history rather than with the number
@@ -1195,6 +1268,57 @@ export async function createIpuAuthBridge() {
         // Persist the immutable Storage object path, never a public/signed URL.
         return path;
       },
+      // Đề cũ có ảnh dán thẳng (base64) trong nội dung: đếm và chuyển ra kho tệp.
+      // Chỉ dùng các trường mà web ký link ảnh khi tải (instructions_html và
+      // task_data.templateHtml/promptHtml/questionHtml/instructions).
+      countInlineTaskImages() {
+        const fields = row => [row?.instructions_html, row?.prompt_image_path, ...['templateHtml', 'promptHtml', 'questionHtml', 'instructions'].map(key => row?.task_data?.[key])];
+        return Object.values(taskRowCaches).reduce((total, map) => total + [...map.values()].filter(row => fields(row).some(value => typeof value === 'string' && value.includes('data:image'))).length, 0);
+      },
+      async moveInlineTaskImagesToStorage(onProgress = () => {}) {
+        const htmlKeys = ['templateHtml', 'promptHtml', 'questionHtml', 'instructions'];
+        const hasData = value => typeof value === 'string' && value.includes('data:image');
+        const jobs = [];
+        for (const [table, map] of Object.entries(taskRowCaches)) for (const row of map.values()) {
+          if ([row?.instructions_html, row?.prompt_image_path, ...htmlKeys.map(key => row?.task_data?.[key])].some(hasData)) jobs.push({ table, row });
+        }
+        let images = 0; const failed = [];
+        const upload = async (dataUrl, table, rowId, index) => {
+          const blob = await (await fetch(dataUrl)).blob();
+          const type = /^image\/(png|jpeg|webp|gif)$/.test(blob.type) ? blob.type : 'image/png';
+          const path = `inline-cleanup/${table}/${rowId}/${Date.now()}-${index}.${type.split('/')[1].replace('jpeg', 'jpg')}`;
+          const { error } = await client.storage.from('ipu-curriculum-assets').upload(path, blob, { upsert: false, contentType: type, cacheControl: '3600' });
+          if (error) throw new Error(error.message || 'Không tải được ảnh lên kho tệp.');
+          images += 1;
+          return path;
+        };
+        const cleanHtml = async (html, table, rowId) => {
+          if (!hasData(html)) return html;
+          const holder = document.createElement('div'); holder.innerHTML = html;
+          let index = 0;
+          for (const image of holder.querySelectorAll('img[src^="data:image"]')) {
+            const path = await upload(image.getAttribute('src'), table, rowId, index++);
+            image.setAttribute('data-ipu-storage-path', path); image.setAttribute('src', path);
+          }
+          return holder.innerHTML;
+        };
+        for (const [position, { table, row }] of jobs.entries()) {
+          onProgress(position + 1, jobs.length);
+          try {
+            const update = {};
+            if (hasData(row.instructions_html)) update.instructions_html = await cleanHtml(row.instructions_html, table, row.id);
+            if (hasData(row.prompt_image_path) && row.prompt_image_path.startsWith('data:image')) update.prompt_image_path = await upload(row.prompt_image_path, table, row.id, 99);
+            if (htmlKeys.some(key => hasData(row.task_data?.[key]))) {
+              const taskData = { ...(row.task_data || {}) };
+              for (const key of htmlKeys) if (hasData(taskData[key])) taskData[key] = await cleanHtml(taskData[key], table, row.id);
+              update.task_data = taskData;
+            }
+            const { error } = await client.from(table).update(update).eq('id', row.id);
+            if (error) throw new Error(error.message);
+          } catch (error) { failed.push(`${row.title || row.id}: ${error.message}`); }
+        }
+        return { tasks: jobs.length - failed.length, images, failed };
+      },
       async createSignedCurriculumAssetUrl({ path }) {
         if (!path) throw new Error('Không tìm thấy ảnh cần mở.');
         const { data, error } = await client.storage.from('ipu-curriculum-assets').createSignedUrl(path, 3600);
@@ -1344,6 +1468,9 @@ export async function createIpuAuthBridge() {
         return true;
       },
       async signOut() {
+        Object.values(taskRowCaches).forEach(map => map.clear());
+        taskRowCacheOwner = null; deviceCacheSignature = '';
+        await clearDeviceTaskCache();
         await client.auth.signOut();
       },
     };
