@@ -180,3 +180,22 @@ test("draft autosave Realtime events are ignored; submits and teacher actions ar
   assert.equal(isDraftAutosaveEvent({ table: "submission_versions", eventType: "INSERT", new: {} }, now), false);
   assert.equal(isDraftAutosaveEvent({ table: "submissions", eventType: "UPDATE", new: {} }, now), false);
 });
+
+test('reads past the 1000-row cap in stable pages; small tables stay one request', async () => {
+  const { selectAllPages } = await import('../public/app/src/supabase-auth.js');
+  const make = n => Array.from({ length: n }, (_, i) => ({ id: String(i).padStart(5, '0') }));
+  const clientFor = rows => { const log = []; return { log, from() { return { select() {
+    const q = { _order: false, _range: null,
+      order() { q._order = true; return q; },
+      range(a, b) { q._range = [a, b]; return q; },
+      then(resolve) { log.push(q._range ? 'page' : 'plain'); const src = q._order ? [...rows].sort((x, y) => x.id.localeCompare(y.id)) : rows; const out = q._range ? src.slice(q._range[0], q._range[1] + 1) : src.slice(0, 1000); return Promise.resolve({ data: out, error: null }).then(resolve); } };
+    return q; } }; } }; };
+  const small = clientFor(make(40));
+  assert.equal((await selectAllPages(small, 't')).data.length, 40);
+  assert.deepEqual(small.log, ['plain']);
+  const big = clientFor(make(2350));
+  const res = await selectAllPages(big, 't');
+  assert.equal(res.data.length, 2350);
+  assert.equal(new Set(res.data.map(r => r.id)).size, 2350);
+  assert.deepEqual(big.log, ['plain', 'page', 'page', 'page']);
+});

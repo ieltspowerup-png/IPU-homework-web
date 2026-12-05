@@ -56,9 +56,32 @@ export function isDraftAutosaveEvent(payload, now = Date.now()) {
   return row.submitted_at !== row.last_edited_at && row.self_completed_at !== row.last_edited_at;
 }
 
+// Supabase caps every response at the project's "Max rows" (1000 for IPU).
+// A table that grows past it used to come back silently truncated, so staff
+// saw missing classes, tasks and submissions. Small tables are read exactly as
+// before (one request); only a capped result is re-read in stable pages.
+export const SERVER_ROW_CAP = 1000;
+export async function selectAllPages(client, table, columns = '*', { pageSize = SERVER_ROW_CAP, orderBy = 'id' } = {}) {
+  const first = await client.from(table).select(columns);
+  if (first.error) return { data: null, error: first.error };
+  const rows = first.data || [];
+  if (rows.length < pageSize) return { data: rows, error: null };
+  const all = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await client.from(table).select(columns).order(orderBy, { ascending: true }).range(from, from + pageSize - 1);
+    if (error) {
+      console.warn(`[IPU] ${table}: vượt ${pageSize} dòng nhưng không đọc theo trang được (${error.message}).`);
+      return { data: rows, error: null };
+    }
+    all.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return { data: all, error: null };
+}
+
 export async function readRowsIncrementally(client, table, cache, { fetchBatchSize = 50 } = {}) {
   const readAll = async () => {
-    const { data, error } = await client.from(table).select('*');
+    const { data, error } = await selectAllPages(client, table, '*');
     if (error) throw new Error(error.message || `Không tải được ${table}`);
     return data || [];
   };
@@ -70,7 +93,7 @@ export async function readRowsIncrementally(client, table, cache, { fetchBatchSi
   // Without a usable cache (first load, or rows without id/updated_at) fall
   // back to the original full read.
   if (!cache.size) return remember(await readAll());
-  const { data: index, error: indexError } = await client.from(table).select('id,updated_at');
+  const { data: index, error: indexError } = await selectAllPages(client, table, 'id,updated_at');
   if (indexError || !Array.isArray(index) || index.some(item => item?.id == null || item.updated_at == null)) {
     return remember(await readAll());
   }
@@ -325,7 +348,7 @@ export async function createIpuAuthBridge() {
       // A learner receives only their own related rows; staff receive rows for
       // the classes their account is authorised to access.
       const read = async (table, columns = '*') => {
-        const { data, error } = await client.from(table).select(columns);
+        const { data, error } = await selectAllPages(client, table, columns);
         // Some roles intentionally cannot read CRM data. Returning an empty
         // collection is safer than letting that optional view break the app.
         return error ? [] : (data || []);
@@ -335,7 +358,7 @@ export async function createIpuAuthBridge() {
       // successful empty curriculum snapshot; that used to fail later as a
       // null.tasks startup crash with no useful diagnosis.
       const readCurriculumData = async table => {
-        const { data, error } = await client.from(table).select('*');
+        const { data, error } = await selectAllPages(client, table, '*');
         if (error) throw new Error(`Không tải được dữ liệu giáo án (${table}): ${error.message}`);
         return data || [];
       };
