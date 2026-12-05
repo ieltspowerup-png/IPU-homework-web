@@ -7764,3 +7764,42 @@ html .shell main > .page:has(.marking-grid, .teacher-marking, [class*="marking-w
 .shell .page > h1:not(#x) { font-size: 30px !important; line-height: 1.25 !important; }
 @media (max-width: 760px) { .shell .page :is(.heading, .course-overview, .page-heading, header) h1:not(#x), .shell .page > h1:not(#x) { font-size: 24px !important; } }
 
+/* ---------- Trang chủ GV: 3 cột bài cần chấm (Thầy chốt 2026-12-05) ---------- */
+.shell .teacher-home-panels--grading:not(#x) { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 18px !important; align-items: start; }
+.shell .teacher-home-panels--grading .teacher-home-panel:not(#x) { display: flex !important; flex-direction: column; min-height: 0; }
+.shell .teacher-home-panels--grading .teacher-home-panel h2:not(#x) { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 0; font-size: 28px; }
+.shell .teacher-home-panels--grading .teacher-home-panel h2 span { font-size: 13px; font-weight: 700; color: var(--ipu-muted); }
+.shell .teacher-home-panel__hint { margin: 2px 0 0; font-size: 12px; color: var(--ipu-muted); }
+.shell .teacher-home-panels--grading .teacher-home-panel__list:not(#x) { display: block !important; max-height: calc(100vh - 260px) !important; min-height: 220px; overflow: auto; padding: 0 !important; }
+.shell .teacher-home-grade-row:not(#x) { display: flex !important; flex-direction: column; gap: 8px; padding: 12px 16px !important; border-top: 1px solid var(--ipu-line) !important; background: var(--ipu-surface) !important; border-radius: 0 !important; }
+.shell .teacher-home-grade-row:first-child { border-top: 0 !important; }
+.shell .teacher-home-grade-row__open { all: unset; cursor: pointer; display: grid; gap: 3px; min-width: 0; }
+.shell .teacher-home-grade-row__open:focus-visible { outline: 2px solid var(--ipu-accent); outline-offset: 3px; border-radius: 6px; }
+.shell .teacher-home-grade-row__open:hover .teacher-home-grade-row__task { color: var(--ipu-accent); text-decoration: underline; }
+.shell .teacher-home-grade-row__task { font-size: 14px; font-weight: 800; color: var(--ipu-ink); overflow-wrap: anywhere; }
+.shell .teacher-home-grade-row__who { font-size: 12px; color: var(--ipu-muted); }
+.shell .teacher-home-grade-row__meta { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 12px; color: var(--ipu-muted); }
+.shell .teacher-home-item__actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.shell .teacher-home-item__actions .btn:not(#x) { min-height: var(--ipu-btn-h-sm) !important; height: var(--ipu-btn-h-sm) !important; padding: 0 12px !important; font-size: var(--ipu-btn-font-sm) !important; }
+@media (max-width: 1100px) { .shell .teacher-home-panels--grading:not(#x) { grid-template-columns: 1fr !important; } .shell .teacher-home-panels--grading .teacher-home-panel__list:not(#x) { max-height: 60vh !important; } }
+.shell .teacher-home-heading:not(#x) { height: auto !important; }
+.shell .teacher-home-heading:not(#x) > div { height: auto !important; }
+.shell .teacher-home-heading:not(#x) :is(h1, p) { display: block !important; }
+.shell .teacher-home-heading:not(#x) p { margin: 4px 0 0; color: var(--ipu-muted); font-size: 14px; }
+.shell .teacher-home-heading:not(#x) .eyebrow { display: none !important; }
+.shell .teacher-home-grade-row:not(#x) { flex: none !important; height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; grid-template-columns: none !important; }
+.shell .teacher-home-item__actions .btn:not(#x) { text-decoration: none !important; }
+.shell .teacher-home-panels--grading .teacher-home-panel > header:not(#x) { min-height: 104px; box-sizing: border-box; }
+@media (min-width: 1101px) {
+  .shell .teacher-home-panels--grading:not(#x) { flex: 1 1 auto !important; min-height: 0 !important; align-items: stretch !important; grid-template-rows: minmax(0, 1fr) !important; }
+  .shell .teacher-home-panels--grading .teacher-home-panel:not(#x) { height: 100% !important; overflow: hidden; }
+  .shell .teacher-home-panels--grading .teacher-home-panel__list:not(#x) { flex: 1 1 auto; max-height: none !important; min-height: 0; }
+}
+@media (max-width: 1100px) {
+  .shell:has(.teacher-home-panels--grading):not(#x),
+  .shell:has(.teacher-home-panels--grading) > main:not(#x),
+  .shell .page:has(.teacher-home-panels--grading):not(#x) { height: auto !important; max-height: none !important; overflow: visible !important; }
+  .shell .teacher-home-panels--grading .teacher-home-panel:not(#x) { height: auto !important; }
+  .shell .teacher-home-panels--grading:not(#x) { grid-template-rows: none !important; grid-auto-rows: auto !important; height: auto !important; }
+}
+
