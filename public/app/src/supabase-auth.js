@@ -763,6 +763,27 @@ export async function createIpuAuthBridge() {
         if (!data?.task?.id || !data?.version?.id) throw new Error('Bài chưa được lưu trên Supabase. Vui lòng thử lại.');
         return data;
       },
+      // Asks the ipu-docs-access Edge Function whether a Google Docs link opens
+      // for someone who is not signed in to Google. Returns 'open',
+      // 'restricted', 'not_found' or 'unknown', or null when the check itself
+      // is unavailable (function not deployed, network error): callers then
+      // let the learner submit as before.
+      async checkGoogleDocAccess(url) {
+        try {
+          const { data: { session } } = await client.auth.getSession();
+          if (!session?.access_token) return null;
+          const response = await fetch(`${config.url}/functions/v1/ipu-docs-access`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: config.publishableKey, Authorization: `Bearer ${session.access_token}` },
+            body: JSON.stringify({ url }),
+          });
+          if (!response.ok) return null;
+          const body = await response.json().catch(() => ({}));
+          return ['open', 'restricted', 'not_found', 'unknown'].includes(body.status) ? body.status : null;
+        } catch {
+          return null;
+        }
+      },
       async uploadStudentExtraImage({ file, classId, studentId }) {
         if (!file || !classId || !studentId) throw new Error('Thiếu thông tin ảnh cần tải lên.');
         if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024) throw new Error('Chọn ảnh PNG, JPG hoặc WebP nhỏ hơn 12 MB.');
