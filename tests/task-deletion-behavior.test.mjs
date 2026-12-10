@@ -34,6 +34,9 @@ test("deleting a curriculum task removes it from assignments but retains linked 
   assert.doesNotMatch(authBridge, /async deleteMasterTask/);
 });
 
+// Decided 2026-12-10: per-session progress in the learner notebook (and its
+// bookmarks) ignores tasks with commitmentEligible === false, matching the
+// overall commitment progress.
 test("deleted historical tasks no longer count toward homework commitment progress", () => {
   assert.match(prototype, /task\.commitmentEligible!==false&&\(!task\.pathwayOnly\|\|enrollmentCategory\(studentId,classId\)==='learning_path'\)/);
   assert.match(prototype, /commitmentTaskUnits\(list\.filter\(task=>task\.commitmentEligible!==false\)\)/);

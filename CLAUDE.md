@@ -1,0 +1,41 @@
+# IPU web — ghi chú cho Claude
+
+Đọc `docs/SPEC.md` trước khi làm tính năng: spec nghiệp vụ, 4 role, quyết định đã chốt.
+`README.md` có hướng dẫn deploy và cấu hình Supabase.
+
+## Code thật nằm ở đâu
+
+- App chạy thật: `public/app/` (JavaScript thuần, không framework, không bundler).
+  - `src/prototype.js`: gần như toàn bộ giao diện và logic (rất lớn; sửa có chủ đích, đọc kỹ vùng xung quanh).
+  - `src/supabase-auth.js`: đăng nhập, đọc/ghi Supabase. Mọi lệnh gọi Supabase nên đi qua file này.
+  - `src/startup.js`: khởi động, tự `import()` prototype.js, supabase-auth.js, certificate.js.
+  - `src/main.js`: bản khởi động cũ, **không còn được tải** (không file nào import nó).
+- `app/`, `worker/`, `build/`, `db/`, `drizzle*`, `vite.config.ts`: vỏ hosting Vinext cũ, không phải logic nghiệp vụ.
+- Database: `supabase/migrations/` (Postgres + RLS). Edge Function: `supabase/functions/`.
+- Deploy: push lên `main` → `.github/workflows/pages.yml` kiểm tra rồi đưa `public/app` lên GitHub Pages.
+  `main` là production; không có staging.
+
+## Quy ước bắt buộc
+
+- **Cache-busting thủ công.** Sửa một file JS thì tăng số `?v=` ở nơi import nó:
+  `startup.js` giữ `?v=` của `prototype.js`, `supabase-auth.js`, `certificate.js`;
+  vì `startup.js` vừa đổi nên tăng luôn `?v=` của `startup.js` trong `index.html`.
+  Sửa CSS thì tăng `?v=` của `app.bundle.css` trong `index.html`.
+- **CSS:** sửa file CSS nguồn, rồi chạy `sh public/app/build-css.sh` để tạo lại `app.bundle.css`.
+  Thứ tự nằm trong `css-order.txt`. CI sẽ báo lỗi nếu bundle không khớp nguồn.
+- **Migration:** file mới `supabase/migrations/YYYYMMDD_NNN_ten.sql`, số NNN tiếp theo (hiện tới 055).
+  Đầu file có khối chú thích `QUERY TITLE / PURPOSE / RUN / ROLLBACK` như các file gần đây.
+  Kèm script rollback trong `supabase/scripts/` và thêm dòng vào `supabase/QUERY_INDEX.md`.
+  Không sửa migration cũ. Không tự chạy migration lên Supabase; chủ dự án chạy tay trong SQL Editor.
+- **Quyền:** mọi quyền dữ liệu do RLS quyết định, khóa publishable nằm trong trình duyệt.
+  Không bao giờ đưa service-role key vào code frontend hay commit `.env*`.
+- **Egress:** Supabase từng khóa truy cập vì quá egress. Tránh tải lại toàn bộ dữ liệu;
+  chỉ đọc phần cần, dùng phân trang (`readRowsIncrementally`), giữ cache trên thiết bị.
+- Quy trình: mỗi thay đổi làm trên nhánh riêng, chủ dự án ("Thầy") duyệt rồi mới merge vào `main`.
+- Giao diện và thông báo cho người dùng viết bằng tiếng Việt.
+
+## Kiểm tra
+
+- `node --test tests/<file>.mjs` (không cần cài gói, trừ `rendered-html.test.mjs` cần `pnpm build`).
+- `node --check public/app/src/<file>.js` để kiểm cú pháp.
+- Phần lớn test hiện tại chỉ so khớp chuỗi trong mã nguồn; luồng nộp bài, trạng thái bài và RLS chưa có test thật.

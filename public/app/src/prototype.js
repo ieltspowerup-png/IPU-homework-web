@@ -4008,7 +4008,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const sessions=Array.from({length:sessionCount},(_,index)=>index+1),tasksForClass=classCurriculumTasks(classId).filter(task=>!task.pathwayOnly||enrollmentCategory(studentId,classId)==='learning_path');
     const scheduledSession=nextScheduledNotebookSession(classId,record?.currentSession||sessionCount);
     const selectedSession=Math.min(sessionCount,Math.max(1,notebookPageFor(studentId,classId,scheduledSession)));
-    const sessionData=sessions.map(session=>{const list=tasksForClass.filter(task=>task.session===session),units=commitmentTaskUnits(list),completed=units.filter(unit=>['submitted','late'].includes(commitmentUnitStatusFor(studentId,unit,classId))).length;return {session,list,units,completed,ratio:units.length?completed/units.length:0,tone:completed===units.length&&units.length?'done':completed?'started':'todo'};});
+    const sessionData=sessions.map(session=>{const list=tasksForClass.filter(task=>task.session===session),units=commitmentTaskUnits(list.filter(task=>task.commitmentEligible!==false)),completed=units.filter(unit=>['submitted','late'].includes(commitmentUnitStatusFor(studentId,unit,classId))).length;return {session,list,units,completed,ratio:units.length?completed/units.length:0,tone:completed===units.length&&units.length?'done':completed?'started':'todo'};});
     const selected=sessionData.find(item=>item.session===selectedSession)||sessionData[0],taskStatus=task=>submissionStatusFor(studentId,task,classId),isComplete=task=>['submitted','late'].includes(taskStatus(task));
     const taskButton=task=>{
       const mode=submissionModeFor(task),completed=isComplete(task),notNeeded=taskStatus(task)==='not_applicable'&&Boolean(choiceGroupMetaFor(task,classId)),resourceUrl=task.resource?.url||'';
@@ -8412,7 +8412,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const record=database.classes.find(item=>item.id===classId),count=record?.sessionCount||database.curricula[record?.curriculumId]?.sessions||42;
     const pathway=enrollmentCategory(studentId,classId)==='learning_path';
     return Array.from({length:count},(_,index)=>index+1).map(session=>{
-      const list=classCurriculumTasks(classId).filter(task=>task.session===session&&(!task.pathwayOnly||pathway)),units=commitmentTaskUnits(list),done=units.filter(unit=>['submitted','late'].includes(commitmentUnitStatusFor(studentId,unit,classId))).length,tone=done===units.length&&units.length?'done':done?'started':'todo';
+      const list=classCurriculumTasks(classId).filter(task=>task.session===session&&(!task.pathwayOnly||pathway)),units=commitmentTaskUnits(list.filter(task=>task.commitmentEligible!==false)),done=units.filter(unit=>['submitted','late'].includes(commitmentUnitStatusFor(studentId,unit,classId))).length,tone=done===units.length&&units.length?'done':done?'started':'todo';
       return `<button type="button" class="notebook-bookmark student-notebook-ring-option student-notebook-tile is-${tone} ${session===currentSession?'active':''}" data-action="select-notebook-task-session" data-session="${session}" aria-current="${session===currentSession?'page':'false'}" aria-label="Buổi ${session}: ${done} trên ${units.length} bài đã hoàn thành"><span class="student-notebook-ring-center">B${session}</span>${learnerSessionDots(units,studentId,classId)}</button>`;
     }).join('');
   };
