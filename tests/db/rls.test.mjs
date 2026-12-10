@@ -134,13 +134,6 @@ test('an anonymous visitor sees no learner data', async () => {
   });
 });
 
-test('known gap: a learner can still rewrite the status of their own submission', { todo: 'chờ quyết định: chuyển việc tính trạng thái nộp bài (đúng hạn/trễ) sang máy chủ' }, async () => {
-  await asUser(db, ids.studentA, async tx => {
-    // Desired rule: only the server decides on time versus late.
-    await expectError(tx, `update public.submissions set status = 'submitted' where id = $1`, [submissionA]);
-  });
-});
-
 // ---- Staff ------------------------------------------------------------------
 
 test('a teacher sees submissions of their own class only', async () => {
@@ -210,16 +203,18 @@ test('IPU 54: Google Docs submissions must link to a Google Docs document', asyn
 });
 
 test('IPU 54: empty links are stored as no link, and old rows are not rechecked', async () => {
-  const [saved] = (await db.query(
+  await db.transaction(async tx => {
+  const [saved] = (await tx.query(
     `insert into public.submission_versions (submission_id, version_number, submitted_link_url, submitted_video_url) values ($1, 7, '   ', '') returning submitted_link_url, submitted_video_url`,
     [submissionA])).rows;
   assert.deepEqual(saved, { submitted_link_url: null, submitted_video_url: null });
   // A legacy row with a bad link (written before IPU 54) can still be updated in other columns.
-  await db.exec(`alter table public.submission_versions disable trigger submission_versions_validate_links`);
-  await db.query(`insert into public.submission_versions (submission_id, version_number, submitted_link_url) values ($1, 8, 'not a link')`, [submissionA]);
-  await db.exec(`alter table public.submission_versions enable trigger submission_versions_validate_links`);
-  await db.query(`update public.submission_versions set elapsed_seconds = 5 where submission_id = $1 and version_number = 8`, [submissionA]);
-  await db.query(`delete from public.submission_versions where submission_id = $1 and version_number in (7, 8)`, [submissionA]);
+  await tx.exec(`alter table public.submission_versions disable trigger submission_versions_validate_links`);
+  await tx.query(`insert into public.submission_versions (submission_id, version_number, submitted_link_url) values ($1, 8, 'not a link')`, [submissionA]);
+  await tx.exec(`alter table public.submission_versions enable trigger submission_versions_validate_links`);
+  await tx.query(`update public.submission_versions set elapsed_seconds = 5 where submission_id = $1 and version_number = 8`, [submissionA]);
+    await tx.rollback();
+  });
 });
 
 // ---- IPU 55: failed phone sign-ins --------------------------------------------
@@ -300,4 +295,127 @@ test('extra tasks are private to their owner among learners', async () => {
   } finally {
     await db.query(`delete from public.enrollments where class_id = 'K1' and student_id = 'HV-B'`);
   }
+});
+
+// ---- IPU 57: the server decides on time / late ---------------------------------
+
+const pastTask = '00000000-0000-4000-8000-0000000002a1';
+const futureTask = '00000000-0000-4000-8000-0000000002a2';
+const selfTask = '00000000-0000-4000-8000-0000000002a3';
+const seedDeadlineTasks = async tx => {
+  await tx.exec(`
+    insert into public.class_tasks (id, class_id, task_code, session_number, source, title, task_kind, submit_due_at, requires_teacher_marking) values
+      ('${pastTask}', 'K1', 'k1-past', 2, 'master', 'Hạn đã qua', 'wt1', '2000-01-01T00:00:00Z', true),
+      ('${futureTask}', 'K1', 'k1-future', 3, 'master', 'Hạn còn xa', 'wt1', '2999-01-01T00:00:00Z', true),
+      ('${selfTask}', 'K1', 'k1-self', 4, 'master', 'Tự đánh dấu', 'listening', '2999-01-01T00:00:00Z', false);
+  `);
+};
+const submitAs = async (tx, taskId, { claimedStatus = 'submitted', claimedAt = '2001-01-01T00:00:00Z' } = {}) => {
+  const [submission] = await rows(tx,
+    `insert into public.submissions (class_task_id, student_id, status, submitted_at, latest_version_number) values ($1, 'HV-A', $2, $3, 5) returning *`,
+    [taskId, claimedStatus, claimedAt]);
+  await tx.query(
+    `insert into public.submission_versions (submission_id, version_number, submitted_link_url, submitted_at) values ($1, 1, 'https://docs.google.com/document/d/v/edit', $2)`,
+    [submission.id, claimedAt]);
+  return (await rows(tx, 'select * from public.submissions where id = $1', [submission.id]))[0];
+};
+
+test('IPU 57: a learner cannot rewrite the status of their own submission', async () => {
+  await asUser(db, ids.studentA, async tx => {
+    const before = (await rows(tx, 'select status, submitted_at, latest_version_number from public.submissions where id = $1', [submissionA]))[0];
+    await tx.query(`update public.submissions set status = 'late', submitted_at = '2000-01-01', latest_version_number = 99 where id = $1`, [submissionA]);
+    const after = (await rows(tx, 'select status, submitted_at, latest_version_number from public.submissions where id = $1', [submissionA]))[0];
+    assert.deepEqual(after, before);
+    // Draft edits still go through.
+    const [draft] = await rows(tx, `update public.submissions set draft_link_url = 'https://x.com/d' where id = $1 returning draft_link_url`, [submissionA]);
+    assert.equal(draft.draft_link_url, 'https://x.com/d');
+  });
+});
+
+test('IPU 57: a learner cannot lock, unlock or move a submission', async () => {
+  await asUser(db, ids.studentA, async tx => {
+    await expectError(tx, `update public.submissions set locked_at = now() where id = $1`, [submissionA], /giáo viên/);
+    await expectError(tx, `update public.submissions set class_task_id = $2 where id = $1`, [submissionA, taskK2], /Không thể chuyển/);
+  });
+});
+
+test('IPU 57: late or on time comes from the deadline and the server clock', async () => {
+  await asUser(db, ids.studentA, async tx => {
+    const late = await submitAs(tx, pastTask, { claimedStatus: 'submitted' });
+    assert.equal(late.status, 'late', 'claiming "submitted" after the deadline does not help');
+    const onTime = await submitAs(tx, futureTask, { claimedStatus: 'late' });
+    assert.equal(onTime.status, 'submitted');
+    assert.equal(onTime.latest_version_number, 1, 'the version count comes from real versions');
+    assert.ok(new Date(onTime.submitted_at) > new Date('2020-01-01'), 'the browser cannot backdate a submission');
+    const [version] = await rows(tx, 'select submitted_at from public.submission_versions where submission_id = $1', [onTime.id]);
+    assert.ok(new Date(version.submitted_at) > new Date('2020-01-01'));
+  }, seedDeadlineTasks);
+});
+
+test('IPU 57: self-complete works only for tasks that need no teacher marking', async () => {
+  await asUser(db, ids.studentA, async tx => {
+    const [done] = await rows(tx,
+      `insert into public.submissions (class_task_id, student_id, self_completed_at) values ($1, 'HV-A', '2000-01-01') returning status, self_completed_at`, [selfTask]);
+    assert.equal(done.status, 'submitted');
+    assert.ok(new Date(done.self_completed_at) > new Date('2020-01-01'));
+    const [marked] = await rows(tx,
+      `insert into public.submissions (class_task_id, student_id, status, self_completed_at) values ($1, 'HV-A', 'submitted', now()) returning status, self_completed_at`, [futureTask]);
+    assert.deepEqual(marked, { status: 'missing', self_completed_at: null });
+  }, seedDeadlineTasks);
+});
+
+test('IPU 57: teachers still set status and lock submissions', async () => {
+  await asUser(db, ids.teacher1, async tx => {
+    const [row] = await rows(tx, `update public.submissions set status = 'late', locked_at = now() where id = $1 returning status, locked_at`, [submissionA]);
+    assert.equal(row.status, 'late');
+    assert.ok(row.locked_at);
+  });
+});
+
+test('IPU 57: session dates follow the class schedule and days off', async () => {
+  await db.transaction(async tx => {
+    const date = async n => (await rows(tx, `select public.class_session_date('K1', $1)::text as d`, [n]))[0].d;
+    // K1: starts Monday 2026-12-07, Mon/Wed/Fri.
+    assert.equal(await date(1), '2026-12-07');
+    assert.equal(await date(3), '2026-12-11');
+    await tx.exec(`
+      insert into public.class_calendar_entries (scope, starts_on, ends_on, title) values ('global', '2026-12-09', '2026-12-09', 'Nghỉ chung');
+      insert into public.class_calendar_entries (scope, class_id, starts_on, ends_on, title) values ('class', 'K1', '2026-12-14', '2026-12-14', 'Nghỉ lớp');
+    `);
+    assert.equal(await date(2), '2026-12-11');
+    assert.equal(await date(3), '2026-12-16');
+    assert.equal((await rows(tx, `select public.class_session_date('K2', 2)::text as d`))[0].d, '2026-12-11');
+    assert.equal(await date(0), null);
+    await tx.rollback();
+  });
+});
+
+test('IPU 57: the curriculum deadline rule gives the due time (Vietnam 23:59)', async () => {
+  await db.transaction(async tx => {
+    const due = async () => (await rows(tx, `select to_char(public.class_task_due_at($1) at time zone 'UTC', 'YYYY-MM-DD HH24:MI') as d`, [taskK1]))[0].d;
+    assert.equal(await due(), null, 'no rule, no deadline');
+    await tx.exec(`insert into public.curriculum_deadline_rules (curriculum_id, task_kind, submit_deadline_days) values ('GA-TEST', 'wt1', 2)`);
+    // Session 1 = 2026-12-07, + 2 days = 2026-12-09 23:59 in Vietnam = 16:59 UTC.
+    assert.equal(await due(), '2026-12-09 16:59');
+    await tx.exec(`update public.curriculum_deadline_rules set submit_deadline_days = null`);
+    assert.equal(await due(), '2026-12-07 16:59', 'empty days means due on the lesson day, as on the web');
+    await tx.exec(`update public.curriculum_deadline_rules set submit_due_at_course_end = true`);
+    // Session 24 of a Mon/Wed/Fri class starting 2026-12-07 is Friday 2027-01-29.
+    assert.equal(await due(), '2027-01-29 16:59');
+    await tx.exec(`update public.class_tasks set submit_due_at = '2026-12-20T10:00:00Z' where id = '${taskK1}'`);
+    assert.equal(await due(), '2026-12-20 10:00', 'a deadline set on the task wins');
+    await tx.rollback();
+  });
+});
+
+test('IPU 57: deleting a version recalculates status with the same deadline rule', async () => {
+  await asUser(db, ids.studentA, async tx => {
+    const late = await submitAs(tx, pastTask);
+    await tx.query(
+      `insert into public.submission_versions (submission_id, version_number, submitted_link_url) values ($1, 2, 'https://docs.google.com/document/d/v2/edit')`, [late.id]);
+    const [v2] = await rows(tx, 'select id from public.submission_versions where submission_id = $1 and version_number = 2', [late.id]);
+    await tx.query('select public.delete_submission_version($1)', [v2.id]);
+    const [after] = await rows(tx, 'select status, latest_version_number from public.submissions where id = $1', [late.id]);
+    assert.deepEqual(after, { status: 'late', latest_version_number: 1 });
+  }, seedDeadlineTasks);
 });

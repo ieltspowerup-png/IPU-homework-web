@@ -37,13 +37,13 @@ create table auth.identities (
   last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz, email text
 );
 create function auth.uid() returns uuid language sql stable as $$
-  select nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', '')::uuid
+  select nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub', '')::uuid
 $$;
 create function auth.role() returns text language sql stable as $$
-  select coalesce(current_setting('request.jwt.claims', true)::jsonb ->> 'role', 'anon')
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', 'anon')
 $$;
 create function auth.jwt() returns jsonb language sql stable as $$
-  select coalesce(current_setting('request.jwt.claims', true)::jsonb, '{}'::jsonb)
+  select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb)
 $$;
 grant execute on all functions in schema auth to anon, authenticated, service_role;
 
@@ -100,8 +100,11 @@ export async function createMigratedDatabase({ stopOnError = false } = {}) {
  * inside a transaction that is always rolled back, so tests never leak state.
  * Pass userId = null to act as an anonymous visitor.
  */
-export async function asUser(db, userId, fn) {
+// `setup` (optional) runs first as the database owner, inside the same
+// rolled-back transaction: use it to seed rows only one test needs.
+export async function asUser(db, userId, fn, setup) {
   return db.transaction(async tx => {
+    if (setup) await setup(tx);
     const role = userId ? 'authenticated' : 'anon';
     const claims = JSON.stringify(userId ? { sub: userId, role } : { role });
     await tx.query(`select set_config('request.jwt.claims', $1, true)`, [claims]);

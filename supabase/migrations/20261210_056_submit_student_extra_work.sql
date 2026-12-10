@@ -97,6 +97,10 @@ begin
     0, 0, submitted_time, coalesce(requested_metadata, '{}'::jsonb)
   ) returning * into created_version;
 
+  -- Read the row again: from IPU 57 on, the server sets status and version
+  -- count itself when a version is added.
+  select * into created_submission from public.submissions where id = created_submission.id;
+
   return jsonb_build_object(
     'task', to_jsonb(created_task),
     'submission', to_jsonb(created_submission),

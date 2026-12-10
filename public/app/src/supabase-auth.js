@@ -735,9 +735,10 @@ export async function createIpuAuthBridge() {
             .update({ latest_version_number: versionNumber, draft_elapsed_seconds: 0 }).eq('id', submission.id).select().single();
           if (counterError) throw new Error(counterError.message || 'Không thể hoàn tất phiên bản bài nộp.');
           submission = finalSubmission;
-          return { studentId, submission, version, status: isLate ? 'late' : 'submitted' };
+          // From IPU 57 the database decides on time vs late; trust its answer when present.
+          return { studentId, submission, version, status: ['late', 'submitted'].includes(submission?.status) ? submission.status : (isLate ? 'late' : 'submitted') };
         }
-        return { studentId, submission, version: null, status: isSelfComplete ? (isLate ? 'late' : 'submitted') : 'draft' };
+        return { studentId, submission, version: null, status: isSelfComplete ? (['late', 'submitted'].includes(submission?.status) ? submission.status : (isLate ? 'late' : 'submitted')) : 'draft' };
       },
       async createStudentExtraTask({ classId, taskType, title }) {
         if (!classId || !['wt1', 'wt2', 'speaking'].includes(taskType) || !String(title || '').trim()) throw new Error('Thiếu thông tin để tạo bài nộp thêm.');

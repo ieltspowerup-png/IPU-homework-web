@@ -2784,7 +2784,9 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       &&task.commitmentEligible!==false
       &&(!task.pathwayOnly||enrollmentCategory(studentId,classId)==='learning_path')
       &&Number.isFinite(new Date(dueFor(task,classId)||NaN).getTime())
-      &&new Date(dueFor(task,classId))<=now
+      // Deadlines come from the class schedule (dueFor); compare with the real current time,
+      // not the module-level demo date `now`.
+      &&new Date(dueFor(task,classId))<=new Date()
     );
     const qualified=eligible.filter(task=>submissionStatusFor(studentId,task,classId)==='submitted').length;
     const missing=Math.max(0,eligible.length-qualified);
