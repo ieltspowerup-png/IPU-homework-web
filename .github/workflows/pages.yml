@@ -4,6 +4,9 @@ name: Deploy IPU web lên GitHub Pages
 on:
   push:
     branches: [main]
+  # Pull Request vào main chỉ chạy bước kiểm tra, không deploy.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,12 +14,44 @@ permissions:
   pages: write
   id-token: write
 
+# Tách theo nhánh để lượt kiểm tra của Pull Request không huỷ một lượt deploy main đang chạy.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Kiểm tra trước khi deploy. Bước này hỏng thì web KHÔNG được deploy,
+  # bản đang chạy trên GitHub Pages giữ nguyên.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Kiểm tra cú pháp JS của app
+        run: for f in public/app/src/*.js; do node --check "$f"; done
+
+      - name: Kiểm tra app.bundle.css đã được build lại từ css-order.txt
+        run: |
+          sh public/app/build-css.sh
+          git diff --exit-code -- public/app/app.bundle.css || { echo "app.bundle.css chưa khớp với các file CSS nguồn. Chạy: sh public/app/build-css.sh rồi commit."; exit 1; }
+
+      # rendered-html.test.mjs cần bản build Vinext (dist/) nên chưa chạy ở đây.
+      - name: Chạy test
+        run: >-
+          node --test
+          tests/drive-video-preview.test.mjs
+          tests/rich-text.test.mjs
+          tests/supabase-auth.test.mjs
+          tests/task-choice-groups.test.mjs
+          tests/task-deletion-behavior.test.mjs
+          tests/theme.test.mjs
+
   deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

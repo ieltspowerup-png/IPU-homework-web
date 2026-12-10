@@ -4,19 +4,103 @@
 // learner's Auth account.  Never insert directly into auth.users/auth.identities
 // from a SQL migration: GoTrue owns those tables and expects additional state.
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+// CORS: only the IPU web origins may call this function from a browser.
+// IPU_SITE_ORIGIN may hold one or more comma-separated site URLs (a path such
+// as /IPU-homework-web/ is ignored; only the origin is compared). The two
+// known production origins stay allowed so a missing secret cannot lock
+// learners out of phone sign-in. Local development origins are allowed too.
+const knownSiteOrigins = [
+  'https://ieltspowerup-png.github.io',
+  'https://ipu-ielts-power-up-v3.damdutri1999.chatgpt.site',
+];
+const allowedOrigins = new Set([
+  ...knownSiteOrigins,
+  ...String(Deno.env.get('IPU_SITE_ORIGIN') || '').split(',').map((value) => {
+    try { return new URL(value.trim()).origin; } catch { return ''; }
+  }).filter(Boolean),
+]);
+const isLocalDevelopmentOrigin = (origin: string) =>
+  /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin);
+
+const corsHeadersFor = (request: Request): Record<string, string> => {
+  const origin = request.headers.get('Origin') || '';
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+  if (allowedOrigins.has(origin) || isLocalDevelopmentOrigin(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+  }
+  return headers;
 };
 
 const json = (body: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json' },
   });
+
+// Failed phone sign-ins are counted in public.student_login_attempts (IPU 55)
+// so a password cannot be guessed endlessly. Only SHA-256 hashes of the phone
+// number and IP are stored. Any problem with the counter (for example the
+// table not created yet) fails open: sign-in keeps working and the error is
+// logged, because locking every learner out is worse than a missing limit.
+const ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
+const MAX_FAILURES_PER_PHONE = 5;
+const MAX_FAILURES_PER_IP = 30;
+const ATTEMPT_RETENTION_MS = 24 * 60 * 60 * 1000;
+type AdminClient = SupabaseClient;
+
+const sha256Hex = async (text: string) => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+};
+
+const clientIpOf = (request: Request) =>
+  (request.headers.get('cf-connecting-ip')
+    || request.headers.get('x-forwarded-for')?.split(',')[0]
+    || request.headers.get('x-real-ip')
+    || '').trim();
+
+async function isSignInRateLimited(admin: AdminClient, identityHash: string, ipHash: string | null) {
+  const since = new Date(Date.now() - ATTEMPT_WINDOW_MS).toISOString();
+  try {
+    const byPhone = await admin.from('student_login_attempts')
+      .select('id', { count: 'exact', head: true })
+      .eq('identity_hash', identityHash).gte('attempted_at', since);
+    if (byPhone.error) throw byPhone.error;
+    if ((byPhone.count || 0) >= MAX_FAILURES_PER_PHONE) return true;
+    if (!ipHash) return false;
+    const byIp = await admin.from('student_login_attempts')
+      .select('id', { count: 'exact', head: true })
+      .eq('ip_hash', ipHash).gte('attempted_at', since);
+    if (byIp.error) throw byIp.error;
+    return (byIp.count || 0) >= MAX_FAILURES_PER_IP;
+  } catch (error) {
+    console.error('Sign-in rate-limit check failed; allowing this attempt.', error);
+    return false;
+  }
+}
+
+async function recordSignInFailure(admin: AdminClient, identityHash: string, ipHash: string | null) {
+  try {
+    const inserted = await admin.from('student_login_attempts').insert({ identity_hash: identityHash, ip_hash: ipHash });
+    if (inserted.error) throw inserted.error;
+    const purged = await admin.from('student_login_attempts')
+      .delete().lt('attempted_at', new Date(Date.now() - ATTEMPT_RETENTION_MS).toISOString());
+    if (purged.error) throw purged.error;
+  } catch (error) {
+    console.error('Could not record a failed sign-in attempt.', error);
+  }
+}
+
+async function clearSignInFailures(admin: AdminClient, identityHash: string) {
+  const { error } = await admin.from('student_login_attempts').delete().eq('identity_hash', identityHash);
+  if (error) console.error('Could not clear failed sign-in attempts.', error);
+}
 
 const normalizedPhone = (value: unknown) => {
   let digits = String(value || '').replace(/\D/g, '');
@@ -25,7 +109,7 @@ const normalizedPhone = (value: unknown) => {
   return digits;
 };
 
-async function signInWithStudentPhone(url: string, serviceRoleKey: string, input: Record<string, unknown>) {
+async function signInWithStudentPhone(url: string, serviceRoleKey: string, input: Record<string, unknown>, clientIp: string) {
   const rawIdentity = String(input.identity || '').trim();
   if (!/^\+?[\d\s().-]+$/.test(rawIdentity)) {
     return json({ error: 'Thông tin đăng nhập chưa đúng.' }, 401);
@@ -37,6 +121,18 @@ async function signInWithStudentPhone(url: string, serviceRoleKey: string, input
   }
 
   const admin = createClient(url, serviceRoleKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const identityHash = await sha256Hex(`phone:${phone}`);
+  const ipHash = clientIp ? await sha256Hex(`ip:${clientIp}`) : null;
+  // Same answer whether or not the phone number exists, so the limit cannot
+  // be used to discover which numbers belong to learners.
+  if (await isSignInRateLimited(admin, identityHash, ipHash)) {
+    return json({ error: 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.' }, 429);
+  }
+  const fail = async () => {
+    await recordSignInFailure(admin, identityHash, ipHash);
+    return json({ error: 'Thông tin đăng nhập chưa đúng.' }, 401);
+  };
+
   const matchingStudents: Array<{ student_id: string; phone: string }> = [];
   const pageSize = 1000;
   for (let from = 0; ; from += pageSize) {
@@ -51,7 +147,7 @@ async function signInWithStudentPhone(url: string, serviceRoleKey: string, input
 
   // Never reveal whether a phone number belongs to an account. Duplicate
   // numbers also fail closed so credentials can never open the wrong profile.
-  if (matchingStudents.length !== 1) return json({ error: 'Thông tin đăng nhập chưa đúng.' }, 401);
+  if (matchingStudents.length !== 1) return await fail();
 
   let publishableKeys: Record<string, string> = {};
   try { publishableKeys = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') || '{}'); } catch { /* use the legacy key below */ }
@@ -63,12 +159,21 @@ async function signInWithStudentPhone(url: string, serviceRoleKey: string, input
     email: `${student.student_id.toLowerCase()}@login.ipu.vn`,
     password,
   });
-  if (error || !data.session) return json({ error: 'Thông tin đăng nhập chưa đúng.' }, 401);
+  if (error || !data.session) return await fail();
+  await clearSignInFailures(admin, identityHash);
   return json({ access_token: data.session.access_token, refresh_token: data.session.refresh_token });
 }
 
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  const cors = corsHeadersFor(request);
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const response = await handleRequest(request);
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(cors)) headers.set(name, value);
+  return new Response(response.body, { status: response.status, headers });
+});
+
+async function handleRequest(request: Request): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'Phương thức không hợp lệ.' }, 405);
 
   try {
@@ -79,7 +184,7 @@ Deno.serve(async (request) => {
     const input = await request.json();
     if (input?.action === 'signIn') {
       try {
-        return await signInWithStudentPhone(url, serviceRoleKey, input);
+        return await signInWithStudentPhone(url, serviceRoleKey, input, clientIpOf(request));
       } catch (error) {
         console.error('Student phone sign-in failed.', error);
         return json({ error: 'Không thể đăng nhập lúc này. Vui lòng thử lại sau.' }, 500);
@@ -182,4 +287,4 @@ Deno.serve(async (request) => {
     console.error(error);
     return json({ error: error instanceof Error ? error.message : 'Không thể đồng bộ đăng nhập học viên.' }, 500);
   }
-});
+}
