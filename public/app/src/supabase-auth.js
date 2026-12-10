@@ -23,6 +23,12 @@ export function normaliseStudentPhone(value) {
   return digits;
 }
 
+// True when PostgREST says an RPC does not exist (migration not applied yet):
+// PGRST202 = function not found in the schema cache; 42883 = undefined_function.
+export function isMissingDatabaseFunction(error) {
+  return Boolean(error) && (error.code === 'PGRST202' || error.code === '42883');
+}
+
 export function isStudentPhoneIdentifier(value) {
   const digits = normaliseStudentPhone(value);
   return digits.length >= 9 && digits.length <= 12 && !/^hv-/i.test(String(value || '').trim());
@@ -729,9 +735,10 @@ export async function createIpuAuthBridge() {
             .update({ latest_version_number: versionNumber, draft_elapsed_seconds: 0 }).eq('id', submission.id).select().single();
           if (counterError) throw new Error(counterError.message || 'Không thể hoàn tất phiên bản bài nộp.');
           submission = finalSubmission;
-          return { studentId, submission, version, status: isLate ? 'late' : 'submitted' };
+          // From IPU 57 the database decides on time vs late; trust its answer when present.
+          return { studentId, submission, version, status: ['late', 'submitted'].includes(submission?.status) ? submission.status : (isLate ? 'late' : 'submitted') };
         }
-        return { studentId, submission, version: null, status: isSelfComplete ? (isLate ? 'late' : 'submitted') : 'draft' };
+        return { studentId, submission, version: null, status: isSelfComplete ? (['late', 'submitted'].includes(submission?.status) ? submission.status : (isLate ? 'late' : 'submitted')) : 'draft' };
       },
       async createStudentExtraTask({ classId, taskType, title }) {
         if (!classId || !['wt1', 'wt2', 'speaking'].includes(taskType) || !String(title || '').trim()) throw new Error('Thiếu thông tin để tạo bài nộp thêm.');
@@ -739,6 +746,21 @@ export async function createIpuAuthBridge() {
           requested_class_id: classId, requested_task_type: taskType, requested_title: String(title).trim().slice(0, 160),
         });
         if (error) throw new Error(error.message || 'Không thể tạo bài nộp thêm.');
+        return data;
+      },
+      // Creates the extra task, its submission and version 1 in one database
+      // transaction (IPU 56), so a failed submit never leaves an empty task in
+      // the learner's inbox. Returns null when the database does not have the
+      // function yet; the caller then falls back to the older two-step flow.
+      async submitStudentExtraWork({ classId, taskType, title, linkUrl = null, videoUrl = null, metadata = {} }) {
+        if (!classId || !['wt1', 'wt2', 'speaking'].includes(taskType) || !String(title || '').trim()) throw new Error('Thiếu thông tin để gửi bài nộp thêm.');
+        const { data, error } = await client.rpc('submit_student_extra_work', {
+          requested_class_id: classId, requested_task_type: taskType, requested_title: String(title).trim().slice(0, 160),
+          requested_link_url: linkUrl, requested_video_url: videoUrl, requested_metadata: metadata || {},
+        });
+        if (isMissingDatabaseFunction(error)) return null;
+        if (error) throw new Error(error.message || 'Không thể gửi bài nộp thêm.');
+        if (!data?.task?.id || !data?.version?.id) throw new Error('Bài chưa được lưu trên Supabase. Vui lòng thử lại.');
         return data;
       },
       async uploadStudentExtraImage({ file, classId, studentId }) {

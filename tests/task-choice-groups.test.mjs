@@ -18,7 +18,8 @@ test("choice groups stay within one session, task kind, and marking mode", () =>
 });
 
 test("a submitted choice makes the other options not applicable and counts once", () => {
-  assert.match(prototype, /anotherDone\?'not_applicable':own/);
+  // The rule itself is tested in submission-status.test.mjs.
+  assert.match(prototype, /otherChoiceDone:\(\)=>choiceGroupTasksFor\(task,classId\)/);
   assert.match(prototype, /const commitmentTaskUnits = taskList =>/);
   assert.match(prototype, /commitmentUnitStatusFor\(studentId,unit,classId\)/);
   assert.match(prototype, /Không cần làm · đã hoàn thành một đề/);

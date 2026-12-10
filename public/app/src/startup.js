@@ -87,9 +87,9 @@ try {
   window.scrollTo(0, 0);
 
   const [prototypeModule, certificateModule, authModule] = await Promise.all([
-    import('./prototype.js?v=221'),
+    import('./prototype.js?v=223'),
     import('./certificate.js?v=11'),
-    import('./supabase-auth.js?v=24'),
+    import('./supabase-auth.js?v=26'),
   ]);
   const { createPrototype } = prototypeModule;
   const { drawCertificate, downloadCertificate } = certificateModule;

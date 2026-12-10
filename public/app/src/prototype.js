@@ -1,3 +1,4 @@
+import { ownSubmissionStatus, taskStatus, groupCommitmentUnits, commitmentUnitStatus, choiceGroupIdOf } from './submission-status.js?v=1';
 const now = new Date('2026-07-28T09:00:00+07:00');
 const roleMeta = {
   student: { label: 'Học viên', name: 'Minh Anh', initials: 'MA', home: 'dashboard', nav: [['dashboard','Trang chủ','home'],['course','Sổ tay học tập','book'],['results','Kết quả','comment'],['certificate','Chứng chỉ','award'],['profile','Hồ sơ','user']] },
@@ -1193,8 +1194,21 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if(result.version){(record.versions[key] ||= []).push({id:result.version.id,version:result.version.version_number,text:contentHtml||'',submittedAt:result.version.submitted_at,durationSeconds:elapsedSeconds,submittedVideoUrl:videoUrl,submittedLinkUrl:linkUrl,metadata:metadata||{}});if(state.authenticated&&authBridge.studentDriveApi)authBridge.studentDriveApi({action:'backup',versionId:result.version.id}).then(()=>{state.driveBackupLastError='';}).catch(error=>{state.driveBackupLastError=error.message||'Chưa sao lưu được lên Google Drive.';});}
     return result;
   };
-  const choiceGroupIdFor = task => String(task?.taskData?.choiceGroupId || '').trim();
-  const rawSubmissionStatusFor = (studentId,task,classId=task.classId||state.params.classId||defaultClassId) => {if(task.pathwayOnly&&enrollmentCategory(studentId,classId)!=='learning_path')return 'not_applicable';const classTaskId=classTaskIdFor(classId,task),override=database.classTaskProgressOverrides?.[`${studentId}:${classTaskId}`];if(override?.submission_status)return override.submission_status;const submission=database.submissions[studentId]||{},explicit=submission.statuses?.[classTaskId]||submission.statuses?.[task.id];if(explicit)return explicit;const versions=submission.versions?.[classTaskId]||submission.versions?.[task.id]||[],latest=versions.at(-1);if(latest?.submittedAt)return new Date(latest.submittedAt)<=dueFor(task,classId)?'submitted':'late';if(submission.videos?.[classTaskId]||submission.videos?.[task.id])return 'submitted';return 'missing';};
+  const choiceGroupIdFor = choiceGroupIdOf;
+  // Status rules live in submission-status.js; this only gathers the data.
+  const rawSubmissionStatusFor = (studentId,task,classId=task.classId||state.params.classId||defaultClassId) => {
+    const classTaskId=classTaskIdFor(classId,task),submission=database.submissions[studentId]||{};
+    const versions=submission.versions?.[classTaskId]||submission.versions?.[task.id]||[];
+    return ownSubmissionStatus({
+      pathwayOnly:Boolean(task.pathwayOnly),
+      enrollmentCategory:task.pathwayOnly?enrollmentCategory(studentId,classId):undefined,
+      overrideStatus:database.classTaskProgressOverrides?.[`${studentId}:${classTaskId}`]?.submission_status||null,
+      explicitStatus:submission.statuses?.[classTaskId]||submission.statuses?.[task.id]||null,
+      latestSubmittedAt:versions.at(-1)?.submittedAt||null,
+      dueAt:()=>dueFor(task,classId),
+      hasVideo:Boolean(submission.videos?.[classTaskId]||submission.videos?.[task.id]),
+    });
+  };
   const choiceGroupTasksFor = (task,classId=task.classId||state.params.classId||defaultClassId) => {
     const groupId=choiceGroupIdFor(task);
     if(!groupId)return [task];
@@ -1212,27 +1226,15 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     return submitted.some(item=>item.status==='submitted')?'submitted':'late';
   };
   const submissionStatusFor = (studentId,task,classId=task.classId||state.params.classId||defaultClassId) => {
-    const own=rawSubmissionStatusFor(studentId,task,classId),groupId=choiceGroupIdFor(task);
-    if(task.deletedFromCurriculum&&!['submitted','late'].includes(own))return 'not_applicable';
-    if(!groupId||['submitted','late','not_applicable'].includes(own))return own;
-    const anotherDone=choiceGroupTasksFor(task,classId).some(item=>item.id!==task.id&&['submitted','late'].includes(rawSubmissionStatusFor(studentId,item,classId)));
-    return anotherDone?'not_applicable':own;
+    return taskStatus({
+      own:rawSubmissionStatusFor(studentId,task,classId),
+      deletedFromCurriculum:Boolean(task.deletedFromCurriculum),
+      inChoiceGroup:Boolean(choiceGroupIdFor(task)),
+      otherChoiceDone:()=>choiceGroupTasksFor(task,classId).some(item=>item.id!==task.id&&['submitted','late'].includes(rawSubmissionStatusFor(studentId,item,classId))),
+    });
   };
-  const commitmentTaskUnits = taskList => {
-    const units=[],byGroup=new Map();
-    for(const task of taskList){
-      const groupId=choiceGroupIdFor(task),key=groupId?`${Number(task.session)}:${groupId}`:`task:${task.classId||''}:${task.id}`;
-      if(!byGroup.has(key)){const unit={id:key,groupId,tasks:[]};byGroup.set(key,unit);units.push(unit);}
-      byGroup.get(key).tasks.push(task);
-    }
-    return units;
-  };
-  const commitmentUnitStatusFor = (studentId,unit,classId) => {
-    const statuses=unit.tasks.map(task=>submissionStatusFor(studentId,task,classId));
-    if(statuses.includes('submitted'))return 'submitted';
-    if(statuses.includes('late'))return 'late';
-    return statuses.every(status=>status==='not_applicable')?'not_applicable':'missing';
-  };
+  const commitmentTaskUnits = taskList => groupCommitmentUnits(taskList,choiceGroupIdFor);
+  const commitmentUnitStatusFor = (studentId,unit,classId) => commitmentUnitStatus(unit.tasks.map(task=>submissionStatusFor(studentId,task,classId)));
   // Speaking has a distinct immutable submission URL per Version. Always
   // resolve it through the class task ID first, then choose the most recent
   // submitted Version. This prevents a teacher from seeing a demo or another
@@ -2782,7 +2784,9 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       &&task.commitmentEligible!==false
       &&(!task.pathwayOnly||enrollmentCategory(studentId,classId)==='learning_path')
       &&Number.isFinite(new Date(dueFor(task,classId)||NaN).getTime())
-      &&new Date(dueFor(task,classId))<=now
+      // Deadlines come from the class schedule (dueFor); compare with the real current time,
+      // not the module-level demo date `now`.
+      &&new Date(dueFor(task,classId))<=new Date()
     );
     const qualified=eligible.filter(task=>submissionStatusFor(studentId,task,classId)==='submitted').length;
     const missing=Math.max(0,eligible.length-qualified);
@@ -4107,10 +4111,17 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       button.disabled=true;button.textContent='Đang gửi bài…';
       try{
         const imagePaths=[];for(const file of draft.files||[])imagePaths.push(await authBridge.uploadStudentExtraImage({file,classId,studentId}));
-        const createdRaw=await authBridge.createStudentExtraTask({classId,taskType:draft.type,title});const created=Array.isArray(createdRaw)?createdRaw[0]:createdRaw;
-        if(!created?.id||!created?.task_code)throw new Error('Bài chưa được tạo trên Supabase. Hãy chạy migration SQL rồi thử lại.');
-        const task={id:created.task_code,remoteTaskId:created.id,classId,session:999,type:draft.type,taskKind:draft.type,title:created.title||title,shortTitle:created.short_title||title,instructions:'',source:'student_extra',ownerStudentId:studentId,requiresTeacherMarking:true,deadline:null,markDueAt:null,createdAt:created.created_at};
-        await persistStudentWork(task,{mode:'submit',contentHtml:null,linkUrl:['wt1','wt2'].includes(draft.type)?docsUrl:null,elapsedSeconds:0,videoUrl:draft.type==='speaking'?videoUrl:null,metadata:{extraSubmission:true,taskType:draft.type,promptText:prompt,imagePaths,...(['wt1','wt2'].includes(draft.type)?{submissionMethod:'google_docs'}:{})}});
+        const isWriting=['wt1','wt2'].includes(draft.type),linkUrl=isWriting?docsUrl:null,submittedVideoUrl=draft.type==='speaking'?videoUrl:null;
+        const metadata={extraSubmission:true,taskType:draft.type,promptText:prompt,imagePaths,...(isWriting?{submissionMethod:'google_docs'}:{})};
+        // One database transaction (IPU 56): task, submission and version are saved together or not at all.
+        const submitted=await authBridge.submitStudentExtraWork?.({classId,taskType:draft.type,title,linkUrl,videoUrl:submittedVideoUrl,metadata});
+        if(!submitted){
+          // Database without IPU 56 yet: older two-step flow (create the task, then submit to it).
+          const createdRaw=await authBridge.createStudentExtraTask({classId,taskType:draft.type,title});const created=Array.isArray(createdRaw)?createdRaw[0]:createdRaw;
+          if(!created?.id||!created?.task_code)throw new Error('Bài chưa được tạo trên Supabase. Hãy chạy migration SQL rồi thử lại.');
+          const task={id:created.task_code,remoteTaskId:created.id,classId,session:999,type:draft.type,taskKind:draft.type,title:created.title||title,shortTitle:created.short_title||title,instructions:'',source:'student_extra',ownerStudentId:studentId,requiresTeacherMarking:true,deadline:null,markDueAt:null,createdAt:created.created_at};
+          await persistStudentWork(task,{mode:'submit',contentHtml:null,linkUrl,elapsedSeconds:0,videoUrl:submittedVideoUrl,metadata});
+        }
         (draft.files||[]).forEach(file=>URL.revokeObjectURL(file.preview));
         try{localStorage.removeItem(studentExtraDraftKey(draft.type));}catch{}
         const snapshot=await authBridge.loadDomainData();hydrateLiveDomain(snapshot);

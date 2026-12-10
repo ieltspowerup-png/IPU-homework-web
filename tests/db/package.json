@@ -1,0 +1,9 @@
+{
+  "name": "ipu-db-tests",
+  "private": true,
+  "description": "Database tests: project migrations run in PGlite (Postgres in WebAssembly). Install with `npm ci --prefix tests/db`.",
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.17"
+  }
+}
