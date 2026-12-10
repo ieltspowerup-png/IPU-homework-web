@@ -8,6 +8,7 @@
 - App chạy thật: `public/app/` (JavaScript thuần, không framework, không bundler).
   - `src/prototype.js`: gần như toàn bộ giao diện và logic (rất lớn; sửa có chủ đích, đọc kỹ vùng xung quanh).
   - `src/supabase-auth.js`: đăng nhập, đọc/ghi Supabase. Mọi lệnh gọi Supabase nên đi qua file này.
+  - `src/submission-status.js`: **nguồn duy nhất** cho quy tắc trạng thái bài (đã nộp/trễ/thiếu/không áp dụng, nhóm chọn 1). Hàm thuần, có test. Không viết lại các quy tắc này trong prototype.js.
   - `src/startup.js`: khởi động, tự `import()` prototype.js, supabase-auth.js, certificate.js.
   - `src/main.js`: bản khởi động cũ, **không còn được tải** (không file nào import nó).
 - `app/`, `worker/`, `build/`, `db/`, `drizzle*`, `vite.config.ts`: vỏ hosting Vinext cũ, không phải logic nghiệp vụ.
@@ -23,7 +24,7 @@
   Sửa CSS thì tăng `?v=` của `app.bundle.css` trong `index.html`.
 - **CSS:** sửa file CSS nguồn, rồi chạy `sh public/app/build-css.sh` để tạo lại `app.bundle.css`.
   Thứ tự nằm trong `css-order.txt`. CI sẽ báo lỗi nếu bundle không khớp nguồn.
-- **Migration:** file mới `supabase/migrations/YYYYMMDD_NNN_ten.sql`, số NNN tiếp theo (hiện tới 055).
+- **Migration:** file mới `supabase/migrations/YYYYMMDD_NNN_ten.sql`, số NNN tiếp theo (hiện tới 056).
   Đầu file có khối chú thích `QUERY TITLE / PURPOSE / RUN / ROLLBACK` như các file gần đây.
   Kèm script rollback trong `supabase/scripts/` và thêm dòng vào `supabase/QUERY_INDEX.md`.
   Không sửa migration cũ. Không tự chạy migration lên Supabase; chủ dự án chạy tay trong SQL Editor.
@@ -36,6 +37,10 @@
 
 ## Kiểm tra
 
-- `node --test tests/<file>.mjs` (không cần cài gói, trừ `rendered-html.test.mjs` cần `pnpm build`).
+- Node.js 22: `~/.local/node-v22.24.0-darwin-arm64/bin` (đã có trong `~/.zprofile`; shell không phải login thì thêm vào PATH).
+- Test JS: `node --test tests/<file>.mjs` (không cần cài gói). Danh sách CI chạy nằm trong `.github/workflows/pages.yml`.
+  `rendered-html.test.mjs` cần `pnpm build` và đang có test hỏng từ trước, chưa nằm trong CI.
+- **Test database:** `npm ci --prefix tests/db` rồi `node --test tests/db/rls.test.mjs`. Chạy toàn bộ migration trong PGlite
+  (Postgres trong Node, dưới 1 giây) và kiểm tra RLS + hàm SQL. Thêm migration mới thì thêm test vào đây;
+  Supabase (auth, storage, role) được giả lập trong `tests/db/supabase-harness.mjs`.
 - `node --check public/app/src/<file>.js` để kiểm cú pháp.
-- Phần lớn test hiện tại chỉ so khớp chuỗi trong mã nguồn; luồng nộp bài, trạng thái bài và RLS chưa có test thật.

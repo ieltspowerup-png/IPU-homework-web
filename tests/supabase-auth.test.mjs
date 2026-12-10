@@ -216,3 +216,21 @@ test('incremental reader applies a row filter to both the full read and the ligh
   assert.deepEqual(again.map(row => row.id), ['a']);
   assert.deepEqual(filters, ['*:revision_id', 'id,updated_at:revision_id']);
 });
+
+test('a missing database function is recognised so the web can fall back', async () => {
+  const { isMissingDatabaseFunction } = await import('../public/app/src/supabase-auth.js');
+  assert.equal(isMissingDatabaseFunction({ code: 'PGRST202', message: 'Could not find the function' }), true);
+  assert.equal(isMissingDatabaseFunction({ code: '42883' }), true);
+  assert.equal(isMissingDatabaseFunction({ code: '22023', message: 'Link bài nộp không hợp lệ' }), false);
+  assert.equal(isMissingDatabaseFunction(null), false);
+});
+
+test('extra submissions try the one-step RPC first and keep the two-step fallback', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const prototype = await readFile(new URL('../public/app/src/prototype.js', import.meta.url), 'utf8');
+  const start = prototype.indexOf("if(trigger.dataset.action==='submit-student-extra')");
+  const handler = prototype.slice(start, prototype.indexOf("if(trigger.dataset.action==='select-notebook-session')", start));
+  assert.ok(start > -1);
+  assert.ok(handler.indexOf('authBridge.submitStudentExtraWork') < handler.indexOf('authBridge.createStudentExtraTask'));
+  assert.match(handler, /if\(!submitted\)\{/);
+});

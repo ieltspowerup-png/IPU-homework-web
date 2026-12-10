@@ -42,3 +42,6 @@ next-env.d.ts
 /outputs/
 /work/
 /.sites-checkout-reconnect-*/
+
+# database test dependencies (tests/db)
+/tests/db/node_modules/

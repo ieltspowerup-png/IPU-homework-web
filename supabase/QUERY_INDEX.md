@@ -29,6 +29,7 @@ query theo chức năng thay vì nhớ tên file kỹ thuật.
 | `IPU 40 — Hòm thư bài nộp thêm của Học viên` | `migrations/20261009_040_student_extra_inbox.sql` | Sau IPU 01–15 và IPU 39 | Có thể chạy lại an toàn |
 | `IPU 54 — Kiểm tra link bài nộp ở máy chủ` | `migrations/20261210_054_validate_submission_links.sql` | Sau IPU 04; không đổi dữ liệu cũ | Có thể chạy lại an toàn |
 | `IPU 55 — Giới hạn đăng nhập sai bằng SĐT` | `migrations/20261210_055_student_login_attempts.sql` | Trước khi deploy lại Edge Function `ipu-student-login` | Có thể chạy lại an toàn |
+| `IPU 56 — Gửi bài nộp thêm trong một bước` | `migrations/20261210_056_submit_student_extra_work.sql` | Sau IPU 40; nên sau IPU 54 | Có thể chạy lại an toàn |
 | `IPU T — Liên kết tài khoản kiểm thử` | `templates/link-test-accounts.sql` | Chỉ khi cần tài khoản test Thầy Trí/HV-001 | Có, sau khi thay UUID |
 
 ## Quy tắc thêm query mới

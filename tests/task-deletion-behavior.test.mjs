@@ -28,7 +28,8 @@ test("deleting a curriculum task removes it from assignments but retains linked 
   assert.match(prototype, /const deletedFromCurriculum = Boolean\(localizedTask\.archivedAt \|\| masterTask\?\.archivedAt\)/);
   assert.match(prototype, /rawSubmissionStatusFor\(currentStudentId\(\),task,classId\)/);
   assert.match(prototype, /rosterForClass\(classId\)\.some\(student=>\['submitted','late'\]\.includes\(rawSubmissionStatusFor\(student\.id,task,classId\)\)\)/);
-  assert.match(prototype, /if\(task\.deletedFromCurriculum&&!\['submitted','late'\]\.includes\(own\)\)return 'not_applicable'/);
+  // The rule itself is tested in submission-status.test.mjs.
+  assert.match(prototype, /deletedFromCurriculum:Boolean\(task\.deletedFromCurriculum\)/);
   assert.match(prototype, /Học viên đã nộp vẫn xem được bài và feedback/);
   assert.match(authBridge, /async setMasterTaskLifecycle/);
   assert.doesNotMatch(authBridge, /async deleteMasterTask/);

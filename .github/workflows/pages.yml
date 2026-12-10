@@ -44,10 +44,18 @@ jobs:
           node --test
           tests/drive-video-preview.test.mjs
           tests/rich-text.test.mjs
+          tests/submission-status.test.mjs
           tests/supabase-auth.test.mjs
           tests/task-choice-groups.test.mjs
           tests/task-deletion-behavior.test.mjs
           tests/theme.test.mjs
+
+      # Toàn bộ migration chạy trong PGlite (Postgres trong Node), rồi kiểm tra
+      # phân quyền RLS và các hàm SQL. Không cần Supabase hay Docker.
+      - name: Chạy test database (RLS, migration)
+        run: |
+          npm ci --prefix tests/db --no-audit --no-fund
+          node --test tests/db/rls.test.mjs
 
   deploy:
     needs: check
