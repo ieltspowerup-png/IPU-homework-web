@@ -9,6 +9,7 @@
   - `src/prototype.js`: gần như toàn bộ giao diện và logic (rất lớn; sửa có chủ đích, đọc kỹ vùng xung quanh).
   - `src/supabase-auth.js`: đăng nhập, đọc/ghi Supabase. Mọi lệnh gọi Supabase nên đi qua file này.
   - `src/submission-status.js`: **nguồn duy nhất** cho quy tắc trạng thái bài (đã nộp/trễ/thiếu/không áp dụng, nhóm chọn 1). Hàm thuần, có test. Không viết lại các quy tắc này trong prototype.js.
+  - `src/google-docs-access.js`: kiểm tra link Google Docs đã mở quyền trước khi HV nộp (gọi Edge Function `ipu-docs-access`; lỗi thì vẫn cho nộp).
   - `src/startup.js`: khởi động, tự `import()` prototype.js, supabase-auth.js, certificate.js.
   - `src/main.js`: bản khởi động cũ, **không còn được tải** (không file nào import nó).
 - `app/`, `worker/`, `build/`, `db/`, `drizzle*`, `vite.config.ts`: vỏ hosting Vinext cũ, không phải logic nghiệp vụ.
