@@ -18,7 +18,8 @@ test('only Google Docs document links are checked', () => {
 });
 
 test("Google's anonymous answers map to a sharing status", () => {
-  // Observed 2026-12-10: shared docs redirect to the export host, unknown ids give 404.
+  // Observed 2026-12-10: shared docs redirect to the export host, unknown ids give 404,
+  // a doc left on "Restricted" answers 401.
   assert.equal(classifyDocResponse(307, 'https://doc-0c-0k-docstext.googleusercontent.com/export/x'), 'open');
   assert.equal(classifyDocResponse(200, null), 'open');
   assert.equal(classifyDocResponse(404, null), 'not_found');
