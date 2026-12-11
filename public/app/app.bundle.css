@@ -7967,7 +7967,8 @@ html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font
 }
 
 /* ---------- Page heading: navy title over a thin orange rule (like "Lịch khai giảng") ---------- */
-.shell .page > .heading:has(> div > h1, > h1):not(#x) {
+/* Most page titles are hidden on purpose (h1 display:none); only the ones still shown get the rule. */
+.shell .page > .heading.teacher-home-heading:not(#x) {
   padding-bottom: 16px;
   border-bottom: 2px solid var(--ipu-brand);
 }
@@ -8038,4 +8039,65 @@ html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font
 .shell a.btn[target="_blank"]:not(#x)::after { content: "↗"; content: "↗" / ""; }
 .shell .btn:is([data-action="open-task"], [data-action="nav"]):not(#x):hover::after { transform: translateX(3px) !important; }
 .shell a.btn[target="_blank"]:not(#x):hover::after { transform: translate(2px, -2px) !important; }
+
+/* ---------- (1) Two-colour titles: navy, then the last line in IPU orange ---------- */
+.ipu-title-accent { color: var(--ipu-brand); }
+.shell .welcome-journey .welcome-title h1:not(#x) { color: var(--ipu-brand) !important; } /* tên/mã HV trên nền navy */
+@media print { .ipu-title-accent, .shell .welcome-journey .welcome-title h1:not(#x) { color: var(--ipu-ink) !important; } }
+
+/* ---------- (2) Round step numbers "01", orange and navy in turn (tour card) ---------- */
+.ipu-step-num {
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px; height: 34px; margin-right: 10px; border-radius: 50%;
+  background: var(--ipu-brand); color: #fff;
+  font: 800 13px/1 var(--ipu-font); letter-spacing: 0; vertical-align: middle;
+}
+.ipu-step-num--alt { background: var(--ipu-ink); }
+#ipu-tour-title { display: flex; align-items: center; }
+
+/* ---------- (5) Checklist: each line in a light card with an orange tick ---------- */
+.ipu-checklist, .shell .instructions :is(ol, ul):not(#x) { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.ipu-checklist > li, .shell .instructions :is(ol, ul) > li:not(#x) {
+  position: relative; padding: 11px 14px 11px 44px !important;
+  border: 1px solid var(--ipu-line); border-radius: var(--ipu-radius);
+  background: var(--ipu-surface); color: var(--ipu-ink);
+}
+.ipu-checklist > li::before, .shell .instructions :is(ol, ul) > li:not(#x)::before {
+  content: "✓"; position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ipu-brand); color: #fff; font: 800 12px/1 var(--ipu-font);
+}
+
+/* ---------- (8) Stat cards (2018 · 5 · 4.0–7.0+): big number, small grey label.
+   Numbers keep their warning colours (Thầy, 2026-12-11); only size and spacing change. ---------- */
+.shell .metrics > div:not(#x) { padding: 16px 18px !important; display: grid; align-content: start; gap: 4px; }
+.shell .metrics > div > b:not(#x) { font: 800 28px/1.05 var(--ipu-font) !important; letter-spacing: -.01em; margin: 0 !important; }
+.shell .metrics > div > span:not(#x) { font-size: 13px !important; font-weight: 500; color: var(--ipu-muted) !important; line-height: 1.35; }
+.shell .crm-work-queue:not(#x) { border-radius: var(--ipu-radius-lg) !important; }
+.shell .crm-work-queue > strong:not(#x) { font-weight: 800 !important; letter-spacing: -.01em; }
+.shell .crm-work-queue > small:not(#x) { color: var(--ipu-muted) !important; font-weight: 500; }
+
+/* ---------- (10) Photo frames: white mat, tape on top, navy panel offset behind ----------
+   Certificate preview (HV) and certificate template thumbnails (tư vấn). */
+.shell .certificate-pages > figure:not(#x),
+.shell .template-page-thumbs > img:not(#x) {
+  position: relative;
+  background: var(--ipu-surface);
+  padding: 8px !important;
+  border: 1px solid var(--ipu-line) !important;
+  border-radius: 4px !important;
+  box-shadow: -9px 9px 0 var(--ipu-ink), var(--ipu-shadow) !important;
+}
+.shell .certificate-pages > figure:not(#x) { margin: 18px 0 26px 12px !important; overflow: visible !important; }
+.shell .certificate-pages > figure:not(#x)::before {
+  content: ""; position: absolute; z-index: 2; top: -10px; left: 50%;
+  width: 96px; height: 22px; margin-left: -48px;
+  background: var(--ipu-tape); transform: rotate(-2deg); pointer-events: none;
+}
+.shell .certificate-pages > figure:nth-child(2n):not(#x)::before { transform: rotate(1.5deg); }
+.shell .template-page-thumbs > img:not(#x) { box-shadow: var(--ipu-shadow) !important; padding: 5px !important; } /* thumbnails: mat only */
+@media print {
+  .shell .certificate-pages > figure:not(#x), .shell .template-page-thumbs > img:not(#x) { box-shadow: none !important; }
+  .shell .certificate-pages > figure:not(#x)::before { display: none; }
+}
 
