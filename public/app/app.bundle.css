@@ -1,6 +1,8 @@
 /* =====================================================================
    IPU theme — the ONE place for colours, type, lines and radii.
    Style: "Sổ tay giấy" (lab vòng 2 · 1D), chosen by Thầy 2026-12-04.
+   2026-12-11: brought in line with the IPU company site (ielts-powerup.com):
+   Barlow, navy + IPU orange, light paper with a grid, cards with a tape strip.
 
    Rules (checked by tests/theme.test.mjs):
    - Every other CSS file uses these variables; brand hex codes
@@ -12,20 +14,23 @@
 html,
 html[data-ipu-role] {
   /* Surfaces */
-  --ipu-bg: #fbf6ec;            /* nền kem ấm */
+  --ipu-bg: #f8f6f1;            /* nền giấy sáng (như web IPU) */
+  --ipu-grid: rgba(15, 42, 74, .055); /* kẻ ô vuông trên nền */
   --ipu-surface: #ffffff;       /* thẻ */
-  --ipu-surface-soft: #f6efe2;  /* ô phụ, hover */
-  --ipu-line: #e5d6bb;          /* viền */
-  --ipu-line-strong: #d4c19e;
+  --ipu-surface-soft: #f4f1ea;  /* ô phụ, hover */
+  --ipu-line: #e6e0d4;          /* viền */
+  --ipu-line-strong: #cfc6b4;
+  --ipu-tape: rgba(222, 203, 160, .72); /* dải băng dính trên thẻ */
 
   /* Text */
-  --ipu-ink: #17213a;           /* chữ chính, navy */
-  --ipu-muted: #5b6476;         /* chữ phụ (≥4.5:1 trên nền kem) */
+  --ipu-ink: #0f2a4a;           /* chữ chính, navy IPU */
+  --ipu-muted: #526077;         /* chữ phụ (≥4.5:1 trên nền) */
 
   /* Brand */
-  --ipu-accent: #c2410c;        /* cam đất: nút chính, mục nhấn */
-  --ipu-accent-strong: #9a3412;
-  --ipu-accent-soft: #f8ebdc;
+  --ipu-brand: #ff4b0b;         /* cam IPU: chỉ dùng cho nét trang trí, chữ lớn */
+  --ipu-accent: #d93d04;        /* cam IPU đậm hơn để chữ trắng trên nút đủ rõ (4.5:1) */
+  --ipu-accent-strong: #b23203;
+  --ipu-accent-soft: #fff0e8;
   --ipu-link: #064b9b;          /* liên kết, mục đang chọn */
   --ipu-link-soft: #eef3fa;
 
@@ -40,13 +45,14 @@ html[data-ipu-role] {
   --ipu-st-late-soft: #fff4ea;
 
   /* Type */
-  --ipu-font: "Nunito", system-ui, sans-serif;
-  --ipu-font-heading: "Merriweather", Georgia, "Times New Roman", serif;
+  --ipu-font: "Barlow", system-ui, sans-serif;
+  --ipu-font-heading: "Barlow", system-ui, sans-serif; /* đậm 800, chữ sát nhau */
 
   /* Shape */
-  --ipu-radius: 10px;
-  --ipu-radius-lg: 14px;
-  --ipu-shadow: none;
+  --ipu-radius: 6px;
+  --ipu-radius-lg: 10px;
+  --ipu-shadow: 0 1px 2px rgba(15, 42, 74, .06), 0 6px 18px -10px rgba(15, 42, 74, .18);
+  --ipu-shadow-offset: 3px 3px 0 rgba(15, 42, 74, .12); /* bóng lệch kiểu giấy dán */
 
   /* Legacy names used by older stylesheets → same theme */
   --orange: var(--ipu-accent);
@@ -71,7 +77,7 @@ html[data-ipu-role] {
    (nền, chữ, viền, nhãn trạng thái) stays the same for every role.
    Shades are dark enough for white text on buttons (≥4.5:1). */
 html[data-ipu-role="student"] {
-  --ipu-accent: #c2410c; --ipu-accent-strong: #9a3412; --ipu-accent-soft: #f8ebdc;
+  --ipu-accent: #d93d04; --ipu-accent-strong: #b23203; --ipu-accent-soft: #fff0e8;
 }
 html[data-ipu-role="teacher"] {
   --ipu-accent: #2563eb; --ipu-accent-strong: #1d4ed8; --ipu-accent-soft: #e8effc;
@@ -4248,7 +4254,7 @@ html[data-ipu-role="student"] .shell .sidebar-account[aria-expanded="true"] {
 .ipu-login .login-bird-wing { transform-box: fill-box; transform-origin: center; animation: ipu-login-wing-flap 820ms ease-in-out infinite alternate; }
 .ipu-login .login-bird-two .login-bird-wing { animation-duration: 960ms; }
 .ipu-login .login-score-step rect { fill: rgb(255 255 255 / 92%); stroke: #85acd0; stroke-width: 2; }
-.ipu-login .login-score-step text { fill: #214f7d; font-family: "Nunito", sans-serif; font-size: 21px; font-weight: 900; }
+.ipu-login .login-score-step text { fill: #214f7d; font-family: var(--ipu-font); font-size: 21px; font-weight: 900; }
 .ipu-login .login-score-step.is-goal rect { fill: #ff5a1b; stroke: rgb(255 255 255 / 94%); stroke-width: 3; }
 .ipu-login .login-score-step.is-goal text { fill: #fff; }
 
@@ -7586,7 +7592,7 @@ html body:not(#x) { background: var(--ipu-bg) !important; color: var(--ipu-ink);
 html body::before, html body::after { display: none !important; }
 #app main, .shell main { background: transparent !important; }
 
-/* ---------- Headings: page titles in Merriweather ---------- */
+/* ---------- Headings: page titles in the heading font (Barlow, see brand layer below) ---------- */
 .shell .page h1:not(#x),
 .shell .heading h1:not(#x),
 .shell .course-overview h1:not(#x),
@@ -7836,4 +7842,105 @@ html .shell main > .page:has(.marking-grid, .teacher-marking, [class*="marking-w
 .shell .inline-image-cleanup:not(#x) { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 18px !important; margin-bottom: 16px; border: 1px solid var(--ipu-line-strong) !important; background: var(--ipu-accent-soft) !important; }
 .shell .inline-image-cleanup p { margin: 4px 0 0; font-size: 13px; color: var(--ipu-muted); }
 .shell .inline-image-cleanup .btn { flex: none; }
+
+/* =====================================================================
+   IPU brand layer (2026-12-11): same look as the IPU company site
+   (ielts-powerup.com): Barlow, light paper with a grid, white cards
+   with a beige tape strip, outlined labels, offset shadows.
+   Colours stay legible in grayscale (navy ≈ black, orange ≈ mid-grey).
+   ===================================================================== */
+
+/* ---------- Grid-paper background ---------- */
+html body:not(#x) {
+  background-color: var(--ipu-bg) !important;
+  background-image:
+    linear-gradient(var(--ipu-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ipu-grid) 1px, transparent 1px) !important;
+  background-size: 64px 64px !important;
+  background-attachment: fixed !important;
+}
+@media print { html body:not(#x) { background-image: none !important; } }
+
+/* ---------- Type: Barlow everywhere, heavy tight headings ---------- */
+/* styles.css forces Nunito on body/button/input/select/textarea with !important; same elements here, so text
+   inside the rich-text editors keeps the font the teacher picked (inline span styles). */
+html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font-family: var(--ipu-font) !important; }
+.shell .page h1:not(#x),
+.shell .heading h1:not(#x),
+.shell .course-overview h1:not(#x),
+.shell .welcome h1:not(#x),
+.ipu-login h1:not(#x) {
+  font-weight: 800 !important;
+  letter-spacing: -.02em !important;
+  line-height: 1.08 !important;
+}
+.shell .page :is(h2, h3):not(#x) { font-family: var(--ipu-font-heading); font-weight: 700; letter-spacing: -.005em; }
+.shell .eyebrow:not(#x) { font-weight: 800 !important; letter-spacing: .08em !important; text-transform: uppercase; }
+
+/* ---------- Cards: white, thin line, soft shadow, small radius ---------- */
+.shell :is(.card, .strength, .progress-card, .queue, .table-wrap, .assignment-list article, .timeline-list article, .teacher-home-panel):not(#x),
+.shell .metrics > div:not(#x) {
+  background-color: var(--ipu-surface);
+  border: 1px solid var(--ipu-line) !important;
+  border-radius: var(--ipu-radius-lg) !important;
+  box-shadow: var(--ipu-shadow) !important;
+}
+.modal:not(#x) { border-radius: var(--ipu-radius-lg) !important; }
+
+/* Tape strip on top of the main dashboard cards (like the course cards on the IPU site). */
+.shell :is(.dashboard-progress-section .progress-card, .two > .card, .teacher-home-panel):not(#x) { position: relative; overflow: visible !important; }
+.shell :is(.dashboard-progress-section .progress-card, .two > .card, .teacher-home-panel):not(#x)::before {
+  content: ""; position: absolute; z-index: 2; top: -9px; left: 50%;
+  width: 78px; height: 20px; margin-left: -39px;
+  background: var(--ipu-tape); transform: rotate(-2deg);
+  box-shadow: 0 1px 0 rgba(15, 42, 74, .06);
+  pointer-events: none;
+}
+.shell .two > .card:nth-child(2n):not(#x)::before,
+.shell .progress-card:nth-child(2n):not(#x)::before,
+.shell .teacher-home-panel:nth-child(2n):not(#x)::before { transform: rotate(1.5deg); }
+.shell .teacher-home-panel:not(#x) > header { border-radius: var(--ipu-radius-lg) var(--ipu-radius-lg) 0 0; }
+@media print { .shell :is(.progress-card, .card, .teacher-home-panel)::before { display: none !important; } }
+
+/* ---------- Buttons: flat orange, small radius, offset shadow on hover ---------- */
+.shell .btn:not(#x), #modal-root .btn:not(#x) { border-radius: var(--ipu-radius) !important; font-weight: 700; letter-spacing: .005em; }
+.shell .btn:not(.outline):not(.ghost):not(.danger):not(#x),
+#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x) { transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease; }
+.shell .btn:not(.outline):not(.ghost):not(.danger):not(#x):hover,
+#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x):hover { box-shadow: var(--ipu-shadow-offset) !important; transform: translate(-1px, -1px); }
+.shell .btn.outline:not(#x), #modal-root .btn.outline:not(#x) { color: var(--ipu-ink) !important; border-width: 1.5px !important; }
+.shell .btn.outline:not(#x):hover, #modal-root .btn.outline:not(#x):hover { border-color: var(--ipu-ink) !important; }
+
+/* ---------- Small tags: left bar in brand orange (like "Reading | Listening") ---------- */
+.shell :is(.chip, .skill):not(.welcome-journey *):not(#x) {
+  border-radius: 3px !important;
+  border-left: 3px solid var(--ipu-brand) !important;
+  background: var(--ipu-surface-soft) !important;
+  color: var(--ipu-ink) !important;
+}
+
+/* ---------- Sidebar: active item with a brand bar ---------- */
+html .shell .sidebar .nav-item:not(#x) { border-radius: var(--ipu-radius) !important; }
+@media (min-width: 761px) { html .shell .sidebar .nav-item.active:not(#x) { box-shadow: inset 3px 0 0 var(--ipu-accent) !important; } }
+
+/* ---------- Student hero: IPU navy with a faint grid ---------- */
+.shell .welcome-journey:not(#x) {
+  border-radius: var(--ipu-radius-lg) !important;
+  border-color: var(--ipu-ink) !important;
+  background-color: var(--ipu-ink) !important;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .06) 1px, transparent 1px) !important;
+  background-size: 48px 48px !important;
+  box-shadow: var(--ipu-shadow) !important;
+}
+.shell .welcome-journey h1:not(#x),
+.shell .welcome-journey .welcome-title :is(h1, h2, strong):not(#x) { color: #fff !important; }
+.shell .welcome-journey :is(.focus-card, .commitment-banner, .welcome-study-progress):not(#x) { border-radius: var(--ipu-radius) !important; }
+.shell .welcome-journey .focus-card:not(#x) {
+  background: rgba(255, 255, 255, .07) !important;
+  border: 1px solid rgba(255, 255, 255, .18) !important;
+  box-shadow: none !important;
+}
+.shell .welcome-journey .focus-card .skill:not(#x) { color: #fff !important; }
 
