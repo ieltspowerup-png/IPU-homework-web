@@ -1,0 +1,9 @@
+{
+  "name": "ipu-build-tools",
+  "private": true,
+  "description": "Chỉ dùng trong CI deploy: nén JS/CSS của public/app trước khi đưa lên GitHub Pages. Mã nguồn trong repo vẫn giữ bản đọc được.",
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

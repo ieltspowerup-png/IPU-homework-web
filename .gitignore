@@ -35,3 +35,4 @@ yarn-error.log*
 
 # database test dependencies (tests/db)
 /tests/db/node_modules/
+/tools/build/node_modules/
