@@ -8147,13 +8147,36 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   const classSortSelect=()=>`<label class="class-sort-control"><span>Sắp xếp lớp</span><select id="class-sort" aria-label="Sắp xếp danh sách lớp"><option value="new" ${(state.classIndexSortByRole?.[state.role]||'new')==='new'?'selected':''}>Lớp mới trước</option><option value="old" ${(state.classIndexSortByRole?.[state.role]||'new')==='old'?'selected':''}>Lớp cũ trước</option></select></label>`;
   function sortClassGrid(value=state.classIndexSortByRole?.[state.role]||'new'){
     const grid=document.querySelector('#class-grid-list');if(!grid)return;
-    [...grid.children].sort((a,b)=>{
+    [...grid.children].filter(el=>el.matches('article')).sort((a,b)=>{
       const left=a.dataset,right=b.dataset;
       const direction=value==='old'?1:-1,createdLeft=Date.parse(left.createdAt||''),createdRight=Date.parse(right.createdAt||'');
       if(Number.isFinite(createdLeft)&&Number.isFinite(createdRight)&&createdLeft!==createdRight)return direction*(createdLeft-createdRight);
       return Number(left.originalOrder||0)-Number(right.originalOrder||0);
     }).forEach(card=>grid.append(card));
+    groupClassGrid();
   }
+  // Nhãn nhóm "OFFLINE · 2 lớp" trên danh sách lớp (giống bảng lịch khai giảng của web IPU).
+  // Chỉ xếp lại thứ tự hiển thị: gom thẻ theo hình thức, trong mỗi nhóm giữ thứ tự sắp xếp hiện tại.
+  // Không đổi dữ liệu, không đổi bộ lọc; số lớp đếm theo thẻ đang hiện.
+  function groupClassGrid(){
+    const grid=document.querySelector('#class-grid-list');if(!grid)return;
+    grid.querySelectorAll(':scope > .class-group-label').forEach(label=>label.remove());
+    const cards=[...grid.children].filter(el=>el.matches('article'));
+    const modeOf=card=>card.querySelector('.class-delivery-mode-badge')?.dataset.mode||'unknown';
+    if(!cards.length||cards.every(card=>modeOf(card)==='unknown'))return;
+    const groups=[['offline','Offline'],['online','Online'],['unknown','Chưa rõ hình thức']];
+    groups.forEach(([key,name])=>{
+      const members=cards.filter(card=>(['offline','online'].includes(modeOf(card))?modeOf(card):'unknown')===key);if(!members.length)return;
+      const visible=members.filter(card=>!card.hidden).length;
+      const label=document.createElement('p');label.className='class-group-label';label.dataset.group=key;label.hidden=!visible;
+      label.textContent=`${name} · ${visible} lớp`;
+      grid.append(label,...members);
+    });
+  }
+  document.addEventListener('input',event=>{if(event.target.id==='class-search')groupClassGrid();});
+  document.addEventListener('change',event=>{if(['advisor-class-teacher-filter','advisor-class-delivery-filter','advisor-class-level-filter','advisor-class-status-filter'].includes(event.target.id))groupClassGrid();});
+  const bindWithClassGroups=bind;
+  bind=function(){bindWithClassGroups();groupClassGrid();};
   const classCardTeacher=(item,canEnterScores=true,originalOrder=0)=>`<article class="card class-management-card teacher-class-management-card" data-class-id="${escape(item.id)}" data-original-order="${originalOrder}" data-created-at="${escape(item.createdAt||'')}" data-start-date="${escape(item.startDate||'')}" data-status="${escape(classCardStatusKey(item))}" data-progress="${classProgressSession(item)}" style="--class-progress:${classCardProgressPercent(item)}%" data-class="${escape(item.name)} ${rosterForClass(item.id).map(student=>`${student.name} ${student.id}`).join(' ')}"><header><div><h2>${escape(item.name)}</h2><span class="class-management-status">${escape(classCardStatus(item))}</span></div><div class="class-management-card-meta">${classDeliveryModeBadge(item)}<small>${classCardDate(item.startDate)} · ${classCardSchedule(item.schedule)}</small></div></header><div class="class-management-facts"><p><b>Giáo án</b>${classCardCurriculumIdentity(item)}</p><p><b>Tiến độ</b><span>Buổi ${classProgressSession(item)}/${database.curricula?.[item.curriculumId]?.sessions||42}</span></p><p><b>Giáo viên phụ trách</b><span>${escape(item.teacherName||'Chưa phân công')}</span></p><p><b>Sĩ số lớp</b><span>${rosterForClass(item.id).length} học viên</span></p></div><div class="card-actions">${button('Thông tin lớp','open-class-info','outline',`data-class-id="${item.id}"`)}${button('Tiến độ bài tập','open-class-progress','outline',`data-class-id="${item.id}"`)}${button('Giáo án lớp','open-class-curriculum','outline',`data-class-id="${item.id}"`)}${button(canEnterScores?'Nhập điểm':'Xem điểm','open-score-class','outline',`data-class-id="${item.id}"`)}</div></article>`;
   advisorClasses=function(){const classList=database.classes.filter(item=>supabaseOnly||demoClassRosters[item.id]),teachers=[...new Map(classList.map(item=>{const id=item.teacherAccountId||item.teacherId||item.teacherName||'unassigned';return [id,{id,name:item.teacherName||'Chưa phân công'}]})).values()],teacherOptions=teachers.map(item=>`<option value="${escape(item.id)}">${escape(item.name)}</option>`).join('');return `<div class="heading"><div><p class="eyebrow">TƯ VẤN VIÊN / QUẢN LÝ LỚP</p><h1>Danh sách lớp</h1><p>Theo dõi lịch học, sĩ số và các việc cần xử lý của từng lớp.</p></div></div><div class="class-toolbar advisor-class-toolbar"><div class="advisor-class-filters"><label>Tìm lớp<input class="search" id="class-search" placeholder="Gõ tên hoặc mã lớp" aria-label="Tìm theo tên hoặc mã lớp"/></label><label>Hình thức<select id="advisor-class-delivery-filter" aria-label="Lọc theo hình thức"><option value="">Online & Offline</option><option value="online">Online</option><option value="offline">Offline</option></select></label><label>Level<select id="advisor-class-level-filter" aria-label="Lọc theo level"><option value="">Tất cả level</option><option value="ws">WS</option><option value="rl">RL</option><option value="pre-a">Pre A</option><option value="pre-b">Pre B</option><option value="ad">Advanced (AD)</option></select></label><label>Trạng thái<select id="advisor-class-status-filter" aria-label="Lọc theo trạng thái lớp"><option value="">Tất cả trạng thái</option><option value="in_progress">Đang học</option><option value="upcoming">Sắp khai giảng</option><option value="completed">Đã kết thúc</option></select></label><label>Giáo viên<select id="advisor-class-teacher-filter" aria-label="Lọc theo giáo viên"><option value="">Tất cả giáo viên</option>${teacherOptions}</select></label></div><div class="advisor-class-view-controls">${classSortSelect()}<select id="class-grid" aria-label="Số cột hiển thị"><option value="3">Lưới 3 cột</option><option value="4">Lưới 4 cột</option></select></div></div><div class="class-grid class-management-grid" id="class-grid-list" style="--class-columns:3">${classList.map((item,index)=>classCardAdvisor(item,index)).join('')}</div>`;};
   const openAdvisorClassUpdate=async(record,isDraft=Boolean(record.importDraft))=>{

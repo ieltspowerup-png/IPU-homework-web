@@ -401,3 +401,56 @@ html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font
 .shell .table-wrap:not(#x) { overflow: auto; }
 .shell tbody tr:not(#x):hover > td { background-color: var(--ipu-accent-soft); }
 @media print { .shell th:not(#x) { background: var(--ipu-surface-soft) !important; color: var(--ipu-ink) !important; } }
+
+/* ---------- (3) Status pills, like "● Đang tuyển sinh" on the IPU site ----------
+   Light tint of the status colour, thin border, small radius, shape mark kept
+   in front (○ ◷ △ ! ●) so every status still reads in grayscale. */
+.shell .nb-chips .nb-chip:not(#x),
+.shell .ipu-st:not(#x),
+.shell .cell-status:not(#x) {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 24px; padding: 2px 9px !important;
+  border-radius: 4px !important;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent) !important;
+  background: color-mix(in srgb, currentColor 9%, var(--ipu-surface)) !important;
+  font-weight: 800; line-height: 1.25;
+}
+.shell .nb-chips .nb-chip.nb-chip--ok:not(#x) { color: var(--ipu-st-due) !important; }
+.shell .nb-chips .nb-chip.nb-chip--soon:not(#x) { color: var(--ipu-st-today) !important; }
+.shell .nb-chips .nb-chip.nb-chip--late:not(#x) { color: var(--ipu-st-late) !important; border-width: 1.5px !important; }
+.shell .nb-chips .nb-chip.nb-chip--done:not(#x) { color: var(--ipu-st-done) !important; }
+.shell .nb-chips .nb-chip.nb-chip--none:not(#x) { color: var(--ipu-st-todo) !important; }
+.shell .nb-chips .nb-chip.nb-chip--plain:not(#x) { color: var(--ipu-muted) !important; background: transparent !important; }
+.shell .nb-chips .nb-chip.nb-chip--ok:not(#x)::before { content: "◷"; }
+.shell .nb-chips .nb-chip.nb-chip--soon:not(#x)::before { content: "△"; }
+.shell .cell-status:not(#x)::before { margin-right: 0; }
+@media print { .shell :is(.nb-chip, .ipu-st, .cell-status):not(#x) { background: transparent !important; } }
+
+/* ---------- (7) Group labels in class lists ("OFFLINE · 2 lớp"), added by groupClassGrid() ---------- */
+.class-grid > .class-group-label {
+  grid-column: 1 / -1; justify-self: start;
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 10px 0 -4px; padding: 6px 12px;
+  border-radius: var(--ipu-radius);
+  background: var(--ipu-accent); color: #fff;
+  font: 800 12px/1.2 var(--ipu-font); letter-spacing: .06em; text-transform: uppercase;
+}
+.class-grid > .class-group-label:first-child { margin-top: 0; }
+.class-grid > .class-group-label[data-group="unknown"] { background: var(--ipu-surface-soft); color: var(--ipu-ink); border: 1px solid var(--ipu-line-strong); }
+@media print { .class-grid > .class-group-label { background: transparent; color: var(--ipu-ink); border: 1.5px solid var(--ipu-ink); } }
+
+/* ---------- (9) Arrows on buttons that take you somewhere ----------
+   → main buttons that open a page/task; ↗ buttons that open a link in a new tab.
+   The arrow is decoration: screen readers skip it (content: … / ""). */
+.shell .btn:not(.outline):not(.ghost):not(.danger):is([data-action="open-task"], [data-action="nav"]):not(#x)::after,
+.shell a.btn[target="_blank"]:not(#x)::after {
+  /* these buttons drop the older shine effect, which also used ::after (role-theme.css) */
+  position: static !important; inset: auto !important; width: auto !important; height: auto !important;
+  background: none !important; opacity: 1 !important; animation: none !important; transform: none !important;
+  display: inline-block; margin: 0 0 0 3px !important; font-weight: 700; color: inherit;
+  transition: transform .14s ease !important;
+}
+.shell .btn:not(.outline):not(.ghost):not(.danger):is([data-action="open-task"], [data-action="nav"]):not(#x)::after { content: "→"; content: "→" / ""; }
+.shell a.btn[target="_blank"]:not(#x)::after { content: "↗"; content: "↗" / ""; }
+.shell .btn:is([data-action="open-task"], [data-action="nav"]):not(#x):hover::after { transform: translateX(3px) !important; }
+.shell a.btn[target="_blank"]:not(#x):hover::after { transform: translate(2px, -2px) !important; }
