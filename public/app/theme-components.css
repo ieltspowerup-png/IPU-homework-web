@@ -390,7 +390,9 @@ html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font
 }
 
 /* ---------- Tables: orange header row, white text (like the class schedule on the IPU site) ---------- */
-.shell th:not(#x) {
+/* Row headers inside the body (e.g. "Video Speaking" in the commitment table) stay light. */
+.shell tbody th:not(#x) { background: var(--ipu-surface-soft) !important; color: var(--ipu-ink) !important; border-color: var(--ipu-line) !important; }
+.shell th:not(tbody th):not(#x) {
   background: var(--ipu-accent) !important;
   color: #fff !important;
   border-color: color-mix(in srgb, var(--ipu-accent) 80%, #000) !important;
@@ -516,3 +518,59 @@ html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font
   .shell .certificate-pages > figure:not(#x), .shell .template-page-thumbs > img:not(#x) { box-shadow: none !important; }
   .shell .certificate-pages > figure:not(#x)::before { display: none; }
 }
+
+/* ---------- (4) Selected item = navy fill, white text (like the selected teacher card on the IPU site) ----------
+   Only the "chosen" lists that used the light-blue look. Items that carry a status
+   colour when selected (chờ chấm / đã chấm) keep it. */
+.shell :is(
+  .marking-session-option:not(.marking-progress-pending):not(.marking-progress-marked),
+  .student-course-option,
+  .class-curriculum-session,
+  .academic-curriculum-session,
+  .advisor-progress-student,
+  .crm-work-queue
+).active:not(#x) {
+  background: var(--ipu-ink) !important;
+  background-image: none !important;
+  border-color: var(--ipu-ink) !important;
+  color: #fff !important;
+  box-shadow: var(--ipu-shadow) !important;
+}
+.shell :is(
+  .marking-session-option:not(.marking-progress-pending):not(.marking-progress-marked),
+  .student-course-option,
+  .class-curriculum-session,
+  .academic-curriculum-session,
+  .advisor-progress-student,
+  .crm-work-queue
+).active:not(#x) :is(b, strong, small, span, em, p, h2, h3, h4):not([class*="status"]):not([class*="chip"]):not(.ipu-st) {
+  color: inherit !important;
+}
+.shell :is(.class-curriculum-session, .academic-curriculum-session, .marking-session-option, .student-course-option, .advisor-progress-student, .crm-work-queue).active:not(#x) :is(small, span):not([class*="status"]):not([class*="chip"]):not(.ipu-st) { opacity: .85; }
+
+/* ---------- (6) Information notes: light blue, navy tick (like the note under the teacher profile on the IPU site) ----------
+   Warnings keep their own colours (.notice "nộp muộn", .class-management-warning "Cần xử lý"). */
+.shell :is(.task-builder-note, .class-builder-note, .class-curriculum-banner, .writing-docs-notice):not(#x),
+#modal-root :is(.task-builder-note, .class-builder-note, .class-curriculum-banner, .writing-docs-notice):not(#x),
+.forgot-password-preview-note:not(#x) {
+  position: relative;
+  padding: 12px 14px 12px 46px !important;
+  border: 1px solid var(--ipu-info-line) !important;
+  border-radius: var(--ipu-radius) !important;
+  background: var(--ipu-link-soft) !important;
+  background-image: none !important;
+  color: var(--ipu-ink) !important;
+  line-height: 1.5;
+}
+.shell :is(.task-builder-note, .class-builder-note, .class-curriculum-banner, .writing-docs-notice):not(#x)::before,
+#modal-root :is(.task-builder-note, .class-builder-note, .class-curriculum-banner, .writing-docs-notice):not(#x)::before,
+.forgot-password-preview-note:not(#x)::before {
+  content: "✓"; content: "✓" / "";
+  position: absolute; left: 14px; top: 13px;
+  width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--ipu-ink); color: #fff;
+  font: 800 11px/1 var(--ipu-font);
+}
+/* Count bubble inside a selected session stays navy on its light circle. */
+.shell :is(.class-curriculum-session, .academic-curriculum-session).active:not(#x) > em { color: var(--ipu-ink) !important; background: #fff !important; opacity: 1 !important; }

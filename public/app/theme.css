@@ -34,6 +34,7 @@ html[data-ipu-role] {
   --ipu-accent-soft: #fff0e8;
   --ipu-link: #064b9b;          /* liên kết, mục đang chọn */
   --ipu-link-soft: #eef3fa;
+  --ipu-info-line: #d3e0f2;     /* viền ô ghi chú thông tin (nền --ipu-link-soft) */
 
   /* Status (6B: mỗi trạng thái có hình riêng + chữ, in trắng đen vẫn phân biệt) */
   --ipu-st-todo: #475569;       /* ○ Chưa nộp */
