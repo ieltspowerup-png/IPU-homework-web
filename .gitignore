@@ -13,11 +13,6 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/.vinext/
-/out/
-
 # misc
 .DS_Store
 *.pem
@@ -32,11 +27,6 @@ yarn-error.log*
 .env*
 !.env.supabase.example
 
-# vercel
-.vercel
-
-# typescript
-next-env.d.ts
 /dist/
 /.wrangler/
 /outputs/
@@ -45,3 +35,4 @@ next-env.d.ts
 
 # database test dependencies (tests/db)
 /tests/db/node_modules/
+/tools/build/node_modules/

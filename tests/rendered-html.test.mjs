@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
 
-const projectRoot = new URL("../", import.meta.url);
-const builtAppRoot = new URL("../dist/client/app/", import.meta.url);
+const builtAppRoot = new URL("../public/app/", import.meta.url);
 
-test("build emits the IPU application shell and all referenced assets", async () => {
+test("the IPU application shell references only assets that exist", async () => {
   const html = await readFile(new URL("index.html", builtAppRoot), "utf8");
 
   assert.match(html, /<html lang="vi">/i);
@@ -18,22 +17,8 @@ test("build emits the IPU application shell and all referenced assets", async ()
 
   const assetPaths = [...html.matchAll(/(?:href|src)="\.\/([^"?#]+)/g)]
     .map((match) => match[1]);
-  assert.ok(assetPaths.length > 10, "the app shell should include its styles and entry script");
+  assert.ok(assetPaths.includes("app.bundle.css") && assetPaths.includes("src/startup.js"), "the app shell should include its styles and entry script");
   await Promise.all(assetPaths.map((asset) => access(new URL(asset, builtAppRoot))));
-});
-
-test("framework home route redirects to the static IPU app", async () => {
-  const page = await readFile(new URL("app/page.tsx", projectRoot), "utf8");
-  const layout = await readFile(new URL("app/layout.tsx", projectRoot), "utf8");
-  const manifest = await readFile(new URL(".openai/hosting.json", projectRoot), "utf8");
-  const hosting = JSON.parse(manifest);
-  await access(new URL("dist/server/index.js", projectRoot));
-
-  assert.match(page, /import\s*\{\s*redirect\s*\}\s*from\s*["']next\/navigation["']/);
-  assert.match(page, /redirect\(["']\/app\/["']\)/);
-  assert.match(layout, /<html lang="vi">/);
-  assert.equal(hosting.project_id, "appgprj_6a6e1c392ff48191b4b9ec29060cb276");
-  assert.equal(hosting.static, undefined, "the Site is deployed as a Vinext Worker");
 });
 
 test("student extra inbox counts submitted work by skill and colors each type", async () => {
