@@ -360,7 +360,7 @@
 .ipu-login .login-bird-wing { transform-box: fill-box; transform-origin: center; animation: ipu-login-wing-flap 820ms ease-in-out infinite alternate; }
 .ipu-login .login-bird-two .login-bird-wing { animation-duration: 960ms; }
 .ipu-login .login-score-step rect { fill: rgb(255 255 255 / 92%); stroke: #85acd0; stroke-width: 2; }
-.ipu-login .login-score-step text { fill: #214f7d; font-family: "Nunito", sans-serif; font-size: 21px; font-weight: 900; }
+.ipu-login .login-score-step text { fill: #214f7d; font-family: var(--ipu-font); font-size: 21px; font-weight: 900; }
 .ipu-login .login-score-step.is-goal rect { fill: #ff5a1b; stroke: rgb(255 255 255 / 94%); stroke-width: 3; }
 .ipu-login .login-score-step.is-goal text { fill: #fff; }
 
