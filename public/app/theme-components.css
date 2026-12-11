@@ -446,7 +446,7 @@ html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font
    → main buttons that open a page/task; ↗ buttons that open a link in a new tab.
    The arrow is decoration: screen readers skip it (content: … / ""). */
 .shell .btn:not(.outline):not(.ghost):not(.danger):is([data-action="open-task"], [data-action="nav"]):not(#x)::after,
-.shell a.btn[target="_blank"]:not(#x)::after {
+.shell a.btn[target="_blank"]:not(:has(i, svg, img)):not(#x)::after {
   /* these buttons drop the older shine effect, which also used ::after (role-theme.css) */
   position: static !important; inset: auto !important; width: auto !important; height: auto !important;
   background: none !important; opacity: 1 !important; animation: none !important; transform: none !important;
@@ -454,9 +454,9 @@ html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font
   transition: transform .14s ease !important;
 }
 .shell .btn:not(.outline):not(.ghost):not(.danger):is([data-action="open-task"], [data-action="nav"]):not(#x)::after { content: "→"; content: "→" / ""; }
-.shell a.btn[target="_blank"]:not(#x)::after { content: "↗"; content: "↗" / ""; }
+.shell a.btn[target="_blank"]:not(:has(i, svg, img)):not(#x)::after { content: "↗"; content: "↗" / ""; }
 .shell .btn:is([data-action="open-task"], [data-action="nav"]):not(#x):hover::after { transform: translateX(3px) !important; }
-.shell a.btn[target="_blank"]:not(#x):hover::after { transform: translate(2px, -2px) !important; }
+.shell a.btn[target="_blank"]:not(:has(i, svg, img)):not(#x):hover::after { transform: translate(2px, -2px) !important; }
 
 /* ---------- (1) Two-colour titles: navy, then the last line in IPU orange ---------- */
 .ipu-title-accent { color: var(--ipu-brand); }
