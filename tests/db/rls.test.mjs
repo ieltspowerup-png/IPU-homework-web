@@ -419,3 +419,41 @@ test('IPU 57: deleting a version recalculates status with the same deadline rule
     assert.deepEqual(after, { status: 'late', latest_version_number: 1 });
   }, seedDeadlineTasks);
 });
+
+// ---- IPU 58: phone lookup for sign-in -------------------------------------------
+
+// Same rule as normalizedPhone() in supabase/functions/ipu-student-login/index.ts.
+const normalizedPhone = value => {
+  let digits = String(value || '').replace(/\D/g, '');
+  if (digits.startsWith('0084')) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith('84') && digits.length === 11) digits = `0${digits.slice(2)}`;
+  return digits;
+};
+
+test('IPU 58: the database normalises phone numbers exactly like the sign-in function', async () => {
+  const samples = ['0912345678', '0912 345 678', '091-234-5678', '(091) 234.5678', '+84912345678', '+84 912 345 678',
+    '84912345678', '0084912345678', '0084 912 345 678', '8491234567', '849123456789', '84', '0', 'không có', '', null];
+  for (const sample of samples) {
+    const [{ value }] = (await db.query('select public.ipu_normalized_phone($1) as value', [sample])).rows;
+    assert.equal(value, normalizedPhone(sample) || null, `phone ${JSON.stringify(sample)}`);
+  }
+});
+
+test('IPU 58: phone_normalized follows the phone column and is indexed', async () => {
+  await db.transaction(async tx => {
+    const read = async () => (await rows(tx, `select phone_normalized from public.students where student_id = 'HV-A'`))[0].phone_normalized;
+    assert.equal(await read(), '0900000001');
+    await tx.exec(`update public.students set phone = '+84 900 000 009' where student_id = 'HV-A'`);
+    assert.equal(await read(), '0900000009');
+    await expectError(tx, `update public.students set phone_normalized = '1' where student_id = 'HV-A'`, [], /generated|DEFAULT/);
+    const [index] = await rows(tx, `select indexdef from pg_indexes where indexname = 'students_phone_normalized_idx'`);
+    assert.match(index.indexdef, /phone_normalized/);
+    await tx.rollback();
+  });
+});
+
+test('IPU 58: learners cannot look up other learners by phone', async () => {
+  await asUser(db, ids.studentA, async tx => {
+    assert.deepEqual(await rows(tx, `select student_id from public.students where phone_normalized = '0900000002'`), []);
+  });
+});

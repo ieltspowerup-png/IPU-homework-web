@@ -25,7 +25,7 @@
   Sửa CSS thì tăng `?v=` của `app.bundle.css` trong `index.html`.
 - **CSS:** sửa file CSS nguồn, rồi chạy `sh public/app/build-css.sh` để tạo lại `app.bundle.css`.
   Thứ tự nằm trong `css-order.txt`. CI sẽ báo lỗi nếu bundle không khớp nguồn.
-- **Migration:** file mới `supabase/migrations/YYYYMMDD_NNN_ten.sql`, số NNN tiếp theo (hiện tới 057).
+- **Migration:** file mới `supabase/migrations/YYYYMMDD_NNN_ten.sql`, số NNN tiếp theo (hiện tới 058).
   Đầu file có khối chú thích `QUERY TITLE / PURPOSE / RUN / ROLLBACK` như các file gần đây.
   Kèm script rollback trong `supabase/scripts/` và thêm dòng vào `supabase/QUERY_INDEX.md`.
   Không sửa migration cũ. Không tự chạy migration lên Supabase; chủ dự án chạy tay trong SQL Editor.

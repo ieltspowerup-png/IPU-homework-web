@@ -109,6 +109,29 @@ const normalizedPhone = (value: unknown) => {
   return digits;
 };
 
+// IPU 58 adds students.phone_normalized (same rule as normalizedPhone) with an
+// index, so a sign-in reads one or two rows. Two rows are enough to detect a
+// duplicate number. Until IPU 58 is applied, fall back to scanning the table.
+async function studentsWithPhone(admin: AdminClient, phone: string) {
+  const indexed = await admin.from('students').select('student_id, phone')
+    .eq('phone_normalized', phone).limit(2);
+  if (!indexed.error) return indexed.data || [];
+  if (indexed.error.code !== '42703' && !/phone_normalized/.test(indexed.error.message || '')) throw indexed.error;
+
+  const matchingStudents: Array<{ student_id: string; phone: string }> = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await admin.from('students').select('student_id, phone')
+      .not('phone', 'is', null).range(from, from + pageSize - 1);
+    if (error) throw error;
+    for (const student of data || []) {
+      if (normalizedPhone(student.phone) === phone) matchingStudents.push(student);
+    }
+    if (!data || data.length < pageSize || matchingStudents.length > 1) break;
+  }
+  return matchingStudents;
+}
+
 async function signInWithStudentPhone(url: string, serviceRoleKey: string, input: Record<string, unknown>, clientIp: string) {
   const rawIdentity = String(input.identity || '').trim();
   if (!/^\+?[\d\s().-]+$/.test(rawIdentity)) {
@@ -133,17 +156,7 @@ async function signInWithStudentPhone(url: string, serviceRoleKey: string, input
     return json({ error: 'Thông tin đăng nhập chưa đúng.' }, 401);
   };
 
-  const matchingStudents: Array<{ student_id: string; phone: string }> = [];
-  const pageSize = 1000;
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await admin.from('students').select('student_id, phone')
-      .not('phone', 'is', null).range(from, from + pageSize - 1);
-    if (error) throw error;
-    for (const student of data || []) {
-      if (normalizedPhone(student.phone) === phone) matchingStudents.push(student);
-    }
-    if (!data || data.length < pageSize || matchingStudents.length > 1) break;
-  }
+  const matchingStudents = await studentsWithPhone(admin, phone);
 
   // Never reveal whether a phone number belongs to an account. Duplicate
   // numbers also fail closed so credentials can never open the wrong profile.
