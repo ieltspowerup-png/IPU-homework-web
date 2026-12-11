@@ -12,8 +12,9 @@ Giao diện là JavaScript thuần chạy trên GitHub Pages; dữ liệu, đăn
 - `tests/` — test chạy bằng `node --test`; `tests/db/` chạy toàn bộ migration trong PGlite.
 - `docs/SPEC.md` — đặc tả nghiệp vụ và các quyết định đã chốt.
 
-Địa chỉ cũ `…chatgpt.site` (ChatGPT Sites/Vinext) đã ngừng dùng: bản cuối cùng trên đó chỉ chuyển hướng sang GitHub Pages
-(nhánh `sites/chuyen-huong-sang-github-pages`). Phần hosting Vinext đã được xoá khỏi repo.
+Địa chỉ cũ `…chatgpt.site` (ChatGPT Sites/Vinext) vẫn chạy một bản cũ, chưa được cập nhật nữa. Phần hosting Vinext đã được
+xoá khỏi `main`. Khi muốn bỏ hẳn địa chỉ cũ: deploy nhánh `sites/chuyen-huong-sang-github-pages` (còn giữ vỏ Vinext,
+trang web được thay bằng trang chuyển sang GitHub Pages) lên ChatGPT Sites một lần, rồi bỏ địa chỉ cũ khỏi CORS của Edge Function.
 
 ## Chạy thử trên máy
 

@@ -8,11 +8,13 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 
 // CORS: only the IPU web origins may call this function from a browser.
 // IPU_SITE_ORIGIN may hold one or more comma-separated site URLs (a path such
-// as /IPU-homework-web/ is ignored; only the origin is compared). The GitHub
-// Pages origin stays allowed so a missing secret cannot lock learners out of
-// phone sign-in. (The old chatgpt.site address now only redirects there.) Local development origins are allowed too.
+// as /IPU-homework-web/ is ignored; only the origin is compared). The known
+// origins stay allowed so a missing secret cannot lock learners out of phone
+// sign-in. The old chatgpt.site address still runs an older build until the
+// owner retires it (see branch sites/chuyen-huong-sang-github-pages). Local development origins are allowed too.
 const knownSiteOrigins = [
   'https://ieltspowerup-png.github.io',
+  'https://ipu-ielts-power-up-v3.damdutri1999.chatgpt.site',
 ];
 const allowedOrigins = new Set([
   ...knownSiteOrigins,

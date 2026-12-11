@@ -12,7 +12,8 @@
   - `src/google-docs-access.js`: kiểm tra link Google Docs đã mở quyền trước khi HV nộp (gọi Edge Function `ipu-docs-access`; lỗi thì vẫn cho nộp).
   - `src/startup.js`: khởi động, tự `import()` prototype.js, supabase-auth.js, certificate.js.
   - `src/main.js`: bản khởi động cũ, **không còn được tải** (không file nào import nó).
-- Không còn vỏ hosting Vinext/ChatGPT Sites; địa chỉ cũ `…chatgpt.site` chỉ chuyển hướng sang GitHub Pages.
+- Không còn vỏ hosting Vinext/ChatGPT Sites trên `main`. Địa chỉ cũ `…chatgpt.site` vẫn chạy bản cũ (không cập nhật);
+  muốn bỏ thì deploy nhánh `sites/chuyen-huong-sang-github-pages` lên Sites (xem README).
 - Database: `supabase/migrations/` (Postgres + RLS). Edge Function: `supabase/functions/`.
 - Deploy: push lên `main` → `.github/workflows/pages.yml` kiểm tra rồi đưa `public/app` lên GitHub Pages.
   `main` là production; không có staging.

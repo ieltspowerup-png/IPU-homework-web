@@ -65,6 +65,7 @@ export async function checkGoogleDocAccess(
 
 const knownSiteOrigins = [
   'https://ieltspowerup-png.github.io',
+  'https://ipu-ielts-power-up-v3.damdutri1999.chatgpt.site',
 ];
 const env = (key: string) => (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get(key) || '';
 
