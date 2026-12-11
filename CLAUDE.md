@@ -16,6 +16,8 @@
   muốn bỏ thì deploy nhánh `sites/chuyen-huong-sang-github-pages` lên Sites (xem README).
 - Database: `supabase/migrations/` (Postgres + RLS). Edge Function: `supabase/functions/`.
 - Deploy: push lên `main` → `.github/workflows/pages.yml` kiểm tra rồi đưa `public/app` lên GitHub Pages.
+  Bản deploy được nén JS/CSS bằng `tools/build/minify.mjs` (esbuild, từng file, không gộp); repo giữ mã đọc được.
+  Lỗi chỉ thấy trên web thật mà không thấy khi chạy `public/app` trên máy → nghĩ tới bước nén.
   `main` là production; không có staging.
 
 ## Quy ước bắt buộc

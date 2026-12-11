@@ -51,6 +51,15 @@ jobs:
           tests/task-deletion-behavior.test.mjs
           tests/theme.test.mjs
 
+      # Bản deploy được nén (tools/build/minify.mjs). Thử nén một bản sao ở đây
+      # để lỗi nén lộ ra ở PR, trước khi lên production.
+      - name: Thử nén JS/CSS bản deploy
+        run: |
+          npm ci --prefix tools/build --no-audit --no-fund
+          rm -rf "$RUNNER_TEMP/site" && mkdir -p "$RUNNER_TEMP/site" && cp -R public/app "$RUNNER_TEMP/site/app"
+          node tools/build/minify.mjs "$RUNNER_TEMP/site/app"
+          for f in "$RUNNER_TEMP"/site/app/src/*.js; do node --check "$f"; done
+
       # Toàn bộ migration chạy trong PGlite (Postgres trong Node), rồi kiểm tra
       # phân quyền RLS và các hàm SQL. Không cần Supabase hay Docker.
       - name: Chạy test database (RLS, migration)
@@ -90,6 +99,16 @@ jobs:
           PY
           printf '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=app/"><title>IPU</title><a href="app/">Mở IPU</a>' > _site/index.html
           touch _site/.nojekyll
+
+      # Nén JS/CSS trong _site (mã nguồn trong repo vẫn giữ bản đọc được).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Nén JS/CSS
+        run: |
+          npm ci --prefix tools/build --no-audit --no-fund
+          node tools/build/minify.mjs _site/app
+          for f in _site/app/src/*.js; do node --check "$f"; done
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
