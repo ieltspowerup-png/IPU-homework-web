@@ -12,7 +12,8 @@
   - `src/google-docs-access.js`: kiểm tra link Google Docs đã mở quyền trước khi HV nộp (gọi Edge Function `ipu-docs-access`; lỗi thì vẫn cho nộp).
   - `src/startup.js`: khởi động, tự `import()` prototype.js, supabase-auth.js, certificate.js.
   - `src/main.js`: bản khởi động cũ, **không còn được tải** (không file nào import nó).
-- `app/`, `worker/`, `build/`, `db/`, `drizzle*`, `vite.config.ts`: vỏ hosting Vinext cũ, không phải logic nghiệp vụ.
+- Không còn vỏ hosting Vinext/ChatGPT Sites trên `main`. Địa chỉ cũ `…chatgpt.site` vẫn chạy bản cũ (không cập nhật);
+  muốn bỏ thì deploy nhánh `sites/chuyen-huong-sang-github-pages` lên Sites (xem README).
 - Database: `supabase/migrations/` (Postgres + RLS). Edge Function: `supabase/functions/`.
 - Deploy: push lên `main` → `.github/workflows/pages.yml` kiểm tra rồi đưa `public/app` lên GitHub Pages.
   `main` là production; không có staging.
@@ -40,7 +41,7 @@
 
 - Node.js 22: `~/.local/node-v22.24.0-darwin-arm64/bin` (đã có trong `~/.zprofile`; shell không phải login thì thêm vào PATH).
 - Test JS: `node --test tests/<file>.mjs` (không cần cài gói). Danh sách CI chạy nằm trong `.github/workflows/pages.yml`.
-  `rendered-html.test.mjs` cần `pnpm build` và đang có test hỏng từ trước, chưa nằm trong CI.
+  `rendered-html.test.mjs` đọc thẳng mã nguồn; còn 4 test hỏng từ trước nên chưa nằm trong CI.
 - **Test database:** `npm ci --prefix tests/db` rồi `node --test tests/db/rls.test.mjs`. Chạy toàn bộ migration trong PGlite
   (Postgres trong Node, dưới 1 giây) và kiểm tra RLS + hàm SQL. Thêm migration mới thì thêm test vào đây;
   Supabase (auth, storage, role) được giả lập trong `tests/db/supabase-harness.mjs`.
