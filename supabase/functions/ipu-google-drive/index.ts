@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
-  "Access-Control-Allow-Origin": new URL(Deno.env.get("IPU_SITE_ORIGIN") || "https://ipu-ielts-power-up-v3.damdutri1999.chatgpt.site").origin,
+  "Access-Control-Allow-Origin": new URL((Deno.env.get("IPU_SITE_ORIGIN") || "https://ieltspowerup-png.github.io/IPU-homework-web/").split(",")[0].trim()).origin,
   "Access-Control-Allow-Headers": "authorization, apikey, content-type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
@@ -64,7 +64,7 @@ function textFromHtml(html: string) {
 }
 function safeSiteReturn(status: string) {
   // IPU_SITE_ORIGIN có thể kèm đường dẫn con (GitHub Pages: https://tên.github.io/IPU-homework-web/).
-  const siteBase = (env("IPU_SITE_ORIGIN") || "https://ipu-ielts-power-up-v3.damdutri1999.chatgpt.site").replace(/\/?$/, "/");
+  const siteBase = (env("IPU_SITE_ORIGIN") || "https://ieltspowerup-png.github.io/IPU-homework-web/").split(",")[0].trim().replace(/\/?$/, "/");
   const target = new URL("app/", siteBase);
   target.search = `?role=student&screen=drive-backup&googleDrive=${encodeURIComponent(status)}`;
   return target.toString();

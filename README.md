@@ -1,49 +1,39 @@
 # IPU IELTS Power Up
 
-Source repository for the IPU IELTS Power Up web app. The app is hosted as a Sites project and uses Supabase for authentication, application data, Storage, and server-side functions.
+Web giao và nộp bài tập của IPU cho 4 vai trò: học viên, giáo viên, tư vấn, Team học thuật.
+Giao diện là JavaScript thuần chạy trên GitHub Pages; dữ liệu, đăng nhập, Storage và các hàm máy chủ nằm trên Supabase.
 
-## Source of truth
+## Mã nguồn
 
-- `public/app/` contains the learner, teacher, academic, and advisor application.
-- `app/`, `worker/`, `build/`, and the root config files provide the Sites/Vinext hosting shell.
-- `supabase/migrations/` contains ordered database migrations; apply them to the intended Supabase project in order and review each migration before running it.
-- `supabase/functions/` contains Edge Functions.
-- `supabase/seeds/` and `supabase/templates/` contain demo/setup SQL, not production credentials.
-- `.openai/hosting.json` identifies the existing Sites project. Keep its project ID unchanged when working with this hosted Site.
+- `public/app/` — toàn bộ ứng dụng (xem `CLAUDE.md` để biết từng file làm gì).
+- `supabase/migrations/` — migration database theo thứ tự; chạy tay trong Supabase SQL Editor, xem `supabase/QUERY_INDEX.md`.
+- `supabase/functions/` — Edge Function (đăng nhập bằng số điện thoại, Google Drive, kiểm tra quyền Google Docs…).
+- `supabase/seeds/`, `supabase/templates/` — SQL mẫu/thiết lập, không chứa khoá thật.
+- `tests/` — test chạy bằng `node --test`; `tests/db/` chạy toàn bộ migration trong PGlite.
+- `docs/SPEC.md` — đặc tả nghiệp vụ và các quyết định đã chốt.
 
-The `main` branch is the canonical working source. Do not use dated handoff archives, nested checkout folders, `dist/`, or dependency folders as source of truth; those are backups or generated/local artifacts.
+Địa chỉ cũ `…chatgpt.site` (ChatGPT Sites/Vinext) đã ngừng dùng: bản cuối cùng trên đó chỉ chuyển hướng sang GitHub Pages
+(nhánh `sites/chuyen-huong-sang-github-pages`). Phần hosting Vinext đã được xoá khỏi repo.
 
-## Local development
+## Chạy thử trên máy
 
-Prerequisite: Node.js `>=22.13.0`.
+Cần Node.js 22. Không cần cài gói cho app: chỉ cần phục vụ thư mục `public/app` qua HTTP, ví dụ
+`python3 -m http.server 8000 -d public` rồi mở `http://localhost:8000/app/`.
+Để đăng nhập thật, tạo `public/app/auth-config.json` (không commit) với `url` và `publishableKey` của project Supabase.
+
+Kiểm tra:
 
 ```bash
-pnpm install
-pnpm dev
+node --test tests/*.test.mjs
+npm ci --prefix tests/db && node --test tests/db/rls.test.mjs
 ```
 
-For a production build:
+## Bảo mật
 
-```bash
-pnpm build
-```
+Không bao giờ commit khoá thật, service-role key, access token hay file `.env*`. Khoá publishable được phép nằm trong trình duyệt;
+quyền dữ liệu do Supabase Auth + RLS quyết định. Secret của Edge Function cấu hình trong Supabase, không viết vào code.
 
-The package manifest also defines `npm run lint` and `npm test`. Run them when requested or when preparing a change that needs those checks.
-
-## Supabase configuration
-
-Copy `.env.supabase.example` to a local ignored env file and fill in the project URL and publishable/anon key for the intended Supabase project. Never commit actual credentials, service-role keys, access tokens, private keys, or `.env*` files. Production runtime values are managed separately in the hosting environment.
-
-SQL changes belong in new, timestamped migration files under `supabase/migrations/`; preserve existing migration history. Edge Function secrets must be configured in Supabase, not hard-coded in source.
-
-## Before publishing source changes
-
-1. Review `git status` and the full diff; include intended source, assets, migrations, and functions.
-2. Keep generated output, local checkouts, dependencies, local env files, and credentials out of Git.
-3. Confirm migrations are documented and ordered, then run the checks appropriate to the change.
-4. Push the exact commit intended for the hosted Site before saving/deploying a new Site version.
-
-## Deploy bằng GitHub Pages (không phụ thuộc GPT)
+## Deploy (GitHub Pages)
 
 Workflow `.github/workflows/pages.yml` tự đóng gói `public/app` và deploy mỗi khi có commit mới trên `main`.
 
