@@ -1,6 +1,8 @@
 /* =====================================================================
    IPU theme — the ONE place for colours, type, lines and radii.
    Style: "Sổ tay giấy" (lab vòng 2 · 1D), chosen by Thầy 2026-12-04.
+   2026-12-11: brought in line with the IPU company site (ielts-powerup.com):
+   Barlow, navy + IPU orange, light paper with a grid, cards with a tape strip.
 
    Rules (checked by tests/theme.test.mjs):
    - Every other CSS file uses these variables; brand hex codes
@@ -12,22 +14,27 @@
 html,
 html[data-ipu-role] {
   /* Surfaces */
-  --ipu-bg: #fbf6ec;            /* nền kem ấm */
+  --ipu-bg: #f8f6f1;            /* nền giấy sáng (như web IPU) */
+  --ipu-grid: rgba(15, 42, 74, .055); /* kẻ ô vuông trên nền */
   --ipu-surface: #ffffff;       /* thẻ */
-  --ipu-surface-soft: #f6efe2;  /* ô phụ, hover */
-  --ipu-line: #e5d6bb;          /* viền */
-  --ipu-line-strong: #d4c19e;
+  --ipu-surface-soft: #f4f1ea;  /* ô phụ, hover */
+  --ipu-line: #e6e0d4;          /* viền */
+  --ipu-line-strong: #cfc6b4;
+  --ipu-tape: rgba(253, 224, 140, .78); /* dải băng dính vàng nhạt trên thẻ (như web IPU) */
+  --ipu-glow: rgba(255, 75, 11, .10);  /* quầng cam rất nhạt ở góc nền, đầu trang */
 
   /* Text */
-  --ipu-ink: #17213a;           /* chữ chính, navy */
-  --ipu-muted: #5b6476;         /* chữ phụ (≥4.5:1 trên nền kem) */
+  --ipu-ink: #11254f;           /* chữ chính, navy IPU */
+  --ipu-muted: #526077;         /* chữ phụ (≥4.5:1 trên nền) */
 
   /* Brand */
-  --ipu-accent: #c2410c;        /* cam đất: nút chính, mục nhấn */
-  --ipu-accent-strong: #9a3412;
-  --ipu-accent-soft: #f8ebdc;
+  --ipu-brand: #ff4b0b;         /* cam IPU: chỉ dùng cho nét trang trí, chữ lớn */
+  --ipu-accent: #d93d04;        /* cam IPU đậm hơn để chữ trắng trên nút đủ rõ (4.5:1) */
+  --ipu-accent-strong: #b23203;
+  --ipu-accent-soft: #fff0e8;
   --ipu-link: #064b9b;          /* liên kết, mục đang chọn */
   --ipu-link-soft: #eef3fa;
+  --ipu-info-line: #d3e0f2;     /* viền ô ghi chú thông tin (nền --ipu-link-soft) */
 
   /* Status (6B: mỗi trạng thái có hình riêng + chữ, in trắng đen vẫn phân biệt) */
   --ipu-st-todo: #475569;       /* ○ Chưa nộp */
@@ -40,13 +47,15 @@ html[data-ipu-role] {
   --ipu-st-late-soft: #fff4ea;
 
   /* Type */
-  --ipu-font: "Nunito", system-ui, sans-serif;
-  --ipu-font-heading: "Merriweather", Georgia, "Times New Roman", serif;
+  --ipu-font: "Barlow", system-ui, sans-serif;
+  --ipu-font-heading: "Barlow", system-ui, sans-serif; /* đậm 800, chữ sát nhau */
 
   /* Shape */
-  --ipu-radius: 10px;
-  --ipu-radius-lg: 14px;
-  --ipu-shadow: none;
+  --ipu-radius: 6px;
+  --ipu-radius-lg: 10px;
+  --ipu-shadow: 0 1px 2px rgba(15, 42, 74, .06), 0 6px 18px -10px rgba(15, 42, 74, .18);
+  --ipu-shadow-offset: 3px 3px 0 rgba(15, 42, 74, .12); /* bóng lệch kiểu giấy dán */
+  --ipu-shadow-accent: 0 8px 18px -8px color-mix(in srgb, var(--ipu-accent) 70%, transparent); /* nút chính */
 
   /* Legacy names used by older stylesheets → same theme */
   --orange: var(--ipu-accent);
@@ -71,7 +80,7 @@ html[data-ipu-role] {
    (nền, chữ, viền, nhãn trạng thái) stays the same for every role.
    Shades are dark enough for white text on buttons (≥4.5:1). */
 html[data-ipu-role="student"] {
-  --ipu-accent: #c2410c; --ipu-accent-strong: #9a3412; --ipu-accent-soft: #f8ebdc;
+  --ipu-accent: #d93d04; --ipu-accent-strong: #b23203; --ipu-accent-soft: #fff0e8;
 }
 html[data-ipu-role="teacher"] {
   --ipu-accent: #2563eb; --ipu-accent-strong: #1d4ed8; --ipu-accent-soft: #e8effc;
@@ -4248,7 +4257,7 @@ html[data-ipu-role="student"] .shell .sidebar-account[aria-expanded="true"] {
 .ipu-login .login-bird-wing { transform-box: fill-box; transform-origin: center; animation: ipu-login-wing-flap 820ms ease-in-out infinite alternate; }
 .ipu-login .login-bird-two .login-bird-wing { animation-duration: 960ms; }
 .ipu-login .login-score-step rect { fill: rgb(255 255 255 / 92%); stroke: #85acd0; stroke-width: 2; }
-.ipu-login .login-score-step text { fill: #214f7d; font-family: "Nunito", sans-serif; font-size: 21px; font-weight: 900; }
+.ipu-login .login-score-step text { fill: #214f7d; font-family: var(--ipu-font); font-size: 21px; font-weight: 900; }
 .ipu-login .login-score-step.is-goal rect { fill: #ff5a1b; stroke: rgb(255 255 255 / 94%); stroke-width: 3; }
 .ipu-login .login-score-step.is-goal text { fill: #fff; }
 
@@ -7586,7 +7595,7 @@ html body:not(#x) { background: var(--ipu-bg) !important; color: var(--ipu-ink);
 html body::before, html body::after { display: none !important; }
 #app main, .shell main { background: transparent !important; }
 
-/* ---------- Headings: page titles in Merriweather ---------- */
+/* ---------- Headings: page titles in the heading font (Barlow, see brand layer below) ---------- */
 .shell .page h1:not(#x),
 .shell .heading h1:not(#x),
 .shell .course-overview h1:not(#x),
@@ -7836,4 +7845,318 @@ html .shell main > .page:has(.marking-grid, .teacher-marking, [class*="marking-w
 .shell .inline-image-cleanup:not(#x) { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 18px !important; margin-bottom: 16px; border: 1px solid var(--ipu-line-strong) !important; background: var(--ipu-accent-soft) !important; }
 .shell .inline-image-cleanup p { margin: 4px 0 0; font-size: 13px; color: var(--ipu-muted); }
 .shell .inline-image-cleanup .btn { flex: none; }
+
+/* =====================================================================
+   IPU brand layer (2026-12-11): same look as the IPU company site
+   (ielts-powerup.com): Barlow, light paper with a grid, white cards
+   with a beige tape strip, outlined labels, offset shadows.
+   Colours stay legible in grayscale (navy ≈ black, orange ≈ mid-grey).
+   ===================================================================== */
+
+/* ---------- Grid-paper background ---------- */
+html body:not(#x) {
+  background-color: var(--ipu-bg) !important;
+  background-image:
+    radial-gradient(ellipse 60% 45% at 0% 0%, var(--ipu-glow), transparent 70%),
+    linear-gradient(var(--ipu-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ipu-grid) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 64px 64px, 64px 64px !important;
+  background-attachment: fixed !important;
+}
+@media print { html body:not(#x) { background-image: none !important; } }
+
+/* ---------- Type: Barlow everywhere, heavy tight headings ---------- */
+/* styles.css forces Nunito on body/button/input/select/textarea with !important; same elements here, so text
+   inside the rich-text editors keeps the font the teacher picked (inline span styles). */
+html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font-family: var(--ipu-font) !important; }
+.shell .page h1:not(#x),
+.shell .heading h1:not(#x),
+.shell .course-overview h1:not(#x),
+.shell .welcome h1:not(#x),
+.ipu-login h1:not(#x) {
+  font-weight: 800 !important;
+  letter-spacing: -.02em !important;
+  line-height: 1.08 !important;
+}
+.shell .page :is(h2, h3):not(#x) { font-family: var(--ipu-font-heading); font-weight: 700; letter-spacing: -.005em; }
+.shell .eyebrow:not(#x) { font-weight: 800 !important; letter-spacing: .08em !important; text-transform: uppercase; }
+
+/* ---------- Cards: white, thin line, soft shadow, small radius ---------- */
+.shell :is(.card, .strength, .progress-card, .queue, .table-wrap, .assignment-list article, .timeline-list article, .teacher-home-panel):not(#x),
+.shell .metrics > div:not(#x) {
+  background-color: var(--ipu-surface);
+  border: 1px solid var(--ipu-line) !important;
+  border-radius: var(--ipu-radius-lg) !important;
+  box-shadow: var(--ipu-shadow) !important;
+}
+.modal:not(#x) { border-radius: var(--ipu-radius-lg) !important; }
+
+/* Tape strip on top of the main dashboard cards (like the course cards on the IPU site). */
+.shell :is(.dashboard-progress-section .progress-card, .two > .card, .teacher-home-panel):not(#x) { position: relative; overflow: visible !important; }
+.shell :is(.dashboard-progress-section .progress-card, .two > .card, .teacher-home-panel):not(#x)::before {
+  content: ""; position: absolute; z-index: 2; top: -9px; left: 50%;
+  width: 78px; height: 20px; margin-left: -39px;
+  background: var(--ipu-tape); transform: rotate(-2deg);
+  box-shadow: 0 1px 0 rgba(15, 42, 74, .06);
+  pointer-events: none;
+}
+.shell .two > .card:nth-child(2n):not(#x)::before,
+.shell .progress-card:nth-child(2n):not(#x)::before,
+.shell .teacher-home-panel:nth-child(2n):not(#x)::before { transform: rotate(1.5deg); }
+.shell .teacher-home-panel:not(#x) > header { border-radius: var(--ipu-radius-lg) var(--ipu-radius-lg) 0 0; }
+@media print { .shell :is(.progress-card, .card, .teacher-home-panel)::before { display: none !important; } }
+
+/* ---------- Buttons (as on the IPU site) ----------
+   Primary: solid orange, white bold text, small radius, soft orange glow.
+   Secondary (.outline): white, thin grey line, navy text; line turns navy on hover. */
+.shell .btn:not(#x), #modal-root .btn:not(#x) {
+  border-radius: var(--ipu-radius) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0;
+  transition: transform .14s ease, box-shadow .14s ease, background-color .14s ease, border-color .14s ease;
+}
+.shell .btn:not(.outline):not(.ghost):not(.danger):not(#x),
+#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x) { box-shadow: var(--ipu-shadow-accent) !important; }
+.shell .btn:not(.outline):not(.ghost):not(.danger):not(#x):hover,
+#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x):hover { transform: translateY(-1px); }
+.shell .btn:not(#x):active, #modal-root .btn:not(#x):active { transform: none; }
+.shell .btn.outline:not(#x), #modal-root .btn.outline:not(#x) {
+  background: var(--ipu-surface) !important;
+  color: var(--ipu-ink) !important;
+  border: 1px solid var(--ipu-line-strong) !important;
+  box-shadow: 0 1px 2px rgba(15, 42, 74, .05) !important;
+}
+.shell .btn.outline:not(#x):hover, #modal-root .btn.outline:not(#x):hover { border-color: var(--ipu-ink) !important; background: var(--ipu-surface) !important; }
+.shell .btn:not(#x):focus-visible, #modal-root .btn:not(#x):focus-visible { outline: 2px solid var(--ipu-ink); outline-offset: 2px; }
+@media print { .shell .btn:not(#x) { box-shadow: none !important; } }
+
+/* ---------- Small tags: left bar in brand orange (like "Reading | Listening") ---------- */
+.shell :is(.chip, .skill):not(.welcome-journey *):not(#x) {
+  border-radius: 3px !important;
+  border-left: 3px solid var(--ipu-brand) !important;
+  background: var(--ipu-surface-soft) !important;
+  color: var(--ipu-ink) !important;
+}
+
+
+/* ---------- Student hero: IPU navy with a faint grid ---------- */
+.shell .welcome-journey:not(#x) {
+  border-radius: var(--ipu-radius-lg) !important;
+  border-color: var(--ipu-ink) !important;
+  background-color: var(--ipu-ink) !important;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .06) 1px, transparent 1px) !important;
+  background-size: 48px 48px !important;
+  box-shadow: var(--ipu-shadow) !important;
+}
+.shell .welcome-journey h1:not(#x),
+.shell .welcome-journey .welcome-title :is(h1, h2, strong):not(#x) { color: #fff !important; }
+.shell .welcome-journey :is(.focus-card, .commitment-banner, .welcome-study-progress):not(#x) { border-radius: var(--ipu-radius) !important; }
+.shell .welcome-journey .focus-card:not(#x) {
+  background: rgba(255, 255, 255, .07) !important;
+  border: 1px solid rgba(255, 255, 255, .18) !important;
+  box-shadow: none !important;
+}
+.shell .welcome-journey .focus-card .skill:not(#x) { color: #fff !important; }
+
+/* ---------- Eyebrow with a leading orange line ("—— TRIẾT LÝ GIẢNG DẠY") ---------- */
+.shell .heading .eyebrow:not(#x)::before,
+.shell .page > .eyebrow:not(#x)::before {
+  content: ""; display: inline-block; width: 22px; height: 2px; margin-right: 8px;
+  vertical-align: middle; background: var(--ipu-brand); border-radius: 1px;
+}
+
+/* ---------- Page heading: navy title over a thin orange rule (like "Lịch khai giảng") ---------- */
+/* Most page titles are hidden on purpose (h1 display:none); only the ones still shown get the rule. */
+.shell .page > .heading.teacher-home-heading:not(#x) {
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--ipu-brand);
+}
+
+/* ---------- Tables: orange header row, white text (like the class schedule on the IPU site) ---------- */
+/* Row headers inside the body (e.g. "Video Speaking" in the commitment table) stay light. */
+.shell tbody th:not(#x) { background: var(--ipu-surface-soft) !important; color: var(--ipu-ink) !important; border-color: var(--ipu-line) !important; }
+.shell th:not(tbody th):not(#x) {
+  background: var(--ipu-accent) !important;
+  color: #fff !important;
+  border-color: color-mix(in srgb, var(--ipu-accent) 80%, #000) !important;
+  font-weight: 700 !important;
+  letter-spacing: .01em;
+}
+.shell th:not(#x) :is(a, button, span, small, b, strong, i, svg):not(.btn) { color: inherit !important; }
+.shell th:not(#x) input[type="checkbox"] { accent-color: #fff; }
+.shell .table-wrap:not(#x) { overflow: auto; }
+.shell tbody tr:not(#x):hover > td { background-color: var(--ipu-accent-soft); }
+@media print { .shell th:not(#x) { background: var(--ipu-surface-soft) !important; color: var(--ipu-ink) !important; } }
+
+/* ---------- (3) Status pills, like "● Đang tuyển sinh" on the IPU site ----------
+   Light tint of the status colour, thin border, small radius, shape mark kept
+   in front (○ ◷ △ ! ●) so every status still reads in grayscale. */
+.shell .nb-chips .nb-chip:not(#x),
+.shell .ipu-st:not(#x),
+.shell .cell-status:not(#x) {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 24px; padding: 2px 9px !important;
+  border-radius: 4px !important;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent) !important;
+  background: color-mix(in srgb, currentColor 9%, var(--ipu-surface)) !important;
+  font-weight: 800; line-height: 1.25;
+}
+.shell .nb-chips .nb-chip.nb-chip--ok:not(#x) { color: var(--ipu-st-due) !important; }
+.shell .nb-chips .nb-chip.nb-chip--soon:not(#x) { color: var(--ipu-st-today) !important; }
+.shell .nb-chips .nb-chip.nb-chip--late:not(#x) { color: var(--ipu-st-late) !important; border-width: 1.5px !important; }
+.shell .nb-chips .nb-chip.nb-chip--done:not(#x) { color: var(--ipu-st-done) !important; }
+.shell .nb-chips .nb-chip.nb-chip--none:not(#x) { color: var(--ipu-st-todo) !important; }
+.shell .nb-chips .nb-chip.nb-chip--plain:not(#x) { color: var(--ipu-muted) !important; background: transparent !important; }
+.shell .nb-chips .nb-chip.nb-chip--ok:not(#x)::before { content: "◷"; }
+.shell .nb-chips .nb-chip.nb-chip--soon:not(#x)::before { content: "△"; }
+.shell .cell-status:not(#x)::before { margin-right: 0; }
+@media print { .shell :is(.nb-chip, .ipu-st, .cell-status):not(#x) { background: transparent !important; } }
+
+/* ---------- (7) Group labels in class lists ("OFFLINE · 2 lớp"), added by groupClassGrid() ---------- */
+.class-grid > .class-group-label {
+  grid-column: 1 / -1; justify-self: start;
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 10px 0 -4px; padding: 6px 12px;
+  border-radius: var(--ipu-radius);
+  background: var(--ipu-accent); color: #fff;
+  font: 800 12px/1.2 var(--ipu-font); letter-spacing: .06em; text-transform: uppercase;
+}
+.class-grid > .class-group-label:first-child { margin-top: 0; }
+.class-grid > .class-group-label[data-group="unknown"] { background: var(--ipu-surface-soft); color: var(--ipu-ink); border: 1px solid var(--ipu-line-strong); }
+@media print { .class-grid > .class-group-label { background: transparent; color: var(--ipu-ink); border: 1.5px solid var(--ipu-ink); } }
+
+/* ---------- (9) Arrows on buttons that take you somewhere ----------
+   → main buttons that open a page/task; ↗ buttons that open a link in a new tab.
+   The arrow is decoration: screen readers skip it (content: … / ""). */
+.shell .btn:not(.outline):not(.ghost):not(.danger):is([data-action="open-task"], [data-action="nav"]):not(#x)::after,
+.shell a.btn[target="_blank"]:not(#x)::after {
+  /* these buttons drop the older shine effect, which also used ::after (role-theme.css) */
+  position: static !important; inset: auto !important; width: auto !important; height: auto !important;
+  background: none !important; opacity: 1 !important; animation: none !important; transform: none !important;
+  display: inline-block; margin: 0 0 0 3px !important; font-weight: 700; color: inherit;
+  transition: transform .14s ease !important;
+}
+.shell .btn:not(.outline):not(.ghost):not(.danger):is([data-action="open-task"], [data-action="nav"]):not(#x)::after { content: "→"; content: "→" / ""; }
+.shell a.btn[target="_blank"]:not(#x)::after { content: "↗"; content: "↗" / ""; }
+.shell .btn:is([data-action="open-task"], [data-action="nav"]):not(#x):hover::after { transform: translateX(3px) !important; }
+.shell a.btn[target="_blank"]:not(#x):hover::after { transform: translate(2px, -2px) !important; }
+
+/* ---------- (1) Two-colour titles: navy, then the last line in IPU orange ---------- */
+.ipu-title-accent { color: var(--ipu-brand); }
+.shell .welcome-journey .welcome-title h1:not(#x) { color: var(--ipu-brand) !important; } /* tên/mã HV trên nền navy */
+@media print { .ipu-title-accent, .shell .welcome-journey .welcome-title h1:not(#x) { color: var(--ipu-ink) !important; } }
+
+/* ---------- (2) Round step numbers "01", orange and navy in turn (tour card) ---------- */
+.ipu-step-num {
+  display: inline-grid; place-items: center; flex: none;
+  width: 34px; height: 34px; margin-right: 10px; border-radius: 50%;
+  background: var(--ipu-brand); color: #fff;
+  font: 800 13px/1 var(--ipu-font); letter-spacing: 0; vertical-align: middle;
+}
+.ipu-step-num--alt { background: var(--ipu-ink); }
+#ipu-tour-title { display: flex; align-items: center; }
+
+/* ---------- (5) Checklist: each line in a light card with an orange tick ---------- */
+.ipu-checklist, .shell .instructions :is(ol, ul):not(#x) { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 8px; }
+.ipu-checklist > li, .shell .instructions :is(ol, ul) > li:not(#x) {
+  position: relative; padding: 11px 14px 11px 44px !important;
+  border: 1px solid var(--ipu-line); border-radius: var(--ipu-radius);
+  background: var(--ipu-surface); color: var(--ipu-ink);
+}
+.ipu-checklist > li::before, .shell .instructions :is(ol, ul) > li:not(#x)::before {
+  content: "✓"; position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ipu-brand); color: #fff; font: 800 12px/1 var(--ipu-font);
+}
+
+/* ---------- (8) Stat cards (2018 · 5 · 4.0–7.0+): big number, small grey label.
+   Numbers keep their warning colours (Thầy, 2026-12-11); only size and spacing change. ---------- */
+.shell .metrics > div:not(#x) { padding: 16px 18px !important; display: grid; align-content: start; gap: 4px; }
+.shell .metrics > div > b:not(#x) { font: 800 28px/1.05 var(--ipu-font) !important; letter-spacing: -.01em; margin: 0 !important; }
+.shell .metrics > div > span:not(#x) { font-size: 13px !important; font-weight: 500; color: var(--ipu-muted) !important; line-height: 1.35; }
+.shell .crm-work-queue:not(#x) { border-radius: var(--ipu-radius-lg) !important; }
+.shell .crm-work-queue > strong:not(#x) { font-weight: 800 !important; letter-spacing: -.01em; }
+.shell .crm-work-queue > small:not(#x) { color: var(--ipu-muted) !important; font-weight: 500; }
+
+/* ---------- (10) Photo frames: white mat, tape on top, navy panel offset behind ----------
+   Certificate preview (HV) and certificate template thumbnails (tư vấn). */
+.shell .certificate-pages > figure:not(#x),
+.shell .template-page-thumbs > img:not(#x) {
+  position: relative;
+  background: var(--ipu-surface);
+  padding: 8px !important;
+  border: 1px solid var(--ipu-line) !important;
+  border-radius: 4px !important;
+  box-shadow: -9px 9px 0 var(--ipu-ink), var(--ipu-shadow) !important;
+}
+.shell .certificate-pages > figure:not(#x) { margin: 18px 0 26px 12px !important; overflow: visible !important; }
+.shell .certificate-pages > figure:not(#x)::before {
+  content: ""; position: absolute; z-index: 2; top: -10px; left: 50%;
+  width: 96px; height: 22px; margin-left: -48px;
+  background: var(--ipu-tape); transform: rotate(-2deg); pointer-events: none;
+}
+.shell .certificate-pages > figure:nth-child(2n):not(#x)::before { transform: rotate(1.5deg); }
+.shell .template-page-thumbs > img:not(#x) { box-shadow: var(--ipu-shadow) !important; padding: 5px !important; } /* thumbnails: mat only */
+@media print {
+  .shell .certificate-pages > figure:not(#x), .shell .template-page-thumbs > img:not(#x) { box-shadow: none !important; }
+  .shell .certificate-pages > figure:not(#x)::before { display: none; }
+}
+
+/* ---------- (4) Selected item = navy fill, white text (like the selected teacher card on the IPU site) ----------
+   Only the "chosen" lists that used the light-blue look. Items that carry a status
+   colour when selected (chờ chấm / đã chấm) keep it. */
+.shell :is(
+  .marking-session-option:not(.marking-progress-pending):not(.marking-progress-marked),
+  .student-course-option,
+  .class-curriculum-session,
+  .academic-curriculum-session,
+  .advisor-progress-student,
+  .crm-work-queue
+).active:not(#x) {
+  background: var(--ipu-ink) !important;
+  background-image: none !important;
+  border-color: var(--ipu-ink) !important;
+  color: #fff !important;
+  box-shadow: var(--ipu-shadow) !important;
+}
+.shell :is(
+  .marking-session-option:not(.marking-progress-pending):not(.marking-progress-marked),
+  .student-course-option,
+  .class-curriculum-session,
+  .academic-curriculum-session,
+  .advisor-progress-student,
+  .crm-work-queue
+).active:not(#x) :is(b, strong, small, span, em, p, h2, h3, h4):not([class*="status"]):not([class*="chip"]):not(.ipu-st) {
+  color: inherit !important;
+}
+.shell :is(.class-curriculum-session, .academic-curriculum-session, .marking-session-option, .student-course-option, .advisor-progress-student, .crm-work-queue).active:not(#x) :is(small, span):not([class*="status"]):not([class*="chip"]):not(.ipu-st) { opacity: .85; }
+
+/* ---------- (6) Information notes: light blue, navy tick (like the note under the teacher profile on the IPU site) ----------
+   Warnings keep their own colours (.notice "nộp muộn", .class-management-warning "Cần xử lý"). */
+.shell :is(.task-builder-note, .class-builder-note, .class-curriculum-banner, .writing-docs-notice):not(#x),
+#modal-root :is(.task-builder-note, .class-builder-note, .class-curriculum-banner, .writing-docs-notice):not(#x),
+.forgot-password-preview-note:not(#x) {
+  position: relative;
+  padding: 12px 14px 12px 46px !important;
+  border: 1px solid var(--ipu-info-line) !important;
+  border-radius: var(--ipu-radius) !important;
+  background: var(--ipu-link-soft) !important;
+  background-image: none !important;
+  color: var(--ipu-ink) !important;
+  line-height: 1.5;
+}
+.shell :is(.task-builder-note, .class-builder-note, .class-curriculum-banner, .writing-docs-notice):not(#x)::before,
+#modal-root :is(.task-builder-note, .class-builder-note, .class-curriculum-banner, .writing-docs-notice):not(#x)::before,
+.forgot-password-preview-note:not(#x)::before {
+  content: "✓"; content: "✓" / "";
+  position: absolute; left: 14px; top: 13px;
+  width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--ipu-ink); color: #fff;
+  font: 800 11px/1 var(--ipu-font);
+}
+/* Count bubble inside a selected session stays navy on its light circle. */
+.shell :is(.class-curriculum-session, .academic-curriculum-session).active:not(#x) > em { color: var(--ipu-ink) !important; background: #fff !important; opacity: 1 !important; }
 
