@@ -272,9 +272,10 @@ html .shell main > .page:has(.marking-grid, .teacher-marking, [class*="marking-w
 html body:not(#x) {
   background-color: var(--ipu-bg) !important;
   background-image:
+    radial-gradient(ellipse 60% 45% at 0% 0%, var(--ipu-glow), transparent 70%),
     linear-gradient(var(--ipu-grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--ipu-grid) 1px, transparent 1px) !important;
-  background-size: 64px 64px !important;
+  background-size: 100% 100%, 64px 64px, 64px 64px !important;
   background-attachment: fixed !important;
 }
 @media print { html body:not(#x) { background-image: none !important; } }
@@ -320,14 +321,29 @@ html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font
 .shell .teacher-home-panel:not(#x) > header { border-radius: var(--ipu-radius-lg) var(--ipu-radius-lg) 0 0; }
 @media print { .shell :is(.progress-card, .card, .teacher-home-panel)::before { display: none !important; } }
 
-/* ---------- Buttons: flat orange, small radius, offset shadow on hover ---------- */
-.shell .btn:not(#x), #modal-root .btn:not(#x) { border-radius: var(--ipu-radius) !important; font-weight: 700; letter-spacing: .005em; }
+/* ---------- Buttons (as on the IPU site) ----------
+   Primary: solid orange, white bold text, small radius, soft orange glow.
+   Secondary (.outline): white, thin grey line, navy text; line turns navy on hover. */
+.shell .btn:not(#x), #modal-root .btn:not(#x) {
+  border-radius: var(--ipu-radius) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0;
+  transition: transform .14s ease, box-shadow .14s ease, background-color .14s ease, border-color .14s ease;
+}
 .shell .btn:not(.outline):not(.ghost):not(.danger):not(#x),
-#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x) { transition: transform .12s ease, box-shadow .12s ease, background-color .12s ease; }
+#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x) { box-shadow: var(--ipu-shadow-accent) !important; }
 .shell .btn:not(.outline):not(.ghost):not(.danger):not(#x):hover,
-#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x):hover { box-shadow: var(--ipu-shadow-offset) !important; transform: translate(-1px, -1px); }
-.shell .btn.outline:not(#x), #modal-root .btn.outline:not(#x) { color: var(--ipu-ink) !important; border-width: 1.5px !important; }
-.shell .btn.outline:not(#x):hover, #modal-root .btn.outline:not(#x):hover { border-color: var(--ipu-ink) !important; }
+#modal-root .btn:not(.outline):not(.ghost):not(.danger):not(#x):hover { transform: translateY(-1px); }
+.shell .btn:not(#x):active, #modal-root .btn:not(#x):active { transform: none; }
+.shell .btn.outline:not(#x), #modal-root .btn.outline:not(#x) {
+  background: var(--ipu-surface) !important;
+  color: var(--ipu-ink) !important;
+  border: 1px solid var(--ipu-line-strong) !important;
+  box-shadow: 0 1px 2px rgba(15, 42, 74, .05) !important;
+}
+.shell .btn.outline:not(#x):hover, #modal-root .btn.outline:not(#x):hover { border-color: var(--ipu-ink) !important; background: var(--ipu-surface) !important; }
+.shell .btn:not(#x):focus-visible, #modal-root .btn:not(#x):focus-visible { outline: 2px solid var(--ipu-ink); outline-offset: 2px; }
+@media print { .shell .btn:not(#x) { box-shadow: none !important; } }
 
 /* ---------- Small tags: left bar in brand orange (like "Reading | Listening") ---------- */
 .shell :is(.chip, .skill):not(.welcome-journey *):not(#x) {
@@ -337,9 +353,6 @@ html body:not(#x), html body :is(button, input, select, textarea):not(#x) { font
   color: var(--ipu-ink) !important;
 }
 
-/* ---------- Sidebar: active item with a brand bar ---------- */
-html .shell .sidebar .nav-item:not(#x) { border-radius: var(--ipu-radius) !important; }
-@media (min-width: 761px) { html .shell .sidebar .nav-item.active:not(#x) { box-shadow: inset 3px 0 0 var(--ipu-accent) !important; } }
 
 /* ---------- Student hero: IPU navy with a faint grid ---------- */
 .shell .welcome-journey:not(#x) {
@@ -361,3 +374,30 @@ html .shell .sidebar .nav-item:not(#x) { border-radius: var(--ipu-radius) !impor
   box-shadow: none !important;
 }
 .shell .welcome-journey .focus-card .skill:not(#x) { color: #fff !important; }
+
+/* ---------- Eyebrow with a leading orange line ("—— TRIẾT LÝ GIẢNG DẠY") ---------- */
+.shell .heading .eyebrow:not(#x)::before,
+.shell .page > .eyebrow:not(#x)::before {
+  content: ""; display: inline-block; width: 22px; height: 2px; margin-right: 8px;
+  vertical-align: middle; background: var(--ipu-brand); border-radius: 1px;
+}
+
+/* ---------- Page heading: navy title over a thin orange rule (like "Lịch khai giảng") ---------- */
+.shell .page > .heading:has(> div > h1, > h1):not(#x) {
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--ipu-brand);
+}
+
+/* ---------- Tables: orange header row, white text (like the class schedule on the IPU site) ---------- */
+.shell th:not(#x) {
+  background: var(--ipu-accent) !important;
+  color: #fff !important;
+  border-color: color-mix(in srgb, var(--ipu-accent) 80%, #000) !important;
+  font-weight: 700 !important;
+  letter-spacing: .01em;
+}
+.shell th:not(#x) :is(a, button, span, small, b, strong, i, svg):not(.btn) { color: inherit !important; }
+.shell th:not(#x) input[type="checkbox"] { accent-color: #fff; }
+.shell .table-wrap:not(#x) { overflow: auto; }
+.shell tbody tr:not(#x):hover > td { background-color: var(--ipu-accent-soft); }
+@media print { .shell th:not(#x) { background: var(--ipu-surface-soft) !important; color: var(--ipu-ink) !important; } }
