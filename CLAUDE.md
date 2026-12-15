@@ -13,9 +13,12 @@
     ghi chú/việc cần làm, đăng nhập HV), tạo lớp và danh sách lớp. `advisorDashboard`/`advisorCalendar` trong prototype.js
     chỉ còn là hàm một dòng chuyển tiếp sang file này.
     Tách khỏi prototype.js để HV/GV không phải tải; `startup.js` chỉ `import()` khi tài khoản có vai trò `advisor`
-    hoặc chạy demo. Code trong đó dùng biến chung qua `app.<tên>` (getter trong `advisorScope` của prototype.js) và
-    chạy đúng chỗ cũ qua `advisorModule?.install…(advisorScope)`. Dùng biến chung mới thì thêm getter vào `advisorScope`
-    (test `advisor-crm-split.test.mjs` sẽ báo nếu quên).
+    hoặc chạy demo. Code trong đó dùng biến chung qua `app.<tên>` (getter trong `sharedScope` của prototype.js) và
+    chạy đúng chỗ cũ qua `advisorModule?.install…(sharedScope)`. Dùng biến chung mới thì thêm getter vào `sharedScope`
+    (test `role-modules-split.test.mjs` sẽ báo nếu quên).
+  - `src/academic.js`: phần riêng của Team học thuật, tách và tải theo đúng cách trên (`academicModule`, vai trò `academic`):
+    danh sách và trình soạn giáo án, version giáo án, áp dụng giáo án cho lớp, xem trước, Excel giáo án, tài liệu, thống kê.
+    Form tạo/sửa bài (`taskBuilderModal`) dùng chung với Giáo viên nên vẫn ở prototype.js.
   - `src/google-docs-access.js`: kiểm tra link Google Docs đã mở quyền trước khi HV nộp (gọi Edge Function `ipu-docs-access`; lỗi thì vẫn cho nộp).
   - `src/startup.js`: khởi động, tự `import()` prototype.js, supabase-auth.js, certificate.js.
   - `src/main.js`: bản khởi động cũ, **không còn được tải** (không file nào import nó).
@@ -30,7 +33,7 @@
 ## Quy ước bắt buộc
 
 - **Cache-busting thủ công.** Sửa một file JS thì tăng số `?v=` ở nơi import nó:
-  `startup.js` giữ `?v=` của `prototype.js`, `supabase-auth.js`, `certificate.js`, `advisor-crm.js`;
+  `startup.js` giữ `?v=` của `prototype.js`, `supabase-auth.js`, `certificate.js`, `advisor-crm.js`, `academic.js`;
   vì `startup.js` vừa đổi nên tăng luôn `?v=` của `startup.js` trong `index.html`.
   Sửa CSS thì tăng `?v=` của `app.bundle.css` trong `index.html`.
 - **CSS:** sửa file CSS nguồn, rồi chạy `sh public/app/build-css.sh` để tạo lại `app.bundle.css`.

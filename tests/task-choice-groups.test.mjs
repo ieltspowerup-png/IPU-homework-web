@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+// The curriculum screens live in academic.js (split from prototype.js).
+const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8")
+  + await readFile(new URL("../public/app/src/academic.js", import.meta.url), "utf8");
 
 test("Academic team can create and dissolve persisted one-of-N groups", () => {
   assert.match(prototype, /Gộp task · Học viên chọn 1/);

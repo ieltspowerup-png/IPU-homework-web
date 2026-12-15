@@ -10,7 +10,7 @@
 // Mỗi hàm `install…(app)` được prototype.js gọi đúng tại vị trí cũ của đoạn code,
 // nên thứ tự chạy (bọc render, gắn sự kiện, chèn CSS) giữ nguyên như trước khi tách.
 // `app` cho đọc/ghi các biến dùng chung của prototype.js (app.state, app.database,
-// app.render, …); xem `advisorScope` trong prototype.js.
+// app.render, …); xem `sharedScope` trong prototype.js.
 
 // Đặt bởi các hàm install…; mọi hàm trong file dùng app.state, app.database, …
 let app;
