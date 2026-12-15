@@ -193,10 +193,11 @@ const button = (label, action, kind='primary', extra='') => {if(action.startsWit
 const badge = type => { const meta=skill[type]||{}; return `<span class="skill ${meta.color||'blue'}"><b>${meta.icon||'<i class=ic-columns></i>'}</b>${meta.label||String(type||'Bài tập')}</span>`; };
 
 export function createPrototype(root, certificateTools = {}, authBridge = { enabled: false }, authenticatedAccount = null, liveDomainData = null, roleModules = {}) {
-  // Code riêng của Tư vấn viên nằm ở advisor-crm.js, của Team học thuật ở academic.js; chỉ được tải khi cần (xem startup.js).
-  // sharedScope cho hai file đó đọc/ghi các biến dùng chung bên dưới (getter luôn trả giá trị mới nhất).
+  // Code riêng của Tư vấn viên nằm ở advisor-crm.js, của Team học thuật ở academic.js, của Giáo viên ở teacher.js;
+  // chỉ được tải khi cần (xem startup.js). sharedScope cho các file đó đọc/ghi các biến dùng chung bên dưới (getter luôn trả giá trị mới nhất).
   const advisorModule = roleModules.advisor || null;
   const academicModule = roleModules.academic || null;
+  const teacherModule = roleModules.teacher || null;
   const sharedScope = {
     get render() { return render; }, set render(value) { render = value; },
     get database() { return database; },
@@ -222,7 +223,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     get highlightedStudentName() { return highlightedStudentName; },
     get root() { return root; },
     get shell() { return shell; },
-    get bind() { return bind; },
+    get bind() { return bind; }, set bind(value) { bind = value; },
     get go() { return go; },
     get save() { return save; },
     get now() { return now; },
@@ -275,6 +276,52 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     get date() { return date; },
     get normalizeTaskKind() { return normalizeTaskKind; },
     get choiceGroupIdFor() { return choiceGroupIdFor; },
+    get enrollmentCategory() { return enrollmentCategory; },
+    get feedbackFor() { return feedbackFor; },
+    get compactProgressTaskName() { return compactProgressTaskName; },
+    get statusLabel() { return statusLabel; },
+    get badge() { return badge; },
+    get criteria() { return criteria; },
+    get teacherLibrary() { return teacherLibrary; },
+    get folderFiles() { return folderFiles; },
+    get classLifecycle() { return classLifecycle; },
+    get submissionVersionsFor() { return submissionVersionsFor; },
+    get studentProfile() { return studentProfile; },
+    get versionDate() { return versionDate; },
+    get markingDueFor() { return markingDueFor; },
+    get tasks() { return tasks; },
+    get staffAlerts() { return staffAlerts; },
+    get teacherLeaveClasses() { return teacherLeaveClasses; },
+    get leaveDateLabel() { return leaveDateLabel; },
+    get closeModalWithMotion() { return closeModalWithMotion; },
+    get authenticatedAccount() { return authenticatedAccount; },
+    get classProgressSummaryForStudent() { return classProgressSummaryForStudent; },
+    get taskById() { return taskById; },
+    get defaultClassId() { return defaultClassId; },
+    get submissionKeyFor() { return submissionKeyFor; },
+    get classTaskIdFor() { return classTaskIdFor; },
+    get finishProgressButton() { return finishProgressButton; },
+    get openTeacherDriveShareModal() { return openTeacherDriveShareModal; },
+    get segmentedSessionRing() { return segmentedSessionRing; },
+    get dateOnly() { return dateOnly; },
+    get titleForRoute() { return titleForRoute; }, set titleForRoute(value) { titleForRoute = value; },
+    get formatWritingDuration() { return formatWritingDuration; },
+    get writingDurationFor() { return writingDurationFor; },
+    get currentStudentId() { return currentStudentId; },
+    get speakingVideoEmbed() { return speakingVideoEmbed; },
+    get emojiChoices() { return emojiChoices; },
+    get editorForRichTextTool() { return editorForRichTextTool; },
+    get applyToTeacherFeedbackRanges() { return applyToTeacherFeedbackRanges; },
+    get applyRichTextInlineStyle() { return applyRichTextInlineStyle; },
+    get teacherFeedbackRangesFor() { return teacherFeedbackRangesFor; },
+    get feedbackForVersion() { return feedbackForVersion; },
+    get feedbackSelectedTexts() { return feedbackSelectedTexts; },
+    get feedbackAnchorsForTexts() { return feedbackAnchorsForTexts; },
+    get wt2StatusChip() { return wt2StatusChip; },
+    get normalizeRichTextControls() { return normalizeRichTextControls; },
+    get ensureRichDropdownToolbarButton() { return ensureRichDropdownToolbarButton; },
+    get ensureRichDropdownEditControl() { return ensureRichDropdownEditControl; },
+    get restoreRichTextSelection() { return restoreRichTextSelection; },
   };
   const persisted = JSON.parse(localStorage.getItem('ipu-v3-state') || '{}');
   // Production IPU is deliberately server-first.  Bundled sample records may
@@ -319,10 +366,9 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   window.addEventListener('dragstart',event=>{if(event.target.closest?.('.hold-ring'))event.preventDefault();},true);
   window.addEventListener('blur',()=>{for(const button of activeHoldButtons)cancelHold(button);});
   const openHoldDeleteDialog=(title,description,label,action,extra='')=>modal(`<section class="hold-delete-dialog"><p class="eyebrow">XÁC NHẬN XÓA</p><h2>${escape(title)}</h2><p>${escape(description)}</p><div class="modal-actions"><button type="button" class="btn outline" data-action="close-modal">Quay lại</button>${holdConfirmButton(label,action,extra)}</div></section>`);
-  window.addEventListener('click',event=>{const trigger=event.target.closest?.('[data-action="delete-comment"]');if(!trigger||trigger.dataset.holdExecuted==='true')return;event.preventDefault();event.stopImmediatePropagation();const id=trigger.dataset.commentId,comment=document.querySelector(`#comment-list [data-comment-id="${CSS.escape(id)}"]`),summary=comment?.querySelector('.inline-comment')?.textContent?.trim();openHoldDeleteDialog('Xóa comment?',summary?`Comment “${summary.slice(0,100)}” sẽ bị xóa.`:'Comment này sẽ bị xóa.','Xóa comment','delete-comment',`data-comment-id="${escape(id)}"`);},true);
+  teacherModule?.installHoldDeleteComment(sharedScope);
   advisorModule?.installCrmTaskDeleteGuard(sharedScope);
-  window.addEventListener('click',async event=>{const trigger=event.target.closest?.('[data-action="delete-feedback-template"]');if(!trigger||trigger.dataset.holdExecuted==='true')return;event.preventDefault();event.stopImmediatePropagation();const template=feedbackTemplatesForCurrentTeacher().find(item=>item.id===trigger.dataset.templateId);if(template)openHoldDeleteDialog('Xóa mẫu feedback?',`Mẫu “${template.name}” sẽ bị xóa khỏi thư viện của bạn.`,'Xóa mẫu','confirm-delete-feedback-template',`data-template-id="${escape(template.id)}"`);},true);
-  window.addEventListener('click',async event=>{const trigger=event.target.closest?.('[data-action="confirm-delete-feedback-template"]');if(!trigger)return;event.preventDefault();event.stopImmediatePropagation();const template=feedbackTemplatesForCurrentTeacher().find(item=>item.id===trigger.dataset.templateId);if(!template)return;try{if(state.authenticated&&authBridge?.enabled)await authBridge.deleteFeedbackTemplate({templateId:template.id});database.feedbackTemplates=database.feedbackTemplates.filter(item=>item.id!==template.id);save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã xóa mẫu phản hồi.');}catch(error){notify(error.message||'Không thể xóa mẫu phản hồi.');}},true);
+  teacherModule?.installHoldDeleteTemplate(sharedScope);
   window.addEventListener('click',async event=>{const trigger=event.target.closest?.('[data-action="mark-class-cared"]');if(!trigger)return;event.preventDefault();event.stopImmediatePropagation();if(trigger.disabled)return;const record=database.classes.find(item=>item.id===trigger.dataset.classId);if(!record)return;if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập để ghi nhận trạng thái chăm sóc trên IPU.');return;}trigger.disabled=true;try{const at=new Date().toISOString();await authBridge.updateClass({classId:record.id,upsellCaredAt:at,upsellCaredBy:state.accountId||null});record.upsellCaredAt=at;record.upsellCaredBy=state.accountId||null;render();notify(`Đã ghi nhận chăm sóc lớp ${record.name}; lớp này sẽ không còn hiện trong nhắc kết khóa.`);}catch(error){trigger.disabled=false;notify(error.message||'Không thể ghi nhận chăm sóc lớp. Nếu Supabase báo thiếu cột, hãy chạy SQL migration được cung cấp.');}},true);
   // Signed-in accounts must start from shared Supabase rows, never another
   // browser's stale local demo database. UI-only preferences remain local.
@@ -1079,7 +1125,15 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   document.addEventListener('click',event=>{const logo=event.target.closest('.sidebar .brand [data-action="role-home"]');if(!logo)return;event.preventDefault();event.stopImmediatePropagation();go(roleMeta[state.role]?.home||'login');},true);
   document.addEventListener('keydown',event=>{const logo=event.target.closest('.sidebar .brand [data-action="role-home"]');if(!logo||!['Enter',' '].includes(event.key))return;event.preventDefault();event.stopImmediatePropagation();go(roleMeta[state.role]?.home||'login');},true);
   const goBack = () => { if(history.state?.route){history.back();return;} const previous=state.history.pop();if(previous){state.route=previous.route;state.params={...previous.params};save();render();return;}go(current().home,{}, {push:false}); };
-  const allowed = route => Object.values(roleMeta).some(r => r.nav.some(n=>n[0]===route)) || ['login','writing','speaking','marking','student-detail','curriculum-edit','class-detail','class-info','class-progress','submission','forgot','advisor-progress','exam-code','speaking-marking','teacher-class-grid','teacher-class-curriculum','scores','folder-submission','document-submission','rl-submission','feedback-view','advisor-fee-reminders','advisor-kpi','advisor-student-logins','academic-student-preview','academic-task-preview','slide-viewer'].includes(route);
+  // Màn hình nằm trong file riêng của một vai trò: khi file đó không được tải (tài khoản không có vai trò ấy, ví dụ bấm Back
+  // về lịch sử của tài khoản trước trên máy dùng chung) thì go()/popstate đưa về trang chủ thay vì lỗi trắng màn hình.
+  const roleModuleRoutes = [
+    [teacherModule, ['queue','teacher-marking','marking','speaking-marking','students','student-detail','teacher-documents','leave']],
+    [academicModule, ['curricula','resources','curriculum-edit','academic-progress','academic-student-preview','academic-task-preview']],
+    [advisorModule, ['advisor-dashboard','advisor-crm','advisor-calendar','advisor-fee-reminders','advisor-kpi','advisor-student-logins']],
+  ];
+  const missingRoleModule = route => roleModuleRoutes.some(([module,routes]) => !module && routes.includes(route));
+  const allowed = route => !missingRoleModule(route) && (Object.values(roleMeta).some(r => r.nav.some(n=>n[0]===route)) || ['login','writing','speaking','marking','student-detail','curriculum-edit','class-detail','class-info','class-progress','submission','forgot','advisor-progress','exam-code','speaking-marking','teacher-class-grid','teacher-class-curriculum','scores','folder-submission','document-submission','rl-submission','feedback-view','advisor-fee-reminders','advisor-kpi','advisor-student-logins','academic-student-preview','academic-task-preview','slide-viewer'].includes(route));
   const progressButtonStates=new WeakMap(), activeProgressButtons=new Set();
   const progressKindFor=(action,role)=>{
     if(action==='publish-feedback')return 'publish';
@@ -1675,123 +1729,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   advisorModule?.installAdvisorSearchAndCrmFields(sharedScope);
   // Teacher documents, shared resource folders and certificate PDFs are all
   // stored remotely.  These intercept the earlier prototype handlers.
-  document.addEventListener('click', async event => {
-    const trigger=event.target.closest('[data-action]'); if(!trigger) return;
-    const action=trigger.dataset.action,confirmed=trigger.dataset.confirmed==='true';
-    if(!['save-doc-folder','save-doc-link','link-class-resource-folder','link-doc-folder-to-class','save-document-rename','delete-doc-folder','delete-doc-file','copy-teacher-drive-file','move-teacher-drive-file','move-teacher-drive-folder'].includes(action)) return;
-    event.preventDefault();event.stopImmediatePropagation();
-    if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập để cập nhật tài liệu trên IPU.');return;}
-    const library=teacherLibrary();
-    try {
-      if(action==='save-doc-folder'){
-        const name=document.querySelector('#new-doc-folder-name')?.value.trim(); if(!name) throw new Error('Hãy nhập tên folder.');
-        const folder=await authBridge.createTeacherFolder({name,parentId:trigger.dataset.parentId||null});
-        library.folders.push({id:folder.id,name:folder.name,parentId:folder.parent_id||null,createdAt:folder.created_at});
-        document.querySelector('#modal-root').innerHTML='';render();notify('Đã tạo folder tài liệu trên IPU.');return;
-      }
-      if(action==='save-doc-link'){
-        const name=document.querySelector('#new-doc-link-name')?.value.trim(),url=document.querySelector('#new-doc-link-url')?.value.trim();
-        if(!name||!/^https?:\/\//i.test(url||'')) throw new Error('Hãy nhập tên và đường link http(s) hợp lệ.');
-        const documentRow=await authBridge.saveTeacherDocument({folderId:trigger.dataset.folderId,name,externalUrl:url});
-        library.files.push({id:documentRow.id,folderId:documentRow.folder_id,name:documentRow.name,kind:'LINK',url:documentRow.external_url,storage:'external_link',storagePath:null,updatedAt:documentRow.updated_at});
-        document.querySelector('#modal-root').innerHTML='';render();notify('Đã lưu đường link trên IPU.');return;
-      }
-      if(action==='link-class-resource-folder'||action==='link-doc-folder-to-class'){
-        const classId=trigger.dataset.classId,folderId=trigger.dataset.folderId;
-        await authBridge.shareTeacherFolder({classId,folderId});
-        database.classResourceFolderLinks[classId]={teacherId:state.accountId,folderId};
-        document.querySelector('#modal-root').innerHTML='';render();notify('Đã chia sẻ folder tài nguyên cho lớp trên IPU.');return;
-      }
-      const isFolder=action.includes('folder'),item=isFolder?library.folders.find(entry=>entry.id===trigger.dataset.folderId):library.files.find(entry=>entry.id===trigger.dataset.fileId);
-      if(!item) throw new Error('Không tìm thấy tài liệu cần cập nhật.');
-      if(action==='save-document-rename'){
-        const name=document.querySelector('#rename-document-value')?.value.trim(); if(!name) throw new Error('Hãy nhập tên mới.');
-        const saved=isFolder?await authBridge.updateTeacherFolder({folderId:item.id,name}):await authBridge.renameTeacherDocument({documentId:item.id,name});
-        item.name=saved.name;document.querySelector('#modal-root').innerHTML='';render();notify('Đã đổi tên trên IPU.');return;
-      }
-      if(action==='copy-teacher-drive-file'){
-        const copied=await authBridge.copyTeacherDocument({folderId:item.folderId,name:`Bản sao của ${item.name}`,externalUrl:item.storage==='external_link'?item.url:null,storagePath:item.storage==='uploaded_file'?item.storagePath:null,mimeType:item.mimeType||null});
-        library.files.push({id:copied.id,folderId:copied.folder_id,name:copied.name,kind:item.kind,url:copied.signed_url||item.url,storage:copied.storage_path?'uploaded_file':'external_link',storagePath:copied.storage_path||null,mimeType:copied.mime_type||item.mimeType,updatedAt:copied.updated_at});render();notify('Đã tạo bản sao tài liệu.');return;
-      }
-      if(action==='move-teacher-drive-file'){
-        const folderId=trigger.dataset.targetFolderId||null;
-        const saved=await authBridge.saveTeacherDocument({id:item.id,folderId,name:item.name,externalUrl:item.storage==='external_link'?item.url:null,storagePath:item.storage==='uploaded_file'?item.storagePath:null,mimeType:item.mimeType||null});
-        item.folderId=saved.folder_id;document.querySelector('#modal-root').innerHTML='';render();notify('Đã di chuyển tài liệu.');return;
-      }
-      if(action==='move-teacher-drive-folder'){
-        const parentId=trigger.dataset.targetFolderId||null;
-        if(parentId===item.id) throw new Error('Không thể chuyển folder vào chính nó.');
-        const descendants=new Set([item.id]);let changed=true;while(changed){changed=false;library.folders.forEach(folder=>{if(descendants.has(folder.parentId)&&!descendants.has(folder.id)){descendants.add(folder.id);changed=true;}});}
-        if(parentId&&descendants.has(parentId)) throw new Error('Không thể chuyển folder vào folder con của nó.');
-        const saved=await authBridge.updateTeacherFolder({folderId:item.id,parentId});item.parentId=saved.parent_id||null;document.querySelector('#modal-root').innerHTML='';render();notify('Đã di chuyển folder.');return;
-      }
-      if(!confirmed){
-        const itemId=item.id,deleteAction=isFolder?'delete-doc-folder':'delete-doc-file',itemKind=isFolder?'folder':'file';
-        modal(`<section class="ipu-confirm-dialog"><div class="ipu-confirm-dialog__icon" aria-hidden="true">!</div><div class="ipu-confirm-dialog__copy"><p class="eyebrow">XÁC NHẬN XÓA</p><h2>${isFolder?'Xóa folder và nội dung?':'Xóa tài liệu này?'}</h2><p>${isFolder?'Folder cùng toàn bộ tài liệu bên trong sẽ bị xóa vĩnh viễn.':'Tài liệu này sẽ bị xóa vĩnh viễn khỏi kho của bạn.'}</p><b class="ipu-confirm-dialog__item">${escape(item.name)}</b></div><div class="modal-actions">${button('Hủy','close-modal','outline')}${button('Xóa vĩnh viễn',deleteAction,'primary danger-action',`data-${itemKind}-id="${escape(itemId)}" data-confirmed="true"`)}</div></section>`);return;
-      }
-      if(isFolder){await authBridge.deleteTeacherFolder({folderId:item.id});const removed=new Set([item.id]);let changed=true;while(changed){changed=false;library.folders.forEach(folder=>{if(removed.has(folder.parentId)&&!removed.has(folder.id)){removed.add(folder.id);changed=true;}});}library.folders=library.folders.filter(folder=>!removed.has(folder.id));library.files=library.files.filter(file=>!removed.has(file.folderId));}
-      else {await authBridge.deleteTeacherDocument({documentId:item.id,storagePath:item.storagePath});library.files=library.files.filter(file=>file.id!==item.id);}
-      document.querySelector('#modal-root').innerHTML='';render();notify(isFolder?'Đã xoá folder và nội dung trên IPU.':'Đã xoá tài liệu trên IPU.');
-    } catch(error) { notify(error instanceof Error?error.message:'Không thể cập nhật tài liệu.'); }
-  },true);
-  const uploadTeacherDriveFiles=async(files,folderId)=>{
-    if(!files.length)return;
-    if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập để tải file lên IPU.');return;}
-    if(!folderId){
-      const folders=teacherLibrary().folders.filter(folder=>!folder.system);
-      if(!folders.length){notify('Hãy tạo folder trước; sau đó bạn có thể thả file vào folder hoặc vùng trống.');return;}
-      state.teacherDrivePendingDropFiles=files;
-      modal(`<h2>Tải file vào folder nào?</h2><p class="muted">Bạn đang ở thư mục gốc. Chọn nơi lưu các file vừa thả.</p><div class="resource-manager-list">${folders.map(folder=>button(escape(folder.name),'upload-dropped-to-folder','outline',`data-folder-id="${folder.id}"`)).join('')}</div>${button('Đóng','close-modal','outline')}`);
-      return;
-    }
-    const destination=teacherLibrary().folders.find(folder=>folder.id===folderId);
-    if(!destination||destination.system){notify('Folder nhận file không còn khả dụng.');return;}
-    const progress=document.createElement('aside');progress.className='teacher-drive-upload-progress';progress.setAttribute('role','status');progress.innerHTML=`<b>Đang tải lên ${files.length} ${files.length===1?'tệp':'tệp'}</b><span class="teacher-drive-upload-progress__name"></span><i><em></em></i>`;document.body.append(progress);
-    try {for(let index=0;index<files.length;index++){const file=files[index];progress.querySelector('.teacher-drive-upload-progress__name').textContent=file.name;progress.querySelector('em').style.width=`${Math.round(index/files.length*100)}%`;const row=await authBridge.uploadTeacherDocument({folderId,file});teacherLibrary().files.push({id:row.id,folderId:row.folder_id,name:row.name,kind:(row.mime_type||'FILE').split('/').pop().toUpperCase(),mimeType:row.mime_type||file.type||null,url:row.signed_url||'',storage:'uploaded_file',storagePath:row.storage_path,updatedAt:row.updated_at});}progress.querySelector('em').style.width='100%';render();notify(`Đã tải lên ${files.length} ${files.length===1?'tệp':'tệp'} vào ${destination.name}.`);}catch(error){render();notify(error instanceof Error?error.message:'Không thể tải file lên IPU.');}finally{progress.remove();}
-  };
-  document.addEventListener('change',async event=>{
-    const input=event.target.closest('#teacher-document-upload');if(!input)return;
-    event.stopImmediatePropagation();
-    const files=[...(input.files||[])];if(!files.length)return;
-    if(input.closest('.teacher-drive-new-menu'))closeModalWithMotion();
-    await uploadTeacherDriveFiles(files,input.dataset.folderId||state.params.folderId||null);
-  },true);
-  const clearTeacherDriveDropState=()=>{
-    document.querySelector('.teacher-drive--reference')?.classList.remove('is-file-dragging');
-    document.querySelectorAll('.teacher-drive-folder.is-drop-target').forEach(folder=>folder.classList.remove('is-drop-target'));
-  };
-  document.addEventListener('dragenter',event=>{
-    const drive=event.target.closest('.teacher-drive--reference');if(!drive||!event.dataTransfer?.types?.includes('Files'))return;
-    drive.classList.add('is-file-dragging');
-    event.target.closest('.teacher-drive-folder[data-drive-id]')?.classList.add('is-drop-target');
-  },true);
-  document.addEventListener('dragover',event=>{
-    const drive=event.target.closest('.teacher-drive--reference');if(!drive||!event.dataTransfer?.types?.includes('Files'))return;
-    event.preventDefault();event.dataTransfer.dropEffect='copy';
-    drive.classList.add('is-file-dragging');
-    document.querySelectorAll('.teacher-drive-folder.is-drop-target').forEach(folder=>folder.classList.remove('is-drop-target'));
-    event.target.closest('.teacher-drive-folder[data-drive-id]')?.classList.add('is-drop-target');
-  },true);
-  document.addEventListener('dragleave',event=>{
-    const drive=event.target.closest('.teacher-drive--reference');if(!drive||drive.contains(event.relatedTarget))return;
-    clearTeacherDriveDropState();
-  },true);
-  document.addEventListener('drop',event=>{
-    const drive=event.target.closest('.teacher-drive--reference');if(!drive||!event.dataTransfer?.files?.length)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const folder=event.target.closest('.teacher-drive-folder[data-drive-id]');
-    const folderId=folder?.dataset.driveId||state.params.folderId||null;
-    const files=[...event.dataTransfer.files];clearTeacherDriveDropState();
-    void uploadTeacherDriveFiles(files,folderId);
-  },true);
-  document.addEventListener('dragend',clearTeacherDriveDropState,true);
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action="upload-dropped-to-folder"]');if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const files=state.teacherDrivePendingDropFiles||[];state.teacherDrivePendingDropFiles=null;
-    document.querySelector('#modal-root').innerHTML='';
-    await uploadTeacherDriveFiles(files,trigger.dataset.folderId);
-  },true);
+  teacherModule?.installDocumentLibraryActions(sharedScope);
   document.addEventListener('dragover',event=>{
     const zone=event.target.closest('[data-certificate-dropzone]');if(!zone)return;
     event.preventDefault();if(event.dataTransfer)event.dataTransfer.dropEffect='copy';zone.classList.add('is-dragging');
@@ -2021,46 +1959,13 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
         : '<div class="speaking-video-unavailable"><b>Chưa có video hợp lệ</b><span>Học viên chưa nộp hoặc link video không còn khả dụng.</span></div>';
   };
   function results(){const studentId='HV-001',classId=defaultClassId,isSubmitted=task=>['submitted','late'].includes(submissionStatusFor(studentId,task,classId)),feedbackTasks=tasks().filter(task=>['wt1','wt2','speaking'].includes(task.type)&&isSubmitted(task)),sessions=[...new Set(feedbackTasks.map(task=>task.session))],isMarked=task=>Boolean(markingStatusFor(studentId,task.id,classId));return `<div class="heading"><div><p class="eyebrow">HỌC VIÊN / KẾT QUẢ & FEEDBACK</p><h1>Kết quả & feedback</h1><p>Chỉ hiển thị bài Writing và Speaking mà bạn đã nộp, gồm cả bài giao thêm của lớp. Bài đã chấm có thể xem và tải feedback.</p></div></div><div class="session-list results-sessions">${sessions.map(session=>{const list=feedbackTasks.filter(task=>task.session===session),open=state.openSessions.includes(session),markedCount=list.filter(isMarked).length,tone=markedCount===list.length?'completed':'upcoming';return `<article class="session student-session feedback-session session-status-${tone} ${open?'open':''}"><button class="session-head" data-action="toggle-session" data-session="${session}"><b>${open?'<i class=ic-down></i>':'›'}</b><span><strong>Buổi ${session} · ${sessionName(session)}</strong><small>${markedCount}/${list.length} bài đã được chấm</small></span></button>${open?`<div class="session-body">${list.map(task=>{const marked=isMarked(task),feedback=feedbackFor(studentId,task.id,classId);return `<div class="task-row feedback-task"><div class="task-content"><b>${task.title}</b><small>${marked?`${task.source==='teacher_extra'?'Bài giao thêm của Giáo viên · ':''}Điểm ${feedback?.score||'—'} · Đã có feedback`:'Chưa được giáo viên chấm'}</small>${marked?`<div>${(feedback?.criteria||[]).map(item=>`<span class="chip">${item}</span>`).join('')}</div>`:''}</div>${marked?`${button('Xem feedback','open-feedback','outline',`data-id="${task.id}" data-class-id="${classId}"`)}${task.type==='speaking'?`<button class="text-button download" data-action="download-speaking-audio" data-id="${task.id}" data-class-id="${classId}">↓ Audio</button><button class="text-button download" data-action="download-speaking-text" data-id="${task.id}" data-class-id="${classId}">↓ Nhận xét</button>`:'<button class="text-button download" data-action="download-feedback" data-id="${task.id}" data-class-id="${classId}">↓ Tải PDF</button>'}`:'<span class="muted">Đang chờ chấm</span>'}</div>`}).join('')}</div>`:''}</article>`}).join('')||'<section class="card"><p>Bạn chưa nộp bài Writing hoặc Speaking nào.</p></section>'}</div>`;}
-  function queue(){const writing=tasks().filter(task=>['wt1','wt2'].includes(task.type)).slice(0,2),speakingTasks=tasks().filter(task=>task.type==='speaking').slice(0,2);return `<div class="heading"><div><p class="eyebrow">GIÁO VIÊN</p><h1>Cần chấm hôm nay</h1><p>Bài đúng hạn và hạn chấm gần nhất được ưu tiên trước.</p></div>${button('Lớp tôi dạy','nav','outline','data-route="classes"')}</div>${staffAlerts()}<div class="queue-grid">${[['Writing',writing,'wt1'],['Speaking',speakingTasks,'speaking']].map(([label,list,t])=>`<section class="queue"><header>${badge(t)}<h2>${label}</h2><em>${list.length} bài</em></header>${list.map((x,i)=>`<button data-action="mark-task" data-id="${x.id}"><b>${x.title}</b><span>WS K12 · ${i?4:7} bài · Hạn chấm ${date(markingDueFor(x))}</span><small>${i?'ĐÚNG HẠN':'ƯU TIÊN'}</small></button>`).join('')}</section>`).join('')}</div>`;}
-  function classes(){
-    const assignments = `<div class="session-list">${Array.from({length:42},(_,i)=>i+1).map(session=>{const list=tasks().filter(task=>task.session===session);const open=state.openSessions.includes(session);return `<article class="session ${open?'open':''}"><button class="session-head" data-action="toggle-session" data-session="${session}"><b>${open?'<i class=ic-down></i>':'›'}</b><span><strong>Buổi ${session} · ${sessionName(session)}</strong><small>${list.length} task · lớp Write–Speak K12</small></span></button>${open?`<div class="session-body">${list.map((task,index)=>`<div class="task-row">${badge(task.type)}<div><b>${task.title}</b><small><strong>${index?9:8}/10</strong> đã nộp · ${index?3:6} đúng hạn · ${index?1:2} nộp muộn</small></div>${button('Mở danh sách','mark-task','outline',`data-id="${task.id}"`)}</div>`).join('')}</div>`:''}</article>`}).join('')}</div>`;
-    const body = state.classMode==='assignment' ? assignments : studentTimeline();
-    return `<div class="heading"><div><p class="eyebrow">GIÁO VIÊN / LỚP TÔI DẠY</p><h1>Write–Speak K12</h1><p>10 học viên · Buổi hiện tại: 13/42</p></div>${button('+ Giao bài thêm','new-extra')}</div><div class="tabs"><button class="${state.classMode==='assignment'?'active':''}" data-action="class-mode" data-mode="assignment">Theo bài tập</button><button class="${state.classMode==='student'?'active':''}" data-action="class-mode" data-mode="student">Theo học viên</button></div>${body}`;
-  }
-  const teacherVisibleStudents = () => {
-    const classIds=(database.classes||[])
-      .filter(record=>!state.authenticated||!authenticatedAccount?.id||record.teacherAccountId===authenticatedAccount.id)
-      .map(record=>record.id);
-    const ids=[...new Set((database.enrollments||[])
-      .filter(entry=>classIds.includes(entry.classId)&&!['removed','transferred'].includes(String(entry.status||'').toLowerCase()))
-      .map(entry=>entry.studentId))];
-    return ids.map(id=>{
-      const student=database.students?.[id];
-      if(!student) return null;
-      const currentClass=classIds.find(classId=>(database.enrollments||[]).some(entry=>entry.classId===classId&&entry.studentId===id));
-      const summary=currentClass?classProgressSummaryForStudent(id,currentClass):{completed:0,onTime:0,late:0,total:0};
-      const classRecord=database.classes.find(record=>record.id===currentClass);
-      return {id,name:student.full_name||id,status:studentProfile(id).status||student.profile_status||'Đang học',classId:currentClass,className:classRecord?.name||currentClass||'Chưa xếp lớp',currentSession:classProgressSession(classRecord),sessionTotal:Number(database.curricula[classRecord?.curriculumId]?.sessions||42),...summary};
-    }).filter(Boolean);
-  };
-  function studentTimeline(){const people=teacherVisibleStudents();return `<div class="timeline-list">${people.length?people.map(s=>`<article><b class="avatar">${s.name.split(' ').map(x=>x[0]).join('').slice(0,2)}</b><div><strong>${escape(s.name)}</strong><p>${escape(s.id)} · Hoàn thành ${s.completed}/${s.total} task · Đúng hạn ${s.onTime} · Muộn ${s.late}</p></div><span class="chip ${s.status==='Cần liên hệ'?'warn':''}">${escape(s.status)}</span>${button('Xem tiến độ','student-detail','outline',`data-id="${s.id}"`)}</article>`).join(''):'<section class="card"><p class="muted">Chưa có học viên nào được phân vào các lớp bạn đang dạy.</p></section>'}</div>`}
-  function studentDirectoryRows(people){return people.length?people.map(student=>`<article class="teacher-student-card" data-student-row data-student-class="${escape(student.classId||'')}" data-student-status="${escape(student.status)}" data-student-search="${escape(`${student.name} ${student.id} ${student.className} ${student.status}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('vi'))}"><button class="teacher-student-card__name" data-action="student-detail" data-id="${escape(student.id)}">${escape(student.name)}</button><span class="teacher-student-card__context">${escape(student.id)} · ${escape(student.className)} · Buổi ${student.currentSession}/${student.sessionTotal}</span><span class="teacher-student-card__stats"><i class="is-on-time"><i class=ic-check></i> ${student.onTime}</i><i class="is-late"><i class=ic-clock></i> ${student.late}</i><i class="is-missing">! ${student.missing}</i><b>${student.completed}/${student.total} bài</b></span><span class="chip ${student.status==='Cần liên hệ'?'warn':''}">${escape(student.status)}</span></article>`).join(''):'<section class="card"><p class="muted">Chưa có học viên nào được phân vào các lớp bạn đang dạy.</p></section>';}
+  function queue(...args){return teacherModule.queue(...args);}
+  teacherModule?.installStudentDirectory(sharedScope);
   const applyTeacherStudentFilters=()=>{const query=(document.querySelector('#student-search')?.value||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('vi'),classId=document.querySelector('#student-class-filter')?.value||'',status=document.querySelector('#student-status-filter')?.value||'';let visible=0;document.querySelectorAll('[data-student-row]').forEach(row=>{const matches=(!query||row.dataset.studentSearch.includes(query))&&(!classId||row.dataset.studentClass===classId)&&(!status||row.dataset.studentStatus===status);row.hidden=!matches;if(matches)visible++;});const empty=document.querySelector('[data-student-filter-empty]');if(empty)empty.hidden=visible>0;};
-  function students(){const people=teacherVisibleStudents(),classes=[...new Map(people.filter(student=>student.classId).map(student=>[student.classId,student.className]))],statuses=[...new Set([...people.map(student=>student.status),'Đang học','Cần liên hệ','Bảo lưu','Hoàn thành'])].filter(Boolean),classOptions=[['','Tất cả lớp'],...classes];return `<div class="heading"><div><p class="eyebrow">GIÁO VIÊN / HỌC VIÊN</p><h1>Học viên</h1><p>Tìm theo tên hoặc mã, rồi lọc theo lớp và trạng thái. Chọn tên để xem tiến độ từng buổi.</p></div></div><div class="teacher-student-filters"><input class="search" id="student-search" type="search" placeholder="Tên hoặc mã học viên" aria-label="Tìm học viên"/><div class="teacher-student-class-filter"><button type="button" class="teacher-student-class-filter__trigger" data-action="toggle-student-class-filter" aria-label="Lọc theo lớp" aria-haspopup="listbox" aria-expanded="false" aria-controls="student-class-filter-menu"><span data-student-class-current>Tất cả lớp</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></button><div class="teacher-student-class-filter__menu" id="student-class-filter-menu" role="listbox" aria-label="Lọc theo lớp" hidden>${classOptions.map(([id,name],index)=>`<button type="button" role="option" class="teacher-student-class-filter__option ${index===0?'is-selected':''}" data-student-class-option data-class-id="${escape(id)}" aria-selected="${index===0}"><span>${escape(name)}</span>${index===0?'<i aria-hidden="true"><i class=ic-check></i></i>':''}</button>`).join('')}</div><select id="student-class-filter" class="teacher-student-class-filter__native" aria-hidden="true" tabindex="-1">${classOptions.map(([id,name])=>`<option value="${escape(id)}">${escape(name)}</option>`).join('')}</select></div><select id="student-status-filter" aria-label="Lọc theo trạng thái"><option value="">Tất cả trạng thái</option>${statuses.map(value=>`<option>${escape(value)}</option>`).join('')}</select></div><div class="teacher-student-directory" id="student-results">${studentDirectoryRows(people)}<p class="teacher-student-empty" data-student-filter-empty hidden>Không tìm thấy học viên phù hợp.</p></div>`;}
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="toggle-student-class-filter"]'),option=event.target.closest('[data-student-class-option]');
-    if(trigger){event.preventDefault();event.stopImmediatePropagation();const wrap=trigger.closest('.teacher-student-class-filter'),menu=wrap?.querySelector('.teacher-student-class-filter__menu'),opening=trigger.getAttribute('aria-expanded')!=='true';document.querySelectorAll('.teacher-student-class-filter.is-open').forEach(item=>{item.classList.remove('is-open');const openMenu=item.querySelector('.teacher-student-class-filter__menu');if(openMenu)openMenu.hidden=true;item.querySelector('.teacher-student-class-filter__trigger')?.setAttribute('aria-expanded','false');});if(opening&&menu){wrap.classList.add('is-open');menu.hidden=false;trigger.setAttribute('aria-expanded','true');}return;}
-    if(option){event.preventDefault();event.stopImmediatePropagation();const wrap=option.closest('.teacher-student-class-filter'),menu=wrap?.querySelector('.teacher-student-class-filter__menu'),select=wrap?.querySelector('#student-class-filter'),current=wrap?.querySelector('[data-student-class-current]'),filterTrigger=wrap?.querySelector('[data-action="toggle-student-class-filter"]'),value=option.dataset.classId||'';if(!select||!menu)return;select.value=value;if(current)current.textContent=option.querySelector('span')?.textContent||'';menu.querySelectorAll('[data-student-class-option]').forEach(item=>{const selected=item===option;item.classList.toggle('is-selected',selected);item.setAttribute('aria-selected',String(selected));item.querySelector('i')?.remove();if(selected)item.insertAdjacentHTML('beforeend','<i aria-hidden="true"><i class=ic-check></i></i>');});menu.hidden=true;wrap.classList.remove('is-open');filterTrigger?.setAttribute('aria-expanded','false');select.dispatchEvent(new Event('change',{bubbles:true}));filterTrigger?.focus();return;}
-    if(!event.target.closest('.teacher-student-class-filter'))document.querySelectorAll('.teacher-student-class-filter.is-open').forEach(item=>{item.classList.remove('is-open');const menu=item.querySelector('.teacher-student-class-filter__menu');if(menu)menu.hidden=true;item.querySelector('.teacher-student-class-filter__trigger')?.setAttribute('aria-expanded','false');});
-  },true);
-  document.addEventListener('keydown',event=>{
-    const trigger=event.target.closest('[data-action="toggle-student-class-filter"]'),option=event.target.closest('[data-student-class-option]');
-    if(trigger&&['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();const wrap=trigger.closest('.teacher-student-class-filter'),menu=wrap?.querySelector('.teacher-student-class-filter__menu');if(!menu)return;menu.hidden=false;wrap.classList.add('is-open');trigger.setAttribute('aria-expanded','true');const selected=menu.querySelector('[aria-selected="true"]');(selected||menu.querySelector('[data-student-class-option]'))?.focus();return;}
-    if((trigger||option)&&event.key==='Escape'){event.preventDefault();const wrap=(trigger||option).closest('.teacher-student-class-filter'),menu=wrap?.querySelector('.teacher-student-class-filter__menu');if(menu)menu.hidden=true;wrap?.classList.remove('is-open');wrap?.querySelector('[data-action="toggle-student-class-filter"]')?.setAttribute('aria-expanded','false');wrap?.querySelector('[data-action="toggle-student-class-filter"]')?.focus();return;}
-    if(option&&['ArrowDown','ArrowUp','Home','End'].includes(event.key)){event.preventDefault();const options=[...option.closest('.teacher-student-class-filter__menu').querySelectorAll('[data-student-class-option]')],index=options.indexOf(option),next=event.key==='Home'?0:event.key==='End'?options.length-1:(index+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;options[next]?.focus();}
-  },true);
-  function studentDetail(){const people=teacherVisibleStudents(),s=people.find(item=>item.id===state.params.id);if(!s)return `<section class="card"><h2>Chưa tìm thấy học viên</h2><p class="muted">Học viên này không thuộc lớp bạn đang dạy hoặc chưa có dữ liệu trên IPU.</p></section>`;const classId=s.classId,classRecord=database.classes.find(item=>item.id===classId),tasks=classCurriculumTasks(classId).filter(task=>!task.pathwayOnly||enrollmentCategory(s.id,classId)==='learning_path').sort((a,b)=>a.session-b.session||a.title.localeCompare(b.title)),sessions=[...new Set(tasks.map(task=>Number(task.session)))],openSessions=state.studentProgressOpenSessions||(state.studentProgressOpenSessions=[s.currentSession||sessions.at(-1)]);const statusInfo=(task)=>{const status=submissionStatusFor(s.id,task,classId),marked=markingStatusFor(s.id,task.id,classId),published=Boolean(marked?.publishedAt||feedbackFor(s.id,task.id,classId));return {status,label:status==='submitted'?'Đã nộp đúng hạn':status==='late'?'Đã nộp trễ':status==='not_applicable'?'Không áp dụng':'Chưa nộp',marking:needsTeacherMarking(task)?published?'Đã có nhận xét':status==='submitted'||status==='late'?'Chờ chấm':'Chưa nộp':'Không cần chấm'};};return `<div class="heading"><div><p class="eyebrow">HỌC VIÊN / TIẾN ĐỘ THEO BUỔI</p><h1>${escape(s.name)}</h1><p>${escape(s.id)} · ${escape(s.className)} · Buổi ${s.currentSession}/${s.sessionTotal}</p></div>${button('Về danh sách học viên','nav','outline','data-route="students"')}</div><div class="metrics teacher-student-progress-metrics"><div><b>${s.completed}/${s.total}</b><span>Đã nộp</span></div><div><b>${s.onTime}</b><span>Đúng hạn</span></div><div><b>${s.late}</b><span>Nộp trễ</span></div><div><b>${s.missing}</b><span>Chưa nộp</span></div></div><div class="teacher-student-session-list">${sessions.map(session=>{const sessionTasks=tasks.filter(task=>Number(task.session)===session),open=openSessions.includes(session);return `<section class="teacher-student-session ${open?'is-open':''}"><button class="teacher-student-session__head" data-action="toggle-student-progress-session" data-session="${session}" aria-expanded="${open}"><span><b>Buổi ${session} · ${escape(sessionName(session))}</b><small>${sessionTasks.length} bài</small></span><i>${open?'−':'＋'}</i></button>${open?`<div class="teacher-student-session__tasks">${sessionTasks.map(task=>{const info=statusInfo(task),due=dueFor(task,classId);return `<article class="teacher-student-task"><div><b>${escape(compactProgressTaskName(task))}</b><small>${escape(task.title)}${due?` · Hạn ${escape(date(due))}`:''}</small></div><span class="cell-status ${info.status==='submitted'?'on':info.status==='late'?'late':info.status==='missing'?'missing':''}">${info.label}</span><small class="teacher-student-task__marking">${info.marking}</small></article>`;}).join('')}</div>`:''}</section>`;}).join('')||'<section class="card"><p>Chưa có task trong giáo án lớp này.</p></section>'}</div>`;}
-  function marking(task){ const type=task.type==='speaking'?'speaking':task.type,student=roster.find(item=>item.id===state.params.studentId)||roster[0],marked=Boolean(markingStatusFor(student.id,task.id)); return `<div class="heading"><div><p class="eyebrow">CHẤM ${skill[type].label.toUpperCase()} / WS K12</p><h1>${student.name}</h1><p>${statusLabel(task.status)} · ${marked?'Đã chấm':'Chưa chấm'} · Hạn chấm: hôm nay</p></div>${button('Xuất bản feedback','publish-feedback')}</div><div class="marking-grid"><aside class="mark-context">${badge(type)}<h3>${task.title}</h3>${type!=='speaking'?'<button class="prompt-image mini" data-action="zoom-prompt"><span>ĐỀ TASK 1</span><i></i><i></i><i></i><i></i></button>':'<div class="video-placeholder">Video Speaking</div>'}<p>Word count: 186</p><hr><b>Tiêu chí cần tập trung</b><small>Chọn tối đa 2 tiêu chí</small><div class="criteria">${criteria[type].map(c=>`<button class="${state.selectedCriteria.includes(c)?'selected':''}" data-action="criterion" data-criterion="${escape(c)}">${c}</button>`).join('')}</div></aside><section class="teacher-editor"><div class="toolbar"><button data-teacher-format="bold"><b>B</b></button><button data-teacher-format="italic"><i>I</i></button><button data-teacher-format="underline"><u>U</u></button><button data-teacher-format="insertUnorderedList">• List</button><button data-action="add-comment"><i class=ic-comment></i> Comment</button><span>Bản bài nộp gốc · Nội dung giáo viên thêm vào có màu navy</span></div><article id="teacher-essay" contenteditable="true">The bar chart illustrates the percentage of residents who used four different kinds of transport in a city from 2000 to 2020.<br><br>Overall, car usage declined substantially, while the proportion of people <mark>travelling by bicycle</mark> rose steadily. Bus and train use experienced smaller changes over the period.</article></section><aside class="comments"><h3>Comments</h3><div id="comment-list"><article><b>Cô Lan</b><p>Hãy nêu số liệu cụ thể hơn ở đoạn Overview.</p></article><article><b>Cô Lan</b><p>“accounting for” phù hợp hơn ở đây.</p></article></div></aside></div>`;}
+  function students(...args){return teacherModule.students(...args);}
+  function studentDetail(...args){return teacherModule.studentDetail(...args);}
+  function marking(...args){return teacherModule.marking(...args);}
+  teacherModule?.installStudentScreens(sharedScope);
   function curriculumLevelLogo(curriculum){const key=`${curriculum?.id||''} ${curriculum?.name||''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[–—]/g,'-');if(/pre[\s_-]*read[\s_-]*(lis|listening)/.test(key))return 'Pre A';if(/pre[\s_-]*write[\s_-]*speak/.test(key))return 'Pre B';if(/advanced|(^|[^a-z])ad([^a-z]|$)/.test(key))return 'AD';if(/pre[\s_-]*a([^a-z]|$)/.test(key))return 'Pre A';if(/pre[\s_-]*b([^a-z]|$)/.test(key))return 'Pre B';if(/read[\s_-]*(lis|listening)|(^|[^a-z])rl([^a-z]|$)/.test(key))return 'RL';if(/write[\s_-]*speak|(^|[^a-z])ws([^a-z]|$)/.test(key))return 'WS';const words=String(curriculum?.name||'').trim().split(/\s+/).filter(Boolean);return words.slice(0,2).map(word=>word[0]).join('').toUpperCase()||'?';}
   function curricula(...args){return academicModule.curricula(...args);}
   function academicResourceLibrary(...args){return academicModule.academicResourceLibrary(...args);}
@@ -2125,7 +2030,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   function advisorProgress(){return `<div class="heading"><div><p class="eyebrow">TƯ VẤN VIÊN / QUẢN LÝ LỚP</p><h1>Tiến độ · Write–Speak K12</h1><p>Đổi category ngay dưới tên học viên. Reading–Listening chỉ được giao cho học viên Theo lộ trình.</p></div></div>${classProgressBySession()}${classProgressSummary()}`;}
   function progressTable(summary){return `${summary?'<div class="metrics compact"><div><b>32</b><span>Đã nộp</span></div><div><b>27</b><span>Đúng hạn</span></div><div><b>5</b><span>Nộp muộn</span></div><div><b>8</b><span>Chưa nộp</span></div></div>':''}<div class="table-wrap"><table><thead><tr><th>Bài tập</th><th>Deadline</th>${roster.map(s=>`<th>${s.name}</th>`).join('')}</tr></thead><tbody>${tasks().filter(t=>[3,4,7,12,13].includes(t.session)).map((t,i)=>`<tr><td>${badge(t.type)}<br><b>${t.title}</b></td><td>${date(t.deadline).slice(0,10)}</td>${roster.map((_,j)=>`<td><span class="cell-status ${['on','late','missing'][(i+j)%3]}">${['Đúng hạn','Nộp muộn','Chưa nộp'][(i+j)%3]}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
   function importView(){return `<div class="heading"><div><p class="eyebrow">TƯ VẤN VIÊN / IMPORT</p><h1>Thêm học viên từ file</h1><p>Tải mẫu, điền dữ liệu rồi kiểm tra trước khi thêm vào lớp.</p></div></div><div class="two"><section class="card"><span class="eyebrow">BƯỚC 1 · TẢI FILE MẪU</span><h2>Mẫu Excel / CSV</h2><p>Các cột bắt buộc: Họ tên, email, mã học viên, mã lớp.</p>${button('↓ Tải mẫu Excel','download-template')}${button('↓ Tải mẫu CSV','download-template','outline')}</section><section class="card"><span class="eyebrow">BƯỚC 2 · IMPORT</span><div class="dropzone"><b>↑ Kéo thả file tại đây</b><p>hoặc</p>${button('Chọn file','choose-import','outline')}<small>Hỗ trợ .xlsx, .csv</small></div></section></div><section class="card instructions"><h2>Lưu ý trước khi import</h2><ol><li>Mỗi email chỉ thuộc về một hồ sơ học viên.</li><li>Không tạo hồ sơ trùng khi học viên quay lại học.</li><li>Dòng có lỗi sẽ được hiển thị để bạn sửa trước khi xác nhận.</li></ol></section>`;}
-  function speakingMarking(task){return `<div class="heading"><div><p class="eyebrow">CHẤM SPEAKING / WS K12</p><h1>Minh Anh · ${task.title}</h1><p>Video YouTube Unlisted của học viên · Nộp đúng hạn</p></div>${button('Xuất bản feedback','publish-feedback')}</div><div class="speaking-marking"><section class="teacher-speaking-workspace"><div class="student-video"><iframe src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ" title="Video Speaking của Minh Anh" allow="autoplay; fullscreen" allowfullscreen></iframe></div><h3>Nhận xét của giáo viên</h3><div class="toolbar speaking-toolbar"><button data-teacher-format="bold"><b>B</b></button><button data-teacher-format="italic"><i>I</i></button><button data-teacher-format="underline"><u>U</u></button><button data-teacher-format="insertUnorderedList">• List</button><button data-action="add-comment"><i class=ic-comment></i> Comment</button></div><article id="teacher-essay" contenteditable="true" data-placeholder="Gõ nhận xét tổng quan về phần Speaking..."></article><div class="audio-feedback"><button id="record-audio" class="btn outline">● Ghi âm feedback phát âm</button><span id="audio-status">Chưa có audio feedback</span><audio id="audio-preview" controls hidden></audio></div></section><aside class="comments"><h3>Comments</h3><div id="comment-list"><article><b>Cô Lan</b><p>Phần mở đầu rõ ràng; hãy nối ý giữa các câu mượt hơn.</p></article></div></aside></div>`;}
+  function speakingMarking(...args){return teacherModule.speakingMarking(...args);}
   function sharedClassGrid(canEditCategory){const label=canEditCategory?'Bạn có thể mở tiến độ và chỉnh category học viên trong lớp.':'Bạn có thể xem tiến độ lớp; category học viên do Tư vấn quản lý.',classList=database.classes.filter(item=>demoClassRosters[item.id]);return `<div class="heading"><div><p class="eyebrow">${current().label.toUpperCase()} / QUẢN LÝ LỚP</p><h1>${current().role==='teacher'?'Lớp tôi đang dạy':'Các lớp đang triển khai'}</h1><p>${label}</p></div></div><div class="class-toolbar"><input class="search" id="class-search" placeholder="Tên lớp, tên học viên hoặc mã học viên"/><select id="class-sort"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select><select id="class-grid"><option value="3">Lưới 3 cột</option><option value="4">Lưới 4 cột</option></select></div><div class="class-grid" id="class-grid-list" style="--class-columns:3">${classList.map((item,index)=>{const classId=item.id;return `<article class="card" data-class="${item.name} ${rosterForClass(classId).map(student=>`${student.name} ${student.id}`).join(' ')}"><h2>${item.name}</h2><p>${rosterForClass(classId).length} học viên · Buổi ${13-index*2}/42</p><p>${current().label}</p><div class="card-actions">${button('Thông tin lớp','open-class-info','outline',`data-class-id="${classId}"`)}${button('Tiến độ bài tập','open-class-progress','outline',`data-class-id="${classId}"`)}${current().role==='teacher'?`${button('Giáo án lớp','open-class-curriculum','outline',`data-class-id="${classId}"`)}${button('Nhập điểm','open-score-class','outline',`data-class-id="${classId}"`)}`:''}</div></article>`}).join('')}</div>`;}
   function staffAlerts(){const risk=roster.filter(student=>commitment(student.id).status==='Nguy cơ mất cam kết'),exams=roster.filter(student=>studentProfile(student.id).plannedExam).sort((a,b)=>studentProfile(a.id).plannedExam.localeCompare(studentProfile(b.id).plannedExam));return `<section class="staff-alerts"><div><b><i class=ic-alert></i> ${risk.length} học viên nguy cơ mất cam kết</b><span>${risk.map(student=>`${student.name} · ${student.id}`).join(' · ')||'Chưa có cảnh báo'}</span></div><div><b><i class=ic-clock></i> ${exams.length} học viên dự tính thi</b><span>${exams.map(student=>`${student.name} · ${studentProfile(student.id).plannedExam.split('-').reverse().join('/')}`).join(' · ')||'Chưa có lịch thi'}</span></div></section>`;}
   function classRosterTable(editable=false,classId=state.params.classId||defaultClassId){const classRoster=rosterForClass(classId);return `<div class="sheet-wrap"><table class="sheet roster-sheet ${editable?'roster-editable':''}"><thead><tr><th>Học viên</th><th>Mã HV</th><th>Category</th><th>Cam kết</th><th>Thi dự tính</th>${editable?'<th>Thông tin đáng chú ý</th>':''}<th>Trạng thái</th></tr></thead><tbody>${classRoster.map(student=>{const profile=studentProfile(student.id),category=enrollmentCategory(student.id,classId),commitmentText=profile.commitmentText||'',canEditExam=editable||state.role==='teacher',examEditor=canEditExam?`<input type="date" data-exam="${student.id}" value="${profile.plannedExam||''}"/><small class="exam-source">${profile.plannedExamUpdatedBy?`Cập nhật bởi ${profile.plannedExamUpdatedBy}`:'Chưa có dự tính'}</small>`:(profile.plannedExam?profile.plannedExam.split('-').reverse().join('/'):'—');return `<tr><td><button type="button" class="student-name ${profile.note?'has-note':''}" data-action="open-student-profile" data-student-id="${student.id}">${student.name}${profile.note?`<span class="student-note"><b>Thông tin đáng chú ý</b>${escape(profile.note)}</span>`:''}</button></td><td>${student.id}</td><td>${editable?`<select data-category="${student.id}"><option value="single_course" ${category==='single_course'?'selected':''}>Khoá lẻ</option><option value="learning_path" ${category==='learning_path'?'selected':''}>Theo lộ trình</option></select>`:(category==='learning_path'?'Theo lộ trình':'Khoá lẻ')}</td><td>${editable?`<textarea class="roster-commitment" data-commitment="${student.id}" placeholder="Ví dụ: Cam kết đạt IELTS 5.0 khi kết thúc khóa">${escape(commitmentText)}</textarea>`:`<span class="commitment-scope">${commitmentText?escape(commitmentText):'<small>Chưa cập nhật nội dung cam kết</small>'}</span>`}</td><td>${examEditor}</td>${editable?`<td><textarea class="roster-note" data-note="${student.id}" placeholder="Ghi chú nội bộ cho GV và Team Aca">${escape(profile.note||'')}</textarea></td>`:''}<td>${editable?`<select data-student-status="${student.id}"><option ${profile.status==='Đang học'?'selected':''}>Đang học</option><option ${profile.status==='Bảo lưu'?'selected':''}>Bảo lưu</option><option ${profile.status==='Hoàn thành'?'selected':''}>Hoàn thành</option></select>`:profile.status}</td></tr>`}).join('')||`<tr><td colspan="${editable?7:6}"><span class="muted">Lớp này chưa có học viên.</span></td></tr>`}</tbody></table></div>${editable?`<div class="sheet-actions">${button('Lưu thông tin học viên','request-save-student-profiles')}</div>`:state.role==='teacher'?`<div class="sheet-actions">${button('Lưu dự tính thi','request-save-exam-plans')}</div>`:''}`;}
@@ -2178,17 +2083,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   function certificate(){const studentId=currentStudentId(),curriculumId=database.classes.find(item=>item.id===currentStudentClassId())?.curriculumId||currentCurriculum()?.id||'write-speak-60',certificate=database.liveMode?(database.certificatePreferences?.[`${studentId}:${curriculumId}`]||{}):(database.certificates[studentId]||{}),nameSize=certificate.nameSize||74;return `<div class="heading"><div><p class="eyebrow">HỌC VIÊN / CHỨNG CHỈ</p><h1>Xuất chứng chỉ của bạn</h1><p>Điền họ tên và ngày kết khoá ở mặt 1. Bạn có thể xem trước và tải đầy đủ chứng chỉ 2 mặt.</p></div></div><section class="certificate-workspace"><div class="certificate-form card"><h2>Thông tin trên chứng chỉ</h2><label>Họ tên hiển thị<input id="certificate-name" value="${escape(certificate.name||'')}" placeholder="Ví dụ: Nguyễn Minh Anh" autocomplete="name"/></label><label>Ngày kết khoá<input id="certificate-completion-date" type="date" value="${escape(certificate.completionDate||'')}"/></label><label class="certificate-size-label">Cỡ chữ tên<span><input id="certificate-name-size" type="range" min="54" max="200" step="1" value="${nameSize}"/><output id="certificate-name-size-value">${nameSize}</output></span></label><p class="muted">Tên: Cormorant Garamond, italic, không in đậm. Ngày kết khoá: Arapey. Mặt 2 giữ nguyên theo template.</p>${button('↓ Tải chứng chỉ PDF 2 mặt','download-certificate')}</div><div class="certificate-preview card"><div class="certificate-preview-heading"><h2>Xem trước</h2><small>2 mặt chứng chỉ IPU</small></div><div class="certificate-pages"><figure><figcaption>Mặt 1 · Thông tin của bạn</figcaption><canvas id="certificate-canvas" aria-label="Xem trước mặt 1 chứng chỉ"></canvas></figure><figure><figcaption>Mặt 2 · Template gốc</figcaption><canvas id="certificate-canvas-page2" aria-label="Xem trước mặt 2 chứng chỉ"></canvas></figure></div></div></section>`;}
   function profile(){if(state.route==='certificate')return certificate();if(state.route==='speaking-marking')return speakingMarking(taskById(state.params.id)||taskById('s7-video4'));if(state.route==='exam-code')return `<div class="heading"><div><p class="eyebrow">BUỔI 41 / THI CUỐI KHÓA WRITING</p><h1>Nhập mã đề</h1><p>Nhập mã đề giáo viên đã phát để nhận đúng đề thi của bạn.</p></div></div><section class="card exam-code"><label>Mã đề<input id="exam-code" placeholder="Ví dụ: 01" maxlength="2"/></label><p>Hệ thống hiện có 3 mã đề: 01, 02 và 03.</p>${button('Nhận đề thi','start-exam')}</section>`;if(state.route==='teacher-class-grid')return sharedClassGrid(false);if(state.route==='academic-classes')return sharedClassGrid(false);return `<div class="heading"><div><p class="eyebrow">TÀI KHOẢN</p><h1>${current().name}</h1><p>${current().label} · Chế độ Master Builder (prototype local)</p></div></div><section class="card"><h2>Thông tin tài khoản</h2><p>Trong phiên bản triển khai chính thức, mỗi người dùng sẽ đăng nhập bằng email và mật khẩu theo vai trò của mình.</p>${button('Đổi chế độ xem','switch-role')}</section>`;}
   function teacherClassCurriculum(){const classId=state.params.classId||'class-ws-k12',className=`Write–Speak K${classId.slice(-2)}`,list=classCurriculumTasks(classId),copy=classCurriculum(classId);return `<div class="heading"><div><p class="eyebrow">GIÁO VIÊN / GIÁO ÁN LỚP</p><h1>${className}</h1><p>Bản sao giáo án riêng của lớp. Các thay đổi tại đây không ảnh hưởng giáo án gốc, lớp khác hoặc quy tắc cam kết.</p></div></div><div class="session-list academic-session-grid teacher-class-curriculum">${Array.from({length:42},(_,index)=>index+1).map(session=>{const sessionTasks=list.filter(task=>task.session===session&&!task.pathwayOnly),open=state.openSessions.includes(session);return `<article class="session ${open?'open':''}"><div class="session-title-row"><button class="session-head" data-action="toggle-session" data-session="${session}"><b>${open?'<i class=ic-down></i>':'›'}</b><span><strong>Buổi ${session} · ${sessionName(session)}</strong><small>${sessionTasks.length} task</small></span></button>${button('+ Thêm task','add-class-curriculum-task','outline',`data-session="${session}" data-class-id="${classId}"`)}</div>${open?`<div class="session-body">${sessionTasks.map(task=>`<div class="task-row"><div><b>${task.title}</b><small>${task.type==='speaking'?'Video câu hỏi / câu hỏi trực tiếp':task.type==='quizlet'?'Link Quizlet':'Ảnh đề / đề bài / gợi ý'}</small></div><div class="task-actions">${button('Chỉnh sửa','edit-class-curriculum-task','outline',`data-id="${task.id}" data-class-id="${classId}"`)}${(task.source==='teacher_extra'||copy.addedTasks.some(item=>item.id===task.id))?button('Xóa','delete-class-curriculum-task','outline',`data-id="${task.id}" data-class-id="${classId}"`):''}</div></div>`).join('')||'<p class="empty">Chưa có task cho Buổi này.</p>'}</div>`:''}</article>`}).join('')}</div>`;}
-  function leave(){
-    // The leave-history panel belongs to the signed-in teacher. The domain
-    // snapshot can contain entries for several teachers, so showing the whole
-    // array here makes identical generic leave labels look like duplicates.
-    const allEntries=database.teacherLeaveEntries||[],entries=database.liveMode
-      ?allEntries.filter(entry=>entry.teacherId===state.accountId)
-      :allEntries.filter(entry=>!entry.teacherId||entry.teacherId===state.accountId||entry.teacherId==='user-teacher'),classes=teacherLeaveClasses(),mode=state.teacherLeaveMode||'range',grouped=new Map();
-    entries.forEach(entry=>{const key=JSON.stringify([entry.teacherId,entry.start,entry.end,entry.note]);const group=grouped.get(key)||{...entry,classIds:[]};(entry.classIds||[]).forEach(id=>{if(!group.classIds.includes(id))group.classIds.push(id);});grouped.set(key,group);});
-    const history=[...grouped.values()],selection=state.leaveCalendarSelections?.['teacher-leave'],pickedCount=Object.values(selection?.classIdsByDate||{}).reduce((total,ids)=>total+ids.length,0),historyRow=entry=>{const classNames=entry.classIds.length?entry.classIds.map(id=>{const record=database.classes.find(item=>item.id===id);return record?`${record.classShift?`Ca ${record.classShift} · `:''}${record.name}`:id;}).join(' · '):'Tất cả lớp được phân công (đợt nghỉ cũ)';return `<div><b>${escape(entry.note||'Nghỉ phép Giáo viên')}</b><span>${leaveDateLabel(entry.start)}${entry.end&&entry.end!==entry.start?` – ${leaveDateLabel(entry.end)}`:''} · ${escape(classNames)}</span></div>`;};
-    return `<div class="heading"><div><p class="eyebrow">GIÁO VIÊN / LỊCH LÀM VIỆC</p><h1>Nghỉ phép</h1><p>Chọn ngày, sau đó tick ca và lớp bạn cần nghỉ. Nếu chọn theo khoảng, bấm từng ngày trong khoảng để chọn lớp tương ứng; lớp không được chọn vẫn học bình thường.</p></div></div><div class="leave-page-grid"><section class="card leave-form"><div class="leave-form-heading"><div><span class="eyebrow">THÔNG BÁO NGHỈ PHÉP</span><h2>Chọn ngày nghỉ</h2></div><span class="leave-role-chip">Giáo viên</span></div><div class="leave-mode-toggle" role="group" aria-label="Cách chọn ngày nghỉ"><button type="button" class="${mode==='range'?'is-active':''}" data-action="teacher-leave-mode" data-mode="range" aria-pressed="${mode==='range'}">Theo khoảng ngày</button><button type="button" class="${mode==='multiple'?'is-active':''}" data-action="teacher-leave-mode" data-mode="multiple" aria-pressed="${mode==='multiple'}">Chọn nhiều ngày riêng lẻ</button></div>${leaveCalendar('teacher-leave','teacher-leave-start','teacher-leave-end',mode)}<label class="leave-note-field">Ghi chú<input id="teacher-leave-note" placeholder="Ví dụ: Nghỉ phép cá nhân"/></label><div class="leave-impact"><span class="leave-impact-icon"><i class=ic-bolt></i></span><div><b>Ca/lớp đã chọn</b><p>${pickedCount?`${pickedCount} lựa chọn · sẽ chỉ báo nghỉ cho các lớp đã tick.`:classes.length?`${classes.length} lớp đang được phân công. Bấm ngày trên lịch để xem ca học và chọn lớp.`:'Chưa có lớp đang được phân công cho tài khoản này.'}</p></div></div><div class="leave-form-actions">${button('Cập nhật ngày nghỉ','save-teacher-leave','primary')}</div></section><section class="card holiday-history"><div class="leave-form-heading"><div><span class="eyebrow">LỊCH LÀM VIỆC</span><h2>Lịch nghỉ phép đã cập nhật</h2></div><span class="leave-history-count">${history.length} đợt</span></div>${history.length?`<div class="holiday-list">${history.map(historyRow).join('')}</div>`:'<div class="leave-empty-state"><span><i class=ic-grid></i></span><b>Chưa có ngày nghỉ phép nào</b><p>Các ca/lớp đã đăng ký sẽ xuất hiện tại đây để bạn tiện theo dõi.</p></div>'}</section></div>`;
-  }
+  function leave(...args){return teacherModule.leave(...args);}
   function advisorCertificateTemplates(){
     const curricula=Object.values(database.curricula);
     return `<div class="heading"><div><p class="eyebrow">TƯ VẤN VIÊN / TEMPLATE CHỨNG CHỈ</p><h1>Quản lý template chứng chỉ</h1><p>Template gắn với tên level; mã giáo án được hiển thị nhỏ bên dưới để tra cứu.</p></div></div><div class="certificate-template-list">${curricula.map(curriculum=>{
@@ -2473,7 +2368,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   function dashboard(){const urgent=taskById('wt1-city')||tasks().find(task=>task.type==='wt1')||tasks()[0],feedback=feedbackFor('HV-001','wt2-tech')||{score:'—',criteria:[]};return `${welcome()}<section><h2>Tiến độ của bạn</h2><div class="three">${[['wt1',12,20],['wt2',8,15],['speaking',6,10]].map(([type,done,total])=>`<article class="progress-card"><div>${badge(type)}<strong>${done} / ${total} bài</strong></div><div class="progress"><i class="${skill[type].color}" style="width:${done/total*100}%"></i></div></article>`).join('')}</div></section><div class="two"><article class="card priority"><span class="eyebrow">VIỆC QUAN TRỌNG NHẤT HÔM NAY</span>${badge(urgent.type)}<h3>${urgent.title}</h3><p>Hạn nộp: <b>${date(dueFor(urgent))}</b></p>${button(urgent.type==='quizlet'?'Mở Quizlet':'Làm bài ngay','open-task','primary',`data-id="${urgent.id}"`)}</article><article class="card feedback"><span class="eyebrow">GIÁO VIÊN VỪA NHẮN BẠN</span><h3><b class="score">${feedback.score}</b> Writing Task 2</h3><p>${feedback.comment||'Chưa có feedback mới.'}</p><div>${feedback.criteria.map(item=>`<span class="chip">${item}</span>`).join('')}</div>${button('Xem toàn bộ nhận xét','open-result','outline')}</article></div>`;}
   function speaking(task){const classId=currentStudentClassId(),studentId=currentStudentId(),key=classTaskIdFor(classId,task),saved=database.submissions?.[studentId]?.videos?.[key]||database.submissions?.[studentId]?.videos?.[task.id]||state.videos[key]||state.videos[task.id];return `<div class="heading"><div><p class="eyebrow">BUỔI ${task.session} / SPEAKING</p><h1>${task.title}</h1><p>Hạn nộp: ${date(dueFor(task,classId))}</p></div></div><section class="speaking"><div class="source-video">${taskSourceVideoEmbed(task.video,'Video câu hỏi')}</div><h2>Nộp link video YouTube</h2><p>Đăng video ở chế độ <b>Unlisted</b>, sau đó dán link tại đây để giáo viên có thể xem trực tiếp.</p><div class="link-form"><input id="youtube-link" value="${escape(saved||'')}" placeholder="https://www.youtube.com/watch?v=..." />${button('Kiểm tra & lưu link','save-video')}</div><div id="video-preview">${saved?youtubePreview(saved):''}</div></section>`;}
   document.addEventListener('click', event=>{const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action,id=button.dataset.id;if(action==='back'){event.stopImmediatePropagation();goBack();return;}if(action==='open-task'&&taskById(id)?.exam){event.stopImmediatePropagation();go('exam-code',{id});return;}if(action==='start-exam'){event.stopImmediatePropagation();const code=document.querySelector('#exam-code')?.value.trim(),taskId=state.params.id||'ws-41-89',expected=database.examAssignments?.[`HV-001:${defaultClassId}:${taskId}`];if(!expected||code!==expected){notify('Mã đề không đúng với đề đã được Team học thuật phân cho bạn.');return;}go('writing',{id:taskId,examCode:code});return;}if(action==='mark-task'&&taskById(id)?.type==='speaking'){event.stopImmediatePropagation();go('speaking-marking',{id});return;}if(action==='nav'&&button.dataset.route==='classes'&&state.role==='teacher'){event.stopImmediatePropagation();go('teacher-class-grid');return;}if(action==='open-role-class'&&state.role!=='teacher'){event.stopImmediatePropagation();go(state.role==='academic'?'class-detail':'advisor-progress');}},true);
-  root.addEventListener('click', event=>{const button=event.target.closest('[data-action]');if(!button)return;if(button.dataset.action==='add-comment'){event.stopImmediatePropagation();const selected=getSelection().toString().trim();if(!selected){notify('Hãy bôi chọn đoạn văn trước khi thêm comment.');return;}document.execCommand('hiliteColor',false,'#fff3a8');const id=`comment-${Date.now()}`,list=document.querySelector('#comment-list'),teacherName=escape(state.accountName||current().name||'Giáo viên');list?.insertAdjacentHTML('beforeend',`<article data-comment-id="${id}"><div class="comment-meta"><b>${teacherName}</b><button class="plain delete-comment" data-action="delete-comment" data-comment-id="${id}" aria-label="Xóa comment">×</button></div><div class="inline-comment" contenteditable="true" data-placeholder="Gõ comment tại đây..."></div></article>`);list?.querySelector(`[data-comment-id="${id}"] .inline-comment`)?.focus();}if(button.dataset.action==='delete-comment'&&button.dataset.holdExecuted!=='true'){event.stopImmediatePropagation();const id=button.dataset.commentId,comment=document.querySelector(`#comment-list [data-comment-id="${CSS.escape(id)}"]`),summary=comment?.querySelector('.inline-comment')?.textContent?.trim();openHoldDeleteDialog('Xóa comment?',summary?`Comment “${summary.slice(0,100)}” sẽ bị xóa.`:'Comment này sẽ bị xóa.', 'Xóa comment','delete-comment',`data-comment-id="${escape(id)}"`);}},true);
+  teacherModule?.installFeedbackComposer(sharedScope);
   const applyProfileChanges = (full=false) => {roster.forEach(student=>{const profile=studentProfile(student.id),category=document.querySelector(`[data-category="${student.id}"]`),exam=document.querySelector(`[data-exam="${student.id}"]`),commitment=document.querySelector(`[data-commitment="${student.id}"]`),note=document.querySelector(`[data-note="${student.id}"]`),status=document.querySelector(`[data-student-status="${student.id}"]`);if(category&&full)setEnrollmentCategory(student.id,category.value);if(exam&&exam.value!==profile.plannedExam){profile.plannedExam=exam.value;profile.plannedExamUpdatedBy=current().label;}if(commitment&&full)profile.commitmentText=commitment.value.trim();if(note&&full)profile.note=note.value.trim();if(status&&full)profile.status=status.value;});save();render();notify(full?'Đã lưu hồ sơ, nội dung cam kết, dự tính thi và ghi chú nội bộ.':'Đã lưu dự tính thi.');};
   document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger)return;const action=trigger.dataset.action;if(!['request-save-student-profiles','request-save-exam-plans','confirm-profile-save'].includes(action))return;event.stopImmediatePropagation();if(action==='confirm-profile-save'){const full=state.pendingProfileSave==='full';state.pendingProfileSave='';document.querySelector('#modal-root').innerHTML='';applyProfileChanges(full);return;}const full=action==='request-save-student-profiles',changed=roster.filter(student=>{const input=document.querySelector(`[data-exam="${student.id}"]`);return input&&input.value!==studentProfile(student.id).plannedExam;});const other=changed.find(student=>{const source=studentProfile(student.id).plannedExamUpdatedBy;return source&&source!==current().label;});if(other){state.pendingProfileSave=full?'full':'exam';modal(`<h2>Xác nhận cập nhật dự tính thi</h2><p><b>${other.name}</b> đã được ${studentProfile(other.id).plannedExamUpdatedBy} cập nhật dự tính thi. Bạn đã confirm với ${studentProfile(other.id).plannedExamUpdatedBy==='Giáo viên'?'giáo viên':'tư vấn'} chưa?</p>${button('Đã confirm, lưu thay đổi','confirm-profile-save')}${button('Quay lại kiểm tra','close-modal','outline')}`);return;}applyProfileChanges(full);},true);
   document.addEventListener('click',event=>{const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action;if(action==='open-score-class'){event.stopImmediatePropagation();go('scores',{classId:button.dataset.classId||'class-ws-k12'});return;}if(action==='save-scores'){event.stopImmediatePropagation();document.querySelectorAll('[data-score]').forEach(input=>{const [studentId,key]=input.dataset.score.split(':');database.assessments[studentId][key]=input.value===''?null:Number(input.value);});save();render();notify(state.role==='advisor'?'Đã lưu điểm thi thật. Overall 4 kỹ năng đã được tính lại.':'Đã lưu bảng điểm. Overall Writing và Overall thi thật đã được tính lại.');return;}if(action==='save-student-profiles'){event.stopImmediatePropagation();roster.forEach(student=>{const profile=studentProfile(student.id),category=document.querySelector(`[data-category="${student.id}"]`),exam=document.querySelector(`[data-exam="${student.id}"]`),commitment=document.querySelector(`[data-commitment="${student.id}"]`),note=document.querySelector(`[data-note="${student.id}"]`),status=document.querySelector(`[data-student-status="${student.id}"]`);if(category)setEnrollmentCategory(student.id,category.value);if(exam)profile.plannedExam=exam.value;if(commitment)profile.commitmentText=commitment.value.trim();if(note)profile.note=note.value.trim();if(status)profile.status=status.value;});save();render();notify('Đã lưu thông tin học viên, nội dung cam kết và ghi chú nội bộ.');return;}},true);
@@ -2514,7 +2409,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action="confirm-delete-class-curriculum-task"]');if(!trigger)return;event.stopImmediatePropagation();const classId=trigger.dataset.classId||state.params.classId||'class-ws-k12',taskId=trigger.dataset.id,copy=classCurriculum(classId),isAdded=copy.addedTasks.some(task=>task.id===taskId);if(isAdded)copy.addedTasks=copy.addedTasks.filter(task=>task.id!==taskId);else if(database.classTasks.some(task=>task.id===taskId)){state.customTasks=state.customTasks.filter(task=>task.id!==taskId);database.classTasks=state.customTasks;}else copy.hiddenTaskIds=[...new Set([...copy.hiddenTaskIds,taskId])];delete copy.taskEdits[taskId];save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã xóa task khỏi giáo án riêng của lớp.');},true);
   document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action="open-class-submission"]');if(!trigger)return;event.stopImmediatePropagation();const task=taskById(trigger.dataset.id);if(!task)return;go(task.type==='speaking'?'speaking-marking':'marking',{id:task.id,studentId:trigger.dataset.studentId,classId:trigger.dataset.classId||defaultClassId});},true);
   if(authBridge?.publishFeedback){const publishFeedback=authBridge.publishFeedback.bind(authBridge);authBridge.publishFeedback=async options=>{await window.ipuCommitFeedbackDraft?.();const result=await publishFeedback(options);if(result?.version?.id)delete database.feedbackDrafts[`${state.accountId}:${result.version.id}`];return result;};}
-  document.addEventListener('click',async event=>{const trigger=event.target.closest('[data-action="publish-feedback"]');if(!trigger)return;event.stopImmediatePropagation();if(!state.selectedCriteria.length){notify('Hãy chọn ít nhất một tiêu chí cần tập trung.');return;}const task=taskById(state.params.id)||taskById('wt2-tech'),studentId=state.params.studentId||'HV-001',classId=state.params.classId||defaultClassId,key=submissionKeyFor(studentId,classId,task),editedHtml=document.querySelector('#teacher-essay')?.innerHTML||'',submissionVersionId=state.params.submissionVersionId||null,capture=window.ipuAudioCapture;try{if(!state.authenticated||!authBridge.enabled)throw new Error('Hãy đăng nhập để xuất bản feedback trên IPU.');trigger.disabled=true;const captureKey=`${classId}:${studentId}:${state.params.id}:${submissionVersionId||''}`;if(capture?.blob&&capture.taskKey!==captureKey)throw new Error('Bản ghi âm thuộc một bài khác. Hãy ghi âm lại cho bài này.');let audioBlob=capture?.blob||null;if(capture?.recorder&&capture.recorder.state!=='inactive')audioBlob=await new Promise(resolve=>{capture.finishResolve=resolve;capture.finishPromise=new Promise(done=>{const prior=capture.finishResolve;capture.finishResolve=value=>{prior?.(value);done(value);};});if(capture.recorder.state==='recording')capture.activeMs+=Date.now()-capture.segmentStartedAt;capture.recorder.stop();});let audioStoragePath=null;if(task.type==='speaking'&&audioBlob)audioStoragePath=await authBridge.uploadSpeakingFeedbackAudio({file:audioBlob});const comments=[...document.querySelectorAll('#comment-list article')].map(article=>({text:article.querySelector('.published-comment,.inline-comment,p')?.innerText||'',selectedText:article.dataset.selectedText||'',highlightColor:article.dataset.highlightColor||null}));const result=await authBridge.publishFeedback({classTaskId:classTaskIdFor(classId,task),studentId,submissionVersionId,contentHtml:editedHtml,criteria:[...state.selectedCriteria],comments,audioStoragePath,audioDurationSeconds:audioBlob?Math.round((capture?.activeMs||0)/1000):null});const record={id:result.feedback.id,comment:'Giáo viên đã xuất bản nhận xét mới cho bài của học viên.',criteria:result.criteria,editedHtml,comments:result.comments,audioUrl:capture?.objectUrl||feedbackFor(studentId,task.id,classId)?.audioUrl||null,studentId,classId,classTaskId:classTaskIdFor(classId,task),versionId:result.version.id,versionNumber:result.version.version_number,submittedAt:null};database.markingStatuses[key]={publishedAt:result.feedback.published_at,teacherId:state.accountId,studentId,classId,classTaskId:classTaskIdFor(classId,task)};database.feedbackBySubmission[key]=record;database.feedbackByVersion ||= {};database.feedbackByVersion[`${key}:${result.version.id}`]=record;finishProgressButton(trigger,'done',{at:result.feedback.published_at||window.ipuLastServerMutationAt||null});}catch(error){finishProgressButton(trigger,'error',{detail:error});notify(error instanceof Error?error.message:'Không thể xuất bản feedback.',{settleProgress:false});}},true);
+  teacherModule?.installFeedbackPublish(sharedScope);
   document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger)return;if(trigger.dataset.action==='edit-student-note'){event.stopImmediatePropagation();const student=roster.find(item=>item.id===trigger.dataset.studentId),profile=studentProfile(student.id);modal(`<h2>Thông tin đáng chú ý · ${student.name}</h2><p class="muted">Ghi chú nội bộ này sẽ hiện khi Giáo viên, Team Aca hoặc Tư vấn rê chuột lên tên học viên.</p><label>Ghi chú<textarea id="student-note-editor" placeholder="Nhập thông tin cần lưu ý">${escape(profile.note||'')}</textarea></label><div class="modal-actions">${button('Lưu ghi chú','save-student-note','primary',`data-student-id="${student.id}"`)}${button('Hủy','close-modal','outline')}</div>`);return;}if(trigger.dataset.action==='save-student-note'){event.stopImmediatePropagation();const profile=studentProfile(trigger.dataset.studentId);profile.note=document.querySelector('#student-note-editor')?.value.trim()||'';save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã lưu thông tin đáng chú ý.');}},true);
   document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger)return;const action=trigger.dataset.action;if(!['open-student-profile','save-student-profile'].includes(action))return;event.stopImmediatePropagation();const student=roster.find(item=>item.id===trigger.dataset.studentId);if(!student)return;const profile=studentProfile(student.id),canEdit=state.role==='advisor',category=enrollmentCategory(student.id),readOnly=canEdit?'':'readonly',disabled=canEdit?'':'disabled';if(action==='open-student-profile'){modal(`<section class="student-profile-modal"><p class="eyebrow">HỒ SƠ HỌC VIÊN ${canEdit?'· CÓ THỂ CHỈNH SỬA':'· CHỈ XEM'}</p><h2>${student.name}</h2><p class="muted">Mã học viên: <b>${student.id}</b> · Thông tin dùng chung cho lớp, Giáo viên và Team học thuật.</p><div class="student-profile-grid"><label>Email<input id="profile-email" value="${escape(profile.email||'')}" ${readOnly}/></label><label>Số điện thoại<input id="profile-phone" value="${escape(profile.phone||'')}" ${readOnly}/></label><label>Category<select id="profile-category" ${disabled}><option value="single_course" ${category==='single_course'?'selected':''}>Khoá lẻ</option><option value="learning_path" ${category==='learning_path'?'selected':''}>Theo lộ trình</option></select></label><label>Trạng thái<select id="profile-status" ${disabled}><option ${profile.status==='Đang học'?'selected':''}>Đang học</option><option ${profile.status==='Bảo lưu'?'selected':''}>Bảo lưu</option><option ${profile.status==='Hoàn thành'?'selected':''}>Hoàn thành</option></select></label><label>Thi dự tính<input id="profile-exam" type="date" value="${profile.plannedExam||''}" ${readOnly}/>${profile.plannedExamUpdatedBy?`<small class="exam-source">Cập nhật bởi ${profile.plannedExamUpdatedBy}</small>`:''}</label><label class="profile-wide">Nội dung cam kết<textarea id="profile-commitment" placeholder="Ví dụ: Cam kết đạt IELTS 5.0 khi kết thúc khóa" ${readOnly}>${escape(profile.commitmentText||'')}</textarea></label><label class="profile-wide">Thông tin đáng chú ý<textarea id="profile-note" placeholder="Ghi chú nội bộ cho Giáo viên và Team Aca" ${readOnly}>${escape(profile.note||'')}</textarea></label></div><div class="modal-actions">${canEdit?button('Lưu hồ sơ','save-student-profile','primary',`data-student-id="${student.id}"`):''}${button(canEdit?'Hủy':'Đóng','close-modal','outline')}</div></section>`);return;}profile.email=document.querySelector('#profile-email')?.value.trim()||profile.email;profile.phone=document.querySelector('#profile-phone')?.value.trim()||profile.phone;profile.status=document.querySelector('#profile-status')?.value||profile.status;const exam=document.querySelector('#profile-exam')?.value||'';if(exam!==profile.plannedExam){profile.plannedExam=exam;profile.plannedExamUpdatedBy=current().label;}profile.commitmentText=document.querySelector('#profile-commitment')?.value.trim()||'';profile.note=document.querySelector('#profile-note')?.value.trim()||'';setEnrollmentCategory(student.id,document.querySelector('#profile-category')?.value||category);save();document.querySelector('#modal-root').innerHTML='';render();notify(`Đã lưu hồ sơ của ${student.name}.`);},true);
   const persistClassHoliday = (classId,day) => {const record=database.classes.find(item=>item.id===classId);record.calendar ||= {holidays:[],teacherLeave:[]};record.calendar.holidays ||= [];if(!record.calendar.holidays.includes(day))record.calendar.holidays.push(day);database.classHolidayEntries.push({id:`advisor-holiday-${Date.now()}`,classId,day,updatedBy:'advisor',updatedAt:new Date().toISOString()});save();render();notify(`Đã thêm ngày nghỉ cho ${record.name}. Lịch và deadline của lớp đã tự dồn.`);};
@@ -2800,153 +2695,8 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     return {link,library,folder:library.folders.find(item=>item.id===link?.folderId)};
   };
   const folderFiles = (library,folderId) => library.files.filter(item=>item.folderId===folderId);
-  function teacherDocuments(){
-    const library=teacherLibrary(),folderId=state.params.folderId||null;
-    const folder=library.folders.find(item=>item.id===folderId);
-    const folders=library.folders.filter(item=>item.parentId===(folderId||null));
-    const files=folderFiles(library,folderId);
-    return `<div class="heading"><div><p class="eyebrow">GIÁO VIÊN / TÀI LIỆU CỦA TÔI</p><h1>${folder?escape(folder.name):'Tài liệu của tôi'}</h1><p>Kho tài liệu riêng của bạn. Một folder có thể được chia sẻ cho một hoặc nhiều lớp đang dạy.</p></div><div class="card-actions">${folder?button('← Thư mục gốc','open-doc-folder','outline',`data-folder-id=""`):''}${button('+ Tạo folder','new-doc-folder','outline',`data-parent-id="${folderId||''}"`)}<label class="btn outline document-upload-label">↑ Upload file<input id="teacher-document-upload" type="file" data-folder-id="${folderId||''}"/></label></div></div><div class="document-search"><input id="teacher-document-search" class="search" placeholder="Tìm folder hoặc file trong tài liệu của tôi"/></div><div class="drive-grid" id="teacher-drive-items">${folders.map(item=>`<article class="drive-item drive-folder" data-document-name="${escape(item.name).toLowerCase()}"><button class="drive-open" data-action="open-doc-folder" data-folder-id="${item.id}"><span><i class=ic-folder></i></span><b>${escape(item.name)}</b><small>Folder</small></button><div class="drive-actions">${button('Chia sẻ cho lớp','share-doc-folder','outline',`data-folder-id="${item.id}"`)}${button('Đổi tên','rename-doc-folder','outline',`data-folder-id="${item.id}"`)}${button('<i class=ic-trash></i>','delete-doc-folder','outline',`data-folder-id="${item.id}"`)}</div></article>`).join('')}${files.map(item=>`<article class="drive-item" data-document-name="${escape(item.name).toLowerCase()}"><a class="drive-open" href="${escape(item.url)}" target="_blank" rel="noopener"><span><i class=ic-doc></i></span><b>${escape(item.name)}</b><small>${escape(item.kind||'FILE')} · ${escape(item.updatedAt||'')}</small></a><div class="drive-actions">${button('Đổi tên','rename-doc-file','outline',`data-file-id="${item.id}"`)}${button('<i class=ic-trash></i>','delete-doc-file','outline',`data-file-id="${item.id}"`)}</div></article>`).join('')||'<p class="muted">Folder này chưa có tài liệu.</p>'}</div>`;
-  }
-  const teacherDocumentsWithFolderActions=teacherDocuments;
-  teacherDocuments=function(){
-    const folderId=state.params.folderId||null;
-    const folder=teacherLibrary().folders.find(item=>item.id===folderId);
-    const actions=folder
-      ?`${button('← Thư mục gốc','open-doc-folder','outline','data-folder-id=""')}<label class="btn outline document-upload-label">↑ Upload file<input id="teacher-document-upload" type="file" data-folder-id="${folderId}"/></label>${button('+ Lưu đường link','new-doc-link','outline',`data-folder-id="${folderId}"`)}`
-      :button('+ Tạo folder','new-doc-folder','outline','data-parent-id=""');
-    return teacherDocumentsWithFolderActions()
-      .replace(/<div class="card-actions">.*?<\/div><\/div><div class="document-search">/,`<div class="card-actions">${actions}</div></div><div class="document-search">`)
-      .replace('Kho tài liệu riêng của bạn. Một folder có thể được chia sẻ cho một hoặc nhiều lớp đang dạy.',folder?'Tài liệu trong folder này có thể là file tải lên hoặc đường link ngoài.':'Tạo folder trước, sau đó mở folder để tải file hoặc lưu đường link.');
-  };
-  const teacherDocumentsLegacy=teacherDocuments;
-  const teacherDriveTemplateFolderId='__feedback_templates__';
-  const teacherDriveIsStarred=(kind,id)=>Boolean(database.teacherDocumentStars?.[`${kind}:${id}`]);
-  const teacherDriveIcon=item=>item.kind==='folder'?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.5h6l2 2h9v9.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 8.5h17"/></svg>':/LINK|GOOGLE|YOUTUBE/.test(item.kind||'')?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.7 14.3 14.3 9.7"/><path d="M7.5 16.5 5.8 18.2a4 4 0 0 1-5.6-5.6l4-4a4 4 0 0 1 5.6 0" transform="translate(2 0)"/><path d="m16.5 7.5 1.7-1.7a4 4 0 0 1 5.6 5.6l-4 4a4 4 0 0 1-5.6 0" transform="translate(-2 0)"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.8h8l5 5v13.4H6z"/><path d="M14 2.8v5h5M9 13h7M9 16.5h7"/></svg>';
-  const teacherDrivePreview=(item,icon)=>{
-    const mime=String(item.mimeType||'').toLowerCase(),url=String(item.url||'');
-    if(item.storage!=='uploaded_file'||!url)return `<i>${icon}</i>`;
-    const rasterImage=/^image\/(png|jpe?g|webp|gif|avif|bmp)$/i.test(mime)||(/^data:image\/(png|jpe?g|webp|gif|avif|bmp);/i.test(url));
-    if(rasterImage)return `<span class="teacher-drive-file__preview-media"><img class="teacher-drive-file__thumbnail" src="${escape(url)}" alt="" loading="lazy"><i class="teacher-drive-file__fallback" hidden>${icon}</i></span>`;
-    if(mime==='application/pdf'||String(item.kind||'').toLowerCase()==='pdf')return `<object class="teacher-drive-file__pdf-preview" data="${escape(url)}#page=1&toolbar=0&navpanes=0" type="application/pdf" aria-label="Xem trước ${escape(item.name)}"><i>${icon}</i></object>`;
-    return `<i>${icon}</i>`;
-  };
-  const teacherDriveCrumbs=(library,folderId)=>{
-    if(folderId===teacherDriveTemplateFolderId)return [{id:'',name:'Tài liệu của tôi'},{id:teacherDriveTemplateFolderId,name:'Mẫu phản hồi'}];
-    const trail=[];let current=library.folders.find(item=>item.id===folderId);
-    while(current){trail.unshift({id:current.id,name:current.name});current=library.folders.find(item=>item.id===current.parentId);}
-    return [{id:'',name:'Tài liệu của tôi'},...trail];
-  };
-  teacherDocuments=function(){
-    if(!document.documentElement.dataset.teacherDrivePreviewHandlers){
-      document.documentElement.dataset.teacherDrivePreviewHandlers='ready';
-      document.addEventListener('load',event=>{const image=event.target;if(!image.matches?.('.teacher-drive-file__thumbnail'))return;const fallback=image.nextElementSibling;if(fallback)fallback.hidden=true;},true);
-      document.addEventListener('error',event=>{const image=event.target;if(!image.matches?.('.teacher-drive-file__thumbnail'))return;image.hidden=true;const fallback=image.nextElementSibling;if(fallback)fallback.hidden=false;},true);
-    }
-    const library=teacherLibrary(),folderId=state.params.folderId||null,isTemplateFolder=folderId===teacherDriveTemplateFolderId,folder=library.folders.find(item=>item.id===folderId),crumbs=teacherDriveCrumbs(library,folderId),view=state.teacherDocumentsView||'grid';
-    const folders=isTemplateFolder?[]:library.folders.filter(item=>item.parentId===(folderId||null)).map(item=>({...item,kind:'folder'}));
-    const files=isTemplateFolder?feedbackTemplatesForCurrentTeacher().map(item=>({id:item.id,name:item.name,kind:'template',category:item.category,updatedAt:item.updatedAt})):folderFiles(library,folderId);
-    const rootSystemFolder=!folderId?[{id:teacherDriveTemplateFolderId,name:'Mẫu phản hồi',kind:'folder',system:true,updatedAt:'Mẫu chấm bài của bạn'}]:[];
-    const typeFilter=state.teacherDocumentsTypeFilter||'all',sortOrder=state.teacherDocumentsSort||'modified',classId=state.teacherDocumentsClassId||state.params.classId||defaultClassId,selectedClass=database.classes.find(item=>item.id===classId),linkedFolders=new Set(Object.values(database.classResourceFolderLinks||{}).filter(link=>!link.teacherId||link.teacherId===(state.accountId||'teacher-tri')).map(link=>link.folderId)),sharedOnly=Boolean(state.teacherDocumentsSharedOnly);
-    const isShared=item=>item.kind==='folder'?linkedFolders.has(item.id):item.kind==='template'?false:linkedFolders.has(item.folderId);
-    const items=[...rootSystemFolder,...folders,...files],matchesType=item=>typeFilter==='all'||(typeFilter==='folders'&&item.kind==='folder')||(typeFilter==='templates'&&item.kind==='template')||(typeFilter==='files'&&!['folder','template'].includes(item.kind))||(typeFilter==='starred'&&teacherDriveIsStarred(item.kind,item.id));
-    const compareItems=(a,b)=>sortOrder==='modified'?String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')):sortOrder==='name'?String(a.name||'').localeCompare(String(b.name||''),'vi'):String(a.updatedAt||'').localeCompare(String(b.updatedAt||''));
-    const visibleItems=items.filter(item=>matchesType(item)&&(!sharedOnly||isShared(item))).sort(compareItems),visibleFolders=visibleItems.filter(item=>item.kind==='folder'),visibleFiles=visibleItems.filter(item=>item.kind!=='folder');
-    const locationMenu=(kind,id)=>{
-      const meta=`data-teacher-drive-kind="${kind}" data-teacher-drive-id="${id||''}"`,parentId=id||'';
-      const actions=kind==='root'
-        ?`${teacherDriveMenuItem('＋','Tạo folder mới','new-doc-folder',`data-parent-id=""`)}${teacherDriveMenuItem('<i class=ic-sparkle></i>','Mẫu phản hồi','open-doc-folder',`data-folder-id="${teacherDriveTemplateFolderId}"`)}<hr>${teacherDriveMenuItem('<i class=ic-move></i>','Chọn lớp','open-teacher-drive-class-picker')}`
-        :kind==='template'
-          ?`${teacherDriveMenuItem('<i class=ic-pen></i>','Tạo mẫu phản hồi','new-feedback-template')}`
-          :`${teacherDriveMenuItem('＋','Tạo folder mới','new-doc-folder',`data-parent-id="${parentId}"`)}<label class="teacher-drive-menu__item teacher-drive-menu__upload teacher-drive-location-menu__upload"><span class="teacher-drive-menu__icon" aria-hidden="true"><i class=ic-upload></i></span><span>Tải tệp lên</span><input type="file" multiple data-folder-id="${parentId}" aria-label="Tải tệp lên folder này"></label>${teacherDriveMenuItem('<i class=ic-link></i>','Lưu đường link','new-doc-link',`data-folder-id="${parentId}"`)}<hr>${teacherDriveMenuItem('<i class=ic-pen></i>','Đổi tên','rename-doc-folder',`data-folder-id="${id}"`,false,'F2')}${teacherDriveMenuItem('<i class=ic-move></i>','Di chuyển','open-teacher-drive-move',meta)}<hr>${teacherDriveMenuItem('<i class=ic-users></i>','Chia sẻ cho lớp','share-doc-folder',`data-folder-id="${id}"`)}${teacherDriveMenuItem('<i class=ic-link></i>','Sao chép đường link','copy-teacher-drive-link',meta)}${teacherDriveMenuItem(teacherDriveIsStarred('folder',id)?'<i class=ic-star></i>':'<i class=ic-star-o></i>',teacherDriveIsStarred('folder',id)?'Bỏ dấu sao':'Gắn dấu sao','toggle-teacher-drive-star',meta)}<hr>${teacherDriveMenuItem('ⓘ','Thông tin folder','open-teacher-drive-info',meta)}${teacherDriveMenuItem('<i class=ic-trash></i>','Xóa folder','delete-doc-folder',`data-folder-id="${id}"`,true)}`;
-      return `<div class="teacher-drive-location-menu"><button class="teacher-drive-location-menu__trigger" data-action="toggle-teacher-drive-location-menu" aria-label="Mở chức năng của ${kind==='root'?'thư viện':escape(folder?.name||'folder')}" aria-haspopup="menu" aria-expanded="false"><i class=ic-down></i></button><div class="teacher-drive-location-menu__panel teacher-drive-menu" role="menu" hidden>${actions}</div></div>`;
-    };
-    const locationCrumbs=isTemplateFolder
-      ?`<button class="teacher-drive__crumb" data-action="open-doc-folder" data-folder-id="">Tài liệu của tôi</button><span class="teacher-drive__separator">›</span><span class="teacher-drive__current">Mẫu phản hồi</span>${locationMenu('template',teacherDriveTemplateFolderId)}`
-      :`<button class="teacher-drive__crumb" data-action="open-doc-folder" data-folder-id="" ${!folder?'aria-current="page"':''}>Tài liệu của tôi</button>${!folder?locationMenu('root','') : ''}${crumbs.slice(1).map((crumb,index)=>`<span class="teacher-drive__separator">›</span>${index===crumbs.length-2?`<button class="teacher-drive__crumb" data-action="open-doc-folder" data-folder-id="${crumb.id}" aria-current="page">${escape(crumb.name)}</button>${locationMenu('folder',crumb.id)}`:`<button class="teacher-drive__crumb" data-action="open-doc-folder" data-folder-id="${crumb.id}">${escape(crumb.name)}</button>`}`).join('')}`;
-    const newActions=`<button class="teacher-drive-new" data-action="open-teacher-drive-new" aria-haspopup="menu"><span>＋</span> Mới</button>`;
-    const driveSelect=(kind,selected,options)=>{const active=options.find(option=>option[0]===selected)||options[0];return `<div class="teacher-drive-select" data-drive-select="${kind}"><button class="teacher-drive-select__trigger" data-action="toggle-teacher-drive-dropdown" data-select-kind="${kind}" aria-haspopup="menu" aria-expanded="false"><span>${escape(active[1])}</span><i aria-hidden="true"><i class=ic-down></i></i></button><div class="teacher-drive-select__menu" role="menu" aria-label="${kind==='filter'?'Lọc loại tài liệu':'Sắp xếp tài liệu'}" hidden>${options.map(([value,label])=>`<button role="menuitemradio" aria-checked="${value===selected}" class="${value===selected?'is-selected':''}" data-action="select-teacher-drive-option" data-select-kind="${kind}" data-select-value="${value}"><span>${escape(label)}</span><i aria-hidden="true">${value===selected?'<i class=ic-check></i>':''}</i></button>`).join('')}</div></div>`;};
-    const filterSelect=driveSelect('filter',typeFilter,[['all','Loại'],['folders','Folder'],['templates','Mẫu phản hồi'],['files','Tệp'],['starred','Đã gắn sao']]);
-    const sortSelect=driveSelect('sort',sortOrder,[['modified','Sửa đổi'],['name','Tên'],['oldest','Cũ nhất']]);
-    const section=(label,list,id)=>list.length?`<section class="teacher-drive__section"><h2>${label}</h2><div class="teacher-drive__items is-${view} ${id==='teacher-drive-folders'?'is-folders':'is-files'}" id="${id}">${list.map(item=>{const isFolder=item.kind==='folder',isTemplate=item.kind==='template',kindLabel=isFolder?'Folder':isTemplate?'Mẫu phản hồi':item.kind||'Tệp',meta=isFolder?`${item.system?'Mẫu chấm bài':folderFiles(library,item.id).length+' mục'}${isShared(item)?' · Đã chia sẻ':''}`:isTemplate?feedbackTemplateCategory(item.category):`${item.kind||'Tệp'}${isShared(item)?' · Đã chia sẻ lớp':''}`,open=isFolder?`data-action="open-doc-folder" data-folder-id="${item.id}"`:isTemplate?`data-action="edit-feedback-template" data-template-id="${item.id}"`:`data-action="open-teacher-drive-file" data-file-id="${item.id}"`,icon=teacherDriveIcon(item),preview=teacherDrivePreview(item,icon),modified=item.updatedAt?new Date(item.updatedAt).toLocaleDateString('vi-VN'):'—';return isFolder?`<article class="teacher-drive-item teacher-drive-folder" data-drive-kind="folder" data-drive-id="${item.id}" data-document-name="${escape(item.name).toLowerCase()}"><button class="teacher-drive-folder__open" data-action="open-doc-folder" data-folder-id="${item.id}"><i>${icon}</i><b>${escape(item.name)}</b></button>${teacherDriveIsStarred('folder',item.id)?'<span class="teacher-drive-starred"><i class=ic-star></i></span>':''}<button class="teacher-drive-item__menu" data-action="open-teacher-drive-menu" data-drive-kind="folder" data-drive-id="${item.id}" aria-label="Thao tác với folder">⋮</button></article>`:`<article class="teacher-drive-item teacher-drive-file ${view==='list'?'is-list':''}" data-drive-kind="${item.kind}" data-drive-id="${item.id}" data-document-name="${escape(item.name).toLowerCase()}"><button class="teacher-drive-file__open" ${open}><span class="teacher-drive-file__preview">${preview}</span><span class="teacher-drive-file__footer"><span class="teacher-drive-file__title"><i class="teacher-drive-file__type ${String(item.kind).toLowerCase().replace(/[^a-z0-9]/g,'-')}">${String(item.kind||'FILE').toUpperCase()==='PDF'?'PDF':icon}</i><b>${escape(item.name)}</b></span><em>${escape(kindLabel)}</em><em>Của tôi</em><time>${escape(modified)}</time></span></button>${teacherDriveIsStarred(item.kind,item.id)?'<span class="teacher-drive-starred"><i class=ic-star></i></span>':''}<button class="teacher-drive-item__menu" data-action="open-teacher-drive-menu" data-drive-kind="${item.kind}" data-drive-id="${item.id}" aria-label="Thao tác với ${escape(item.name)}">⋮</button><span class="teacher-drive-item__meta">${escape(meta)} · ${modified}</span></article>`;}).join('')}</div></section>`:'';
-    const sharedCount=items.filter(isShared).length,empty=!visibleItems.length?`<div class="teacher-drive__empty"><span><i class=ic-folder></i></span><b>${sharedOnly?'Chưa có tài liệu nào được chia sẻ cho lớp':typeFilter==='starred'?'Chưa có mục nào được gắn sao':'Chưa có tài liệu phù hợp'}</b><p>${sharedOnly?'Chia sẻ một folder cho lớp để tài liệu xuất hiện tại đây.':'Thử đổi bộ lọc hoặc tạo folder/tài liệu mới.'}</p></div>`:'';
-    return `<section class="teacher-drive teacher-drive--reference"><header class="teacher-drive__header"><div><p class="eyebrow">GIÁO VIÊN / TÀI LIỆU CỦA TÔI</p><h1 class="teacher-drive__sr-only">${folder?escape(folder.name):isTemplateFolder?'Mẫu phản hồi':'Tài liệu của tôi'}</h1><nav class="teacher-drive__breadcrumbs" aria-label="Lịch sử thư mục">${locationCrumbs}</nav></div><div class="teacher-drive__header-tools"><button class="teacher-drive-class-context" data-action="open-teacher-drive-class-picker" aria-haspopup="dialog">${escape(selectedClass?.name||'Chọn lớp')} <span aria-hidden="true"><i class=ic-down></i></span></button><div class="teacher-drive__view" data-view-state="${view}" role="group" aria-label="Cách hiển thị"><span class="teacher-drive__view-thumb" aria-hidden="true"></span><button class="${view==='grid'?'active':''}" data-action="set-teacher-drive-view" data-view="grid" aria-pressed="${view==='grid'}" title="Dạng lưới" aria-label="Dạng lưới"><i class=ic-grid></i></button><button class="${view==='list'?'active':''}" data-action="set-teacher-drive-view" data-view="list" aria-pressed="${view==='list'}" title="Dạng danh sách" aria-label="Dạng danh sách"><i class=ic-list></i></button></div></div></header><div class="teacher-drive__toolbar">${newActions}<label class="teacher-drive__search"><span aria-hidden="true"><i class=ic-search></i></span><input id="teacher-document-search" placeholder="Tìm trong Tài liệu của tôi" aria-label="Tìm tài liệu"></label>${filterSelect}${sortSelect}<button class="teacher-drive-shared ${sharedOnly?'active':''}" data-action="toggle-teacher-drive-shared" aria-pressed="${sharedOnly}">Đã chia sẻ lớp${sharedCount?` <small>${sharedCount}</small>`:''}</button></div>${view==='list'?'<div class="teacher-drive__list-head"><span>Tên</span><span>Loại</span><span>Chủ sở hữu</span><span>Sửa đổi</span></div>':''}${section('Thư mục',visibleFolders,'teacher-drive-folders')}${section(isTemplateFolder?'Mẫu phản hồi':'Tệp',visibleFiles,'teacher-drive-items')}${empty}</section>`;
-  };
-  const closeTeacherDriveMenu=()=>document.querySelector('.teacher-drive-menu')?.remove();
-  const teacherDriveItemById=(kind,id)=>{
-    const library=teacherLibrary();
-    if(kind==='folder'&&id===teacherDriveTemplateFolderId)return {id,name:'Mẫu phản hồi',kind:'folder',system:true,parentId:null};
-    return kind==='folder'?library.folders.find(entry=>entry.id===id):kind==='template'?feedbackTemplatesForCurrentTeacher().find(entry=>entry.id===id):library.files.find(entry=>entry.id===id);
-  };
-  const teacherDriveMovePicker=(kind,id)=>{
-    const library=teacherLibrary(),item=kind==='folder'?library.folders.find(entry=>entry.id===id):library.files.find(entry=>entry.id===id);if(!item)return;
-    const descendants=new Set(kind==='folder'?[id]:[]);let changed=true;while(changed){changed=false;library.folders.forEach(folder=>{if(descendants.has(folder.parentId)&&!descendants.has(folder.id)){descendants.add(folder.id);changed=true;}});}
-    const choices=library.folders.filter(folder=>!descendants.has(folder.id));
-    modal(`<h2>Di chuyển ${kind==='folder'?'folder':'tài liệu'}</h2><p class="muted">Chọn vị trí mới cho “${escape(item.name)}”.</p><div class="resource-manager-list">${kind==='folder'?`<div class="resource-manager-item"><span><i class=ic-folder></i></span><b>Tài liệu của tôi</b>${button('Chuyển vào đây','move-teacher-drive-folder','outline',`data-folder-id="${id}" data-target-folder-id=""`)}</div>`:''}${choices.map(folder=>`<div class="resource-manager-item"><span><i class=ic-folder></i></span><b>${escape(folder.name)}</b>${button('Chuyển vào đây',kind==='folder'?'move-teacher-drive-folder':'move-teacher-drive-file','outline',`data-${kind==='folder'?'folder':'file'}-id="${id}" data-target-folder-id="${folder.id}"`)}</div>`).join('')||'<p class="muted">Chưa có folder khác để chọn.</p>'}</div>${button('Đóng','close-modal','outline')}`);
-  };
-  const teacherDriveInfo=(kind,id)=>{
-    const library=teacherLibrary(),item=teacherDriveItemById(kind,id);if(!item)return;
-    const folder=item.folderId?library.folders.find(entry=>entry.id===item.folderId):null;
-    const details=kind==='folder'?`<dt>Loại</dt><dd>Folder</dd><dt>Số mục</dt><dd>${folderFiles(library,item.id).length}</dd><dt>Vị trí</dt><dd>${item.parentId?escape(library.folders.find(entry=>entry.id===item.parentId)?.name||'Folder khác'):'Tài liệu của tôi'}</dd>`:kind==='template'?`<dt>Loại</dt><dd>Mẫu phản hồi · ${escape(feedbackTemplateCategory(item.category))}</dd><dt>Cập nhật</dt><dd>${item.updatedAt?new Date(item.updatedAt).toLocaleString('vi-VN'):'—'}</dd>`:`<dt>Loại</dt><dd>${escape(item.kind||'FILE')}</dd><dt>Vị trí</dt><dd>${escape(folder?.name||'Tài liệu của tôi')}</dd><dt>Cập nhật</dt><dd>${item.updatedAt?new Date(item.updatedAt).toLocaleString('vi-VN'):'—'}</dd><dt>Nguồn</dt><dd>${item.storage==='uploaded_file'?'File tải lên IPU':'Đường link ngoài'}</dd>`;
-    modal(`<h2>Thông tin</h2><dl class="teacher-drive-info"><dt>Tên</dt><dd>${escape(item.name)}</dd>${details}</dl>${button('Đóng','close-modal','outline')}`);
-  };
-  const teacherDriveMenuItem=(icon,label,action,extra='',danger=false,shortcut='')=>`<button class="btn plain teacher-drive-menu__item${danger?' danger-action':''}" data-action="${action}" ${extra}><span class="teacher-drive-menu__icon" aria-hidden="true">${icon}</span><span>${label}</span>${shortcut?`<small class="teacher-drive-menu__shortcut">${shortcut}</small>`:''}</button>`;
-  const openTeacherDriveMenu=(kind,id,x,y)=>{
-    closeTeacherDriveMenu();const library=teacherLibrary(),item=teacherDriveItemById(kind,id);if(!item)return;
-    const menuMeta=`data-teacher-drive-kind="${kind}" data-teacher-drive-id="${id}"`;
-    const starAction=teacherDriveMenuItem(teacherDriveIsStarred(kind,id)?'<i class=ic-star></i>':'<i class=ic-star-o></i>',teacherDriveIsStarred(kind,id)?'Bỏ dấu sao':'Gắn dấu sao','toggle-teacher-drive-star',menuMeta);
-    const actions=kind==='folder'&&item.system?`${teacherDriveMenuItem('<i class=ic-ext></i>','Mở','open-doc-folder',`data-folder-id="${id}"`,false,'Enter')}${starAction}${teacherDriveMenuItem('ⓘ','Thông tin','open-teacher-drive-info',menuMeta)}`:kind==='folder'?`${teacherDriveMenuItem('<i class=ic-ext></i>','Mở','open-doc-folder',`data-folder-id="${id}"`,false,'Enter')}<hr>${teacherDriveMenuItem('<i class=ic-pen></i>','Đổi tên','rename-doc-folder',`data-folder-id="${id}"`,false,'F2')}${teacherDriveMenuItem('<i class=ic-move></i>','Di chuyển','open-teacher-drive-move',menuMeta)}<hr>${teacherDriveMenuItem('<i class=ic-users></i>','Chia sẻ cho lớp','share-doc-folder',`data-folder-id="${id}"`)}${teacherDriveMenuItem('<i class=ic-link></i>','Sao chép đường link','copy-teacher-drive-link',menuMeta)}${starAction}<hr>${teacherDriveMenuItem('ⓘ','Chi tiết','open-teacher-drive-info',menuMeta)}${item.system?'':teacherDriveMenuItem('<i class=ic-trash></i>','Xóa','delete-doc-folder',`data-folder-id="${id}"`,true)}`:kind==='template'?`${teacherDriveMenuItem('<i class=ic-ext></i>','Mở mẫu','edit-feedback-template',`data-template-id="${id}"`,false,'Enter')}<hr>${teacherDriveMenuItem('<i class=ic-pen></i>','Chỉnh sửa','edit-feedback-template',`data-template-id="${id}"`,false,'F2')}${teacherDriveMenuItem('⧉','Tạo bản sao','copy-feedback-template',`data-template-id="${id}"`)}${starAction}<hr>${teacherDriveMenuItem('ⓘ','Chi tiết','open-teacher-drive-info',menuMeta)}`:`${teacherDriveMenuItem('<i class=ic-ext></i>','Mở','open-teacher-drive-file',`data-file-id="${id}"`,false,'Enter')}${teacherDriveMenuItem('<i class=ic-download></i>','Tải xuống','download-teacher-drive-file',`data-file-id="${id}"`)}<hr>${teacherDriveMenuItem('<i class=ic-pen></i>','Đổi tên','rename-doc-file',`data-file-id="${id}"`,false,'F2')}${teacherDriveMenuItem('⧉','Tạo bản sao','copy-teacher-drive-file',`data-file-id="${id}"`)}${teacherDriveMenuItem('<i class=ic-move></i>','Di chuyển','open-teacher-drive-move',menuMeta)}<hr>${teacherDriveMenuItem('<i class=ic-users></i>','Chia sẻ cho lớp','share-teacher-drive-file',`data-file-id="${id}"`)}${teacherDriveMenuItem('<i class=ic-link></i>','Sao chép đường link','copy-teacher-drive-link',menuMeta)}${starAction}<hr>${teacherDriveMenuItem('ⓘ','Chi tiết','open-teacher-drive-info',menuMeta)}${teacherDriveMenuItem('<i class=ic-trash></i>','Xóa','delete-doc-file',`data-file-id="${id}"`,true)}`;
-    const menu=document.createElement('div');menu.className='teacher-drive-menu';menu.setAttribute('role','menu');menu.style.left=`${Math.max(8,Math.min(x,window.innerWidth-316))}px`;menu.style.top=`${Math.max(8,Math.min(y,window.innerHeight-470))}px`;menu.innerHTML=actions;document.body.append(menu);
-  };
-  document.addEventListener('contextmenu',event=>{const item=event.target.closest('.teacher-drive-item');if(!item)return;event.preventDefault();openTeacherDriveMenu(item.dataset.driveKind,item.dataset.driveId,event.clientX,event.clientY);},true);
-  // This sits above the application's general click dispatcher, which is
-  // intentionally broad and otherwise swallows Drive item's menu events.
-  window.addEventListener('click',event=>{const trigger=event.target.closest('[data-action="open-teacher-drive-menu"]');if(!trigger)return;event.preventDefault();event.stopImmediatePropagation();const rect=trigger.getBoundingClientRect();openTeacherDriveMenu(trigger.dataset.driveKind,trigger.dataset.driveId,rect.left,rect.bottom+5);},true);
-  window.addEventListener('click',event=>{const trigger=event.target.closest('[data-action="toggle-teacher-drive-location-menu"]'),inside=event.target.closest('.teacher-drive-location-menu');if(trigger){event.preventDefault();event.stopImmediatePropagation();const owner=trigger.closest('.teacher-drive-location-menu'),panel=owner?.querySelector('.teacher-drive-location-menu__panel'),opening=panel?.hidden;document.querySelectorAll('.teacher-drive-location-menu.is-open').forEach(item=>{item.classList.remove('is-open');const openPanel=item.querySelector('.teacher-drive-location-menu__panel');if(openPanel)openPanel.hidden=true;item.querySelector('.teacher-drive-location-menu__trigger')?.setAttribute('aria-expanded','false');});if(opening&&owner&&panel){owner.classList.add('is-open');panel.hidden=false;trigger.setAttribute('aria-expanded','true');}return;}if(inside&&event.target.closest('.teacher-drive-location-menu__panel [data-action]')){queueMicrotask(()=>document.querySelectorAll('.teacher-drive-location-menu.is-open').forEach(item=>{item.classList.remove('is-open');const openPanel=item.querySelector('.teacher-drive-location-menu__panel');if(openPanel)openPanel.hidden=true;item.querySelector('.teacher-drive-location-menu__trigger')?.setAttribute('aria-expanded','false');}));return;}if(!inside)document.querySelectorAll('.teacher-drive-location-menu.is-open').forEach(item=>{item.classList.remove('is-open');const openPanel=item.querySelector('.teacher-drive-location-menu__panel');if(openPanel)openPanel.hidden=true;item.querySelector('.teacher-drive-location-menu__trigger')?.setAttribute('aria-expanded','false');});},true);
-  window.addEventListener('keydown',event=>{const owner=event.target.closest('.teacher-drive-location-menu'),trigger=owner?.querySelector('.teacher-drive-location-menu__trigger'),panel=owner?.querySelector('.teacher-drive-location-menu__panel');if(event.key==='Escape'&&owner?.classList.contains('is-open')&&panel&&trigger){event.preventDefault();owner.classList.remove('is-open');panel.hidden=true;trigger.setAttribute('aria-expanded','false');trigger.focus();return;}if((event.key==='ArrowDown'||event.key==='Enter'||event.key===' ')&&trigger===event.target&&!owner.classList.contains('is-open')&&panel){event.preventDefault();trigger.click();panel.querySelector('[data-action]')?.focus();}},true);
-  window.addEventListener('click',event=>{const trigger=event.target.closest('[data-action="toggle-teacher-drive-dropdown"]'),option=event.target.closest('[data-action="select-teacher-drive-option"]');if(trigger){event.preventDefault();event.stopImmediatePropagation();const select=trigger.closest('.teacher-drive-select'),menu=select?.querySelector('.teacher-drive-select__menu'),opening=menu?.hidden;document.querySelectorAll('.teacher-drive-select.is-open').forEach(item=>{item.classList.remove('is-open');const openMenu=item.querySelector('.teacher-drive-select__menu');if(openMenu)openMenu.hidden=true;item.querySelector('.teacher-drive-select__trigger')?.setAttribute('aria-expanded','false');});if(opening&&select&&menu){select.classList.add('is-open');menu.hidden=false;trigger.setAttribute('aria-expanded','true');}return;}if(option){event.preventDefault();event.stopImmediatePropagation();const kind=option.dataset.selectKind,value=option.dataset.selectValue;if(kind==='filter')state.teacherDocumentsTypeFilter=value;if(kind==='sort')state.teacherDocumentsSort=value;render();return;}if(!event.target.closest('.teacher-drive-select'))document.querySelectorAll('.teacher-drive-select.is-open').forEach(item=>{item.classList.remove('is-open');const openMenu=item.querySelector('.teacher-drive-select__menu');if(openMenu)openMenu.hidden=true;item.querySelector('.teacher-drive-select__trigger')?.setAttribute('aria-expanded','false');});},true);
-  window.addEventListener('keydown',event=>{const select=event.target.closest('.teacher-drive-select'),trigger=select?.querySelector('.teacher-drive-select__trigger'),menu=select?.querySelector('.teacher-drive-select__menu');if(event.key==='Escape'&&select?.classList.contains('is-open')&&menu&&trigger){event.preventDefault();select.classList.remove('is-open');menu.hidden=true;trigger.setAttribute('aria-expanded','false');trigger.focus();return;}if((event.key==='ArrowDown'||event.key==='Enter'||event.key===' ')&&trigger===event.target&&!select.classList.contains('is-open')&&menu){event.preventDefault();trigger.click();menu.querySelector('[role="menuitemradio"]')?.focus();}},true);
-  window.addEventListener('contextmenu',event=>{const item=event.target.closest('.teacher-drive-item');if(!item)return;event.preventDefault();event.stopImmediatePropagation();openTeacherDriveMenu(item.dataset.driveKind,item.dataset.driveId,event.clientX,event.clientY);},true);
-  window.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="open-teacher-drive-new"]');if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const folderId=state.params.folderId&&state.params.folderId!==teacherDriveTemplateFolderId?state.params.folderId:'';
-    modal(`<section class="teacher-drive-new-menu"><h2>Mới</h2>${button('Tạo folder','new-doc-folder','outline',`data-parent-id="${folderId}"`)}${folderId?`<label class="btn outline document-upload-label">Tải tệp lên<input id="teacher-document-upload" type="file" multiple data-folder-id="${folderId}"/></label>${button('Lưu đường link','new-doc-link','outline',`data-folder-id="${folderId}"`)}`:'<p class="muted">Mở folder để tải tệp lên hoặc lưu đường link.</p>'}${button('Mẫu phản hồi','new-feedback-template','outline')}</section>`);
-  },true);
-  const resolveTeacherDriveFileUrl=async(file,download=false)=>{
-    if(file?.storage==='uploaded_file'&&file.storagePath&&authBridge?.enabled){
-      const url=await authBridge.getTeacherDocumentSignedUrl({storagePath:file.storagePath,downloadName:download?(file.name||'tai-lieu'):null});
-      file.url=url;return url;
-    }
-    if(file?.url)return file.url;
-    throw new Error(file?.storagePath?'Không thể tạo đường dẫn tạm thời cho file. Vui lòng thử lại.':'Không tìm thấy đường dẫn của file.');
-  };
-  const teacherDrivePreviewBody=(file,url)=>{
-    const mime=String(file?.mimeType||'').toLowerCase(),name=String(file?.name||''),extension=name.split('.').pop().toLowerCase();
-    if(mime==='application/pdf'||extension==='pdf')return `<iframe class="teacher-document-viewer__frame" src="${escape(url)}#toolbar=1&navpanes=0" title="${escape(name)}" allow="fullscreen" loading="eager"></iframe>`;
-    if(mime.startsWith('image/'))return `<div class="teacher-document-viewer__media"><img src="${escape(url)}" alt="${escape(name)}"></div>`;
-    if(mime.startsWith('video/'))return `<div class="teacher-document-viewer__media"><video src="${escape(url)}" controls playsinline></video></div>`;
-    if(mime.startsWith('audio/'))return `<div class="teacher-document-viewer__unsupported"><span aria-hidden="true"><i class=ic-music></i></span><b>${escape(name)}</b><audio src="${escape(url)}" controls></audio></div>`;
-    if(mime.startsWith('text/')||['txt','csv','json','xml','md'].includes(extension))return `<iframe class="teacher-document-viewer__frame" src="${escape(url)}" title="${escape(name)}" loading="eager"></iframe>`;
-    return `<div class="teacher-document-viewer__unsupported"><span aria-hidden="true"><i class=ic-doc></i></span><b>File này chưa hỗ trợ xem trước trực tiếp</b><p>Bạn vẫn có thể tải tài liệu xuống bằng nút bên trên.</p></div>`;
-  };
-  const showTeacherDrivePreview=(file,url)=>modal(`<section class="teacher-document-viewer"><header><div><p class="eyebrow">XEM TÀI LIỆU</p><h2 title="${escape(file?.name||'Tài liệu')}">${escape(file?.name||'Tài liệu')}</h2></div><div class="teacher-document-viewer__actions"><button type="button" class="btn outline" data-action="download-teacher-drive-file" data-file-id="${escape(file?.id||'')}">Tải xuống</button><button type="button" class="teacher-document-viewer__close" data-action="close-modal" aria-label="Đóng xem trước">×</button></div></header><div class="teacher-document-viewer__body">${url?teacherDrivePreviewBody(file,url):'<div class="teacher-document-viewer__loading"><span aria-hidden="true"><i class=ic-spinner></i></span><b>Đang tải tài liệu…</b></div>'}</div></section>`);
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action="open-teacher-drive-file"],[data-action="download-teacher-drive-file"]');if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const file=teacherLibrary().files.find(item=>item.id===trigger.dataset.fileId),download=trigger.dataset.action==='download-teacher-drive-file',isPreview=trigger.dataset.action==='open-teacher-drive-file';
-    if(isPreview&&file?.storage==='uploaded_file')showTeacherDrivePreview(file,'');
-    try{
-      const url=await resolveTeacherDriveFileUrl(file,download);
-      if(download){const link=document.createElement('a');link.href=url;link.download=file?.name||'tai-lieu';link.rel='noopener';document.body.append(link);link.click();link.remove();}
-      else if(file?.storage==='uploaded_file')showTeacherDrivePreview(file,url);
-      else window.open(url,'_blank','noopener');
-    }catch(error){if(isPreview&&file?.storage==='uploaded_file'){const body=document.querySelector('.teacher-document-viewer__body');if(body)body.innerHTML=`<div class="teacher-document-viewer__unsupported"><span aria-hidden="true">!</span><b>Không thể mở tài liệu</b><p>${escape(error instanceof Error?error.message:'Hãy thử lại sau.')}</p></div>`;}else notify(error instanceof Error?error.message:'Không thể mở file. Hãy thử lại sau.');}
-  },true);
-  document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(trigger?.dataset.action==='open-teacher-drive-menu'){event.preventDefault();event.stopImmediatePropagation();const rect=trigger.getBoundingClientRect();openTeacherDriveMenu(trigger.dataset.driveKind,trigger.dataset.driveId,rect.left,rect.bottom+5);return;}if(trigger?.dataset.action==='open-teacher-drive-new'){event.preventDefault();event.stopImmediatePropagation();const folderId=state.params.folderId&&state.params.folderId!==teacherDriveTemplateFolderId?state.params.folderId:'';modal(`<section class="teacher-drive-new-menu"><h2>Mới</h2>${button('Tạo folder','new-doc-folder','outline',`data-parent-id="${folderId}"`)}${folderId?`<label class="btn outline document-upload-label">Tải tệp lên<input id="teacher-document-upload" type="file" multiple data-folder-id="${folderId}"/></label>${button('Lưu đường link','new-doc-link','outline',`data-folder-id="${folderId}"`)}`:'<p class="muted">Mở folder để tải tệp lên hoặc lưu đường link.</p>'}${button('Mẫu phản hồi','new-feedback-template','outline')}</section>`);return;}if(trigger?.dataset.action==='set-teacher-drive-view'){event.preventDefault();event.stopImmediatePropagation();const previousThumb=document.querySelector('.teacher-drive__view-thumb'),previousLeft=previousThumb?.getBoundingClientRect().left;state.teacherDocumentsView=trigger.dataset.view;render();const slider=document.querySelector('.teacher-drive__view'),thumb=slider?.querySelector('.teacher-drive__view-thumb');if(thumb&&Number.isFinite(previousLeft)&&typeof thumb.animate==='function'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){const baseLeft=slider.getBoundingClientRect().left+4,endMatrix=new DOMMatrixReadOnly(getComputedStyle(thumb).transform),startX=previousLeft-baseLeft;thumb.animate([{transform:`translateX(${startX}px)`},{transform:`translateX(${endMatrix.m41}px)`}],{duration:300,easing:'cubic-bezier(.2,.85,.25,1)'});}return;}if(trigger?.dataset.action==='open-teacher-drive-file'){event.preventDefault();event.stopImmediatePropagation();const file=teacherLibrary().files.find(item=>item.id===trigger.dataset.fileId);if(file?.url)window.open(file.url,'_blank','noopener');else notify('Không tìm thấy đường dẫn của file.');return;}if(!trigger?.closest('.teacher-drive-menu'))closeTeacherDriveMenu();},true);
-  document.addEventListener('click',async event=>{const trigger=event.target.closest('[data-action]');if(!trigger)return;const action=trigger.dataset.action;if(action==='toggle-teacher-drive-star'){event.preventDefault();event.stopImmediatePropagation();const kind=trigger.dataset.teacherDriveKind,id=trigger.dataset.teacherDriveId;database.teacherDocumentStars||={};const key=`${kind}:${id}`;if(database.teacherDocumentStars[key])delete database.teacherDocumentStars[key];else database.teacherDocumentStars[key]=true;save();closeTeacherDriveMenu();render();return;}if(action==='open-teacher-drive-move'){event.preventDefault();event.stopImmediatePropagation();closeTeacherDriveMenu();teacherDriveMovePicker(trigger.dataset.teacherDriveKind,trigger.dataset.teacherDriveId);return;}if(action==='open-teacher-drive-info'){event.preventDefault();event.stopImmediatePropagation();closeTeacherDriveMenu();teacherDriveInfo(trigger.dataset.teacherDriveKind,trigger.dataset.teacherDriveId);return;}if(action==='download-teacher-drive-file'){event.preventDefault();event.stopImmediatePropagation();const file=teacherLibrary().files.find(entry=>entry.id===trigger.dataset.fileId);if(!file?.url){notify('Không tìm thấy file để tải xuống.');return;}const link=document.createElement('a');link.href=file.url;link.download=file.name||'tai-lieu';link.target='_blank';link.rel='noopener';document.body.append(link);link.click();link.remove();return;}if(action==='copy-feedback-template'){event.preventDefault();event.stopImmediatePropagation();if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập để sao chép mẫu trên IPU.');return;}const source=feedbackTemplatesForCurrentTeacher().find(entry=>entry.id===trigger.dataset.templateId);if(!source)return;try{const saved=await authBridge.saveFeedbackTemplate({name:`Bản sao của ${source.name}`,category:source.category,contentHtml:source.contentHtml});database.feedbackTemplates[saved.id]={id:saved.id,name:saved.name,category:saved.category,contentHtml:saved.content_html,updatedAt:saved.updated_at,teacherId:saved.teacher_account_id};render();notify('Đã tạo bản sao mẫu phản hồi.');}catch(error){notify(error instanceof Error?error.message:'Không thể sao chép mẫu phản hồi.');}return;}},true);
-  document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger)return;const action=trigger.dataset.action;if(action==='open-teacher-drive-class-picker'){event.preventDefault();event.stopImmediatePropagation();const classes=database.classes.filter(item=>String(item.teacherAccountId||item.teacherId||'')===String(state.accountId||'teacher-tri'));modal(`<h2>Chọn lớp</h2><div class="resource-manager-list">${classes.map(item=>button(item.name,'select-teacher-drive-class','outline',`data-class-id="${item.id}"`)).join('')||'<p class="muted">Chưa có lớp được phân công.</p>'}</div>${button('Đóng','close-modal','outline')}`);return;}if(action==='select-teacher-drive-class'){event.preventDefault();event.stopImmediatePropagation();state.teacherDocumentsClassId=trigger.dataset.classId;document.querySelector('#modal-root').innerHTML='';render();return;}if(action==='toggle-teacher-drive-shared'){event.preventDefault();event.stopImmediatePropagation();state.teacherDocumentsSharedOnly=!state.teacherDocumentsSharedOnly;render();return;}if(action==='copy-teacher-drive-link'){event.preventDefault();event.stopImmediatePropagation();const kind=trigger.dataset.teacherDriveKind,id=trigger.dataset.teacherDriveId,item=teacherDriveItemById(kind,id);let value=kind==='folder'?`${location.origin}${location.pathname}?role=teacher&screen=teacher-documents&folderId=${encodeURIComponent(id)}`:item?.storage==='external_link'?item.url:null;if(!value){notify('Tệp tải lên trong thư viện chưa có đường link công khai để sao chép.');return;}if(!navigator.clipboard?.writeText){notify('Trình duyệt chưa cấp quyền sao chép đường link.');return;}navigator.clipboard.writeText(value).then(()=>notify('Đã sao chép đường link.')).catch(()=>notify('Không thể sao chép đường link trên trình duyệt này.'));return;}if(action==='share-teacher-drive-file'){event.preventDefault();event.stopImmediatePropagation();const item=teacherLibrary().files.find(file=>file.id===trigger.dataset.fileId),folder=teacherLibrary().folders.find(entry=>entry.id===item?.folderId);if(!folder){notify('Tệp cần nằm trong folder trước khi chia sẻ cho lớp.');return;}openTeacherDriveShareModal(folder.id);return;}},true);
-  document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger)return;if(trigger.dataset.action==='open-teacher-drive-class-picker'){event.preventDefault();event.stopImmediatePropagation();const classes=database.classes.filter(item=>String(item.teacherAccountId||item.teacherId||'')===String(state.accountId||'teacher-tri'));modal(`<h2>Chọn lớp</h2><div class="resource-manager-list">${classes.map(item=>button(item.name,'select-teacher-drive-class','outline',`data-class-id="${item.id}"`)).join('')||'<p class="muted">Chưa có lớp được phân công.</p>'}</div>${button('Đóng','close-modal','outline')}`);return;}if(trigger.dataset.action==='select-teacher-drive-class'){event.preventDefault();event.stopImmediatePropagation();state.teacherDocumentsClassId=trigger.dataset.classId;document.querySelector('#modal-root').innerHTML='';render();return;}if(trigger.dataset.action==='toggle-teacher-drive-shared'){event.preventDefault();event.stopImmediatePropagation();state.teacherDocumentsSharedOnly=!state.teacherDocumentsSharedOnly;render();}},true);
-  document.addEventListener('change',event=>{const filter=event.target.closest('[data-teacher-drive-filter]'),sort=event.target.closest('[data-teacher-drive-sort]');if(filter){state.teacherDocumentsTypeFilter=filter.value;render();}if(sort){state.teacherDocumentsSort=sort.value;render();}},true);
+  function teacherDocuments(...args){return teacherModule.teacherDocuments(...args);}
+  teacherModule?.installTeacherDrive(sharedScope);
   const openTeacherDriveShareModal=folderId=>{
     const folder=teacherLibrary().folders.find(item=>item.id===folderId),classes=database.classes.filter(item=>String(item.teacherAccountId||item.teacherId||'')===String(state.accountId||'teacher-tri'));
     modal(`<h2>Chia sẻ ${escape(folder?.name||'folder')} cho lớp</h2><p class="muted">IPU hiện cấp quyền tài nguyên theo folder; học viên sẽ thấy các mục bên trong folder đã chia sẻ.</p><div class="resource-manager-list">${classes.map(item=>{const selected=database.classResourceFolderLinks[item.id]?.folderId===folderId;return `<div class="resource-manager-item"><span><i class=ic-move></i></span><div><b>${escape(item.name)}</b><small>${escape(item.id)} · ${escape(item.teacherName||'')}</small></div>${button(selected?'Đang chia sẻ':'Chia sẻ','link-doc-folder-to-class',selected?'primary':'outline',`data-folder-id="${folderId}" data-class-id="${item.id}"`)}</div>`;}).join('')||'<p class="muted">Chưa có lớp đang dạy để chia sẻ.</p>'}</div>${button('Đóng','close-modal','outline')}`);
@@ -2998,34 +2748,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if(action==='save-document-rename'){event.stopImmediatePropagation();const item=trigger.dataset.folderId?library.folders.find(entry=>entry.id===trigger.dataset.folderId):library.files.find(entry=>entry.id===trigger.dataset.fileId),name=document.querySelector('#rename-document-value')?.value.trim();if(item&&name){item.name=name;save();}document.querySelector('#modal-root').innerHTML='';render();notify('Đã đổi tên tài liệu.');return;}
     if(['delete-doc-folder','delete-doc-file'].includes(action)&&documentItem){event.stopImmediatePropagation();const folder=action.includes('folder');if(folder){const deletedFolderIds=new Set([documentItem.id]);let changed=true;while(changed){changed=false;library.folders.forEach(item=>{if(deletedFolderIds.has(item.parentId)&&!deletedFolderIds.has(item.id)){deletedFolderIds.add(item.id);changed=true;}});}library.files=library.files.filter(item=>!deletedFolderIds.has(item.folderId));library.folders=library.folders.filter(item=>!deletedFolderIds.has(item.id));Object.keys(database.classResourceFolderLinks).forEach(classId=>{if(deletedFolderIds.has(database.classResourceFolderLinks[classId].folderId))delete database.classResourceFolderLinks[classId];});}else library.files=library.files.filter(item=>item.id!==documentItem.id);save();render();notify(folder?'Đã xóa folder và toàn bộ nội dung bên trong.':'Đã xóa file.');}
   },true);
-  document.addEventListener('change',event=>{
-    const input=event.target.closest('#teacher-document-upload');if(!input||state.role!=='teacher')return;
-    const file=input.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{teacherLibrary().files.push({id:`doc-file-${Date.now()}`,folderId:input.dataset.folderId||null,name:file.name,kind:(file.name.split('.').pop()||'FILE').toUpperCase(),url:reader.result,updatedAt:new Date().toISOString().slice(0,10)});save();render();notify('Đã upload file vào Tài liệu của tôi.');};reader.readAsDataURL(file);
-  },true);
-  document.addEventListener('input',event=>{if(event.target.id!=='teacher-document-search')return;const query=event.target.value.trim().toLowerCase();document.querySelectorAll('.teacher-drive-item[data-document-name]').forEach(item=>{item.hidden=Boolean(query)&&!item.dataset.documentName.includes(query);});},true);
-
-  // Teacher marking hub: every button is derived from the shared class task,
-  // student submission and feedback records, never from a display-only list.
-  const teacherMarkingClasses = () => {
-    const activeTeacherId=state.accountId||'teacher-tri';
-    // A class created from CRM begins as `upcoming` until the advisor updates
-    // its operational status.  That administrative status must never hide a
-    // real learner submission from the teacher who was assigned to the class.
-    // The queue below still shows *only* submitted/late work, so including an
-    // upcoming class cannot create a false marking item before a learner has
-    // actually submitted.
-    // A finished or paused class follows the same rule: classes turn
-    // `completed` automatically on their last day, usually before the last
-    // homework is graded. Keep it here until nothing is waiting, and while the
-    // teacher has it open, so it does not vanish right after the last grade.
-    return database.classes.filter(item=>{
-      if(String(item.teacherAccountId||item.teacherId||'')!==String(activeTeacherId)) return false;
-      const lifecycle=classLifecycle(item);
-      if(lifecycle==='cancelled') return false;
-      if(!['completed','paused'].includes(lifecycle)) return true;
-      return (state.openTeacherMarkingGroups||[]).some(group=>String(group).endsWith(`:${item.id}`))||classHasPendingMarking(item.id);
-    });
-  };
+  teacherModule?.installDocumentSearchAndMarkingClasses(sharedScope);
   // All tasks keep a submission status. Only these three task groups enter the
   // teacher marking workflow for Write–Speak 6.0.
   const needsTeacherMarking = task => {
@@ -3033,59 +2756,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const title=String(task.title||'').toLowerCase();
     return task.type==='wt1'||task.type==='wt2'||title.includes('quay video')||title.includes('khắc sâu mãi mãi');
   };
-  const markableTasksForClass = classId => {
-    // This is deliberately sorted here, at the boundary of the Teacher
-    // marking workflow.  It remains correct even if a later source supplies
-    // a string session number or returns class_tasks in a different order.
-    return [...classCurriculumTasks(classId),...(database.studentExtraTasks||[]).filter(task=>task.classId===classId)]
-      // Learning-path work is graded like any other, but only appears in classes
-      // that have learning-path learners.
-      .filter(task=>needsTeacherMarking(task)&&(!task.pathwayOnly||rosterForClass(classId).some(student=>enrollmentCategory(student.id,classId)==='learning_path')))
-      .sort((left,right)=>Number(left.session)-Number(right.session)||String(left.title||'').localeCompare(String(right.title||'')));
-  };
-  const classHasPendingMarking = classId => {
-    const students=rosterForClass(classId);
-    return markableTasksForClass(classId).some(task=>students.some(student=>
-      (task.source!=='student_extra'||student.id===task.ownerStudentId)
-      &&['submitted','late'].includes(submissionStatusFor(student.id,task,classId))
-      &&!markingStatusFor(student.id,task.id,classId)));
-  };
-  const markingTargetButton = (classId,task,student) => {
-    if(task.pathwayOnly&&enrollmentCategory(student.id,classId)!=='learning_path')return '';
-    const submission=submissionStatusFor(student.id,task,classId),marked=Boolean(markingStatusFor(student.id,task.id,classId));
-    const stateName=marked?'marked':(['submitted','late'].includes(submission)?'pending':'disabled');
-    const specialAttention=Boolean(studentProfile(student.id).needsSpecialAttention)&&stateName!=='disabled';
-    const label=marked?'Đã chấm':submission==='late'?'Chờ chấm · nộp muộn':submission==='submitted'?'Chờ chấm':'Chưa nộp';
-    const attributes=`data-id="${task.id}" data-student-id="${student.id}" data-class-id="${classId}"`;
-    const shortName=String(student.name||student.id||'').trim().split(/\s+/).slice(-2).join(' ');
-    const name=`<b title="${escape(student.name||student.id||'')}">${marked?'<i class="completion-check" aria-hidden="true"><i class=ic-check></i></i>':''}${escape(shortName)}</b>`;
-    return stateName==='disabled'
-      ?`<button class="marking-target ${stateName}" disabled title="Học viên chưa nộp bài">${name}<small>${label}</small></button>`
-      :`<button class="marking-target ${stateName}${specialAttention?' special-attention':''}" data-action="open-marking-submission" ${attributes} title="${specialAttention?'Học viên cần lưu ý đặc biệt · ':''}${escape(student.name||student.id)}">${name}<small>${label}</small></button>`;
-  };
-  const compactMarkingLabel = task => {
-    const title=String(task.title||'').toLowerCase();
-    const group=task.source==='student_extra'?'Extra':`B${task.session}`;
-    if(task.type==='wt1')return `${group} · Writing Task 1`;
-    if(task.type==='wt2')return `${group} · Writing Task 2`;
-    if(title.includes('khắc sâu mãi mãi'))return `${group} · KSMM`;
-    return `${group} · Speaking`;
-  };
-  const markingSessionProgress = (classId,tasks,students,session) => {
-    const sessionTasks=tasks.filter(task=>Number(task.session)===Number(session));
-    return sessionTasks.flatMap(task=>students
-      .filter(student=>task.source!=='student_extra'||student.id===task.ownerStudentId)
-      .map(student=>{
-        const submission=submissionStatusFor(student.id,task,classId);
-        if(!['submitted','late'].includes(submission))return null;
-        const marked=markingStatusFor(student.id,task.id,classId);
-        const versions=submissionVersionsFor(student.id,task,classId);
-        const hasDraft=versions.some(version=>Boolean(feedbackDraftForVersion(version.id)));
-        const isOpen=state.inlineTeacherMarking?.classId===classId&&state.inlineTeacherMarking?.taskId===task.id&&state.inlineTeacherMarking?.studentId===student.id;
-        return {task,student,status:marked?'marked':hasDraft||isOpen?'pending':'todo'};
-      })
-      .filter(Boolean));
-  };
+  teacherModule?.installMarkingTargets(sharedScope);
   // Render each task as an explicit arc. Gaps are centered on one fixed
   // angular origin (12 o'clock), then repeated evenly by task count. This
   // avoids dashoffset/round-cap overlap shifting or swallowing gaps on dense
@@ -3104,362 +2775,20 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     }).join('');
     return `<svg class="${className}" viewBox="0 0 48 48" aria-hidden="true">${arcs}</svg>`;
   };
-  const markingSessionProgressRing = items => {
-    const colors={marked:'#20a45b',pending:'#e9b426',todo:'#aebdcb'};
-    return segmentedSessionRing(items.length,index=>colors[items[index]?.status]||colors.todo,'marking-session-ring');
-  };
+  teacherModule?.installMarkingSessionRing(sharedScope);
   const learnerSessionProgressRing = (tasks,studentId,classId) => {
     const units=tasks.length&&Array.isArray(tasks[0]?.tasks)?tasks:commitmentTaskUnits(tasks);
     const colors={submitted:'#20a45b',late:'#ef7a55',missing:'#aebdcb',not_applicable:'#aebdcb'};
     return segmentedSessionRing(units.length,index=>colors[commitmentUnitStatusFor(studentId,units[index],classId)]||colors.missing,'notebook-session-ring');
   };
   const learnerSessionDots = (units,studentId,classId) => `<span class="tile-dots" aria-hidden="true">${units.map(unit=>{const status=commitmentUnitStatusFor(studentId,unit,classId);return `<i class=${status==='submitted'?'ok':status==='late'?'late':'todo'}></i>`;}).join('')}</span>`;
-  const rememberTeacherClassToggleLens=target=>{
-    const track=document.querySelector('.teacher-class-switcher'),active=track?.querySelector('[aria-pressed="true"]'),source=active||target;if(!track||!source)return;
-    // offset* is measured in the track's layout coordinate space. Unlike a
-    // bounding rect it ignores hover/pressed transforms, so the pill begins
-    // exactly at the previous option instead of its animated visual corner.
-    state.previousTeacherClassToggleLens={x:source.offsetLeft,y:source.offsetTop,width:source.offsetWidth,height:source.offsetHeight};
-  };
-  const syncTeacherClassToggleLens=()=>{
-    const track=document.querySelector('.teacher-class-switcher');if(!track)return;
-    const active=track.querySelector('[aria-pressed="true"]');
-    const previous=state.previousTeacherClassToggleLens;state.previousTeacherClassToggleLens=null;
-    if(previous){
-      track.style.setProperty('--class-lens-x',`${previous.x.toFixed(1)}px`);
-      track.style.setProperty('--class-lens-y',`${previous.y.toFixed(1)}px`);
-      track.style.setProperty('--class-lens-width',`${previous.width.toFixed(1)}px`);
-      track.style.setProperty('--class-lens-height',`${previous.height.toFixed(1)}px`);
-      track.style.setProperty('--class-lens-opacity','1');
-      track.classList.add('teacher-class-switcher--lens-ready');
-      void track.offsetWidth;
-    }else{
-      // Initial page paint (or a resize) positions the lens without animating
-      // it in from the top-left corner of the rail.
-      track.classList.remove('teacher-class-switcher--lens-ready');
-    }
-    if(!active){track.style.setProperty('--class-lens-opacity','0');return;}
-    track.style.setProperty('--class-lens-x',`${active.offsetLeft}px`);
-    track.style.setProperty('--class-lens-y',`${active.offsetTop}px`);
-    track.style.setProperty('--class-lens-width',`${active.offsetWidth}px`);
-    track.style.setProperty('--class-lens-height',`${active.offsetHeight}px`);
-    track.style.setProperty('--class-lens-opacity','1');
-  };
-  window.addEventListener('resize',()=>requestAnimationFrame(syncTeacherClassToggleLens),{passive:true});
-  const markingTaskTile = (classId,task,student) => {
-    if(task.source==='student_extra'&&task.ownerStudentId!==student.id)return '';
-    if(task.pathwayOnly&&enrollmentCategory(student.id,classId)!=='learning_path')return '';
-    const submission=submissionStatusFor(student.id,task,classId),marked=Boolean(markingStatusFor(student.id,task.id,classId));
-    const stateName=marked?'marked':(['submitted','late'].includes(submission)?'pending':'disabled');
-    const specialAttention=Boolean(studentProfile(student.id).needsSpecialAttention)&&stateName!=='disabled';
-    const label=marked?'Đã chấm':submission==='late'?'Nộp muộn':submission==='submitted'?'Chờ chấm':'Chưa nộp';
-    const attributes=`data-id="${task.id}" data-student-id="${student.id}" data-class-id="${classId}"`;
-    const title=`<b>${marked?'<i class="completion-check" aria-hidden="true"><i class=ic-check></i></i>':''}${compactMarkingLabel(task)}</b>`;
-    return stateName==='disabled'
-      ?`<button class="marking-task-tile ${stateName}" disabled title="${escape(task.title)} · Học viên chưa nộp bài">${title}<small>${label}</small></button>`
-      :`<button class="marking-task-tile ${stateName}${specialAttention?' special-attention':''}" data-action="open-marking-submission" ${attributes} title="${specialAttention?'Học viên cần lưu ý đặc biệt · ':''}${escape(task.title)}">${title}<small>${label}</small></button>`;
-  };
-  function teacherMarking(){
-    const requestedView=window.location.hash.includes('marking-view=by-student')?'by-student':window.location.hash.includes('marking-view=by-submission')?'by-submission':window.location.hash.includes('marking-view=by-task')?'by-task':'';
-    const view=['by-task','by-student','by-submission'].includes(requestedView)?requestedView:(state.teacherMarkingView||'by-submission'),classes=teacherMarkingClasses();
-    state.teacherMarkingView=view;
-    if(state.route==='teacher-marking'&&state.params.id&&state.params.studentId&&state.params.classId){
-      const classId=state.params.classId,record=classes.find(item=>item.id===classId);
-      const directTask=record&&markableTasksForClass(classId).find(task=>task.id===state.params.id);
-      if(directTask){
-        const group=`class:${view}:${classId}`;
-        // A direct submission link must select exactly one class workspace.
-        // Merging with previously persisted open groups can render two
-        // independent session sidebars at once.
-        state.openTeacherMarkingGroups=[group];
-        state.selectedTeacherMarkingSession||={};state.selectedTeacherMarkingSession[classId]=Number(directTask.session);
-      }
-    }
-    // Use native controls for the view switch. Each button owns its route,
-    // so the choice keeps working even when legacy click delegates are busy.
-    const activeIndex=view==='by-submission'?0:view==='by-task'?1:2;
-    const toggle=`<div class="marking-view-toggle" data-active-index="${activeIndex}" role="group" aria-label="Cách hiển thị bài chấm"><button type="button" class="${view==='by-submission'?'active':''}" data-view="by-submission" aria-pressed="${view==='by-submission'}">Theo thời gian nộp</button><button type="button" class="${view==='by-task'?'active':''}" data-view="by-task" aria-pressed="${view==='by-task'}">Theo bài tập</button><button type="button" class="${view==='by-student'?'active':''}" data-view="by-student" aria-pressed="${view==='by-student'}">Theo học viên</button></div>`;
-    const validClassGroups=new Set(classes.map(record=>`class:${view}:${record.id}`));
-    let openGroups=(state.openTeacherMarkingGroups||[]).filter(group=>validClassGroups.has(group));
-    if(openGroups.length>1){
-      const routeGroup=state.params.classId?`class:${view}:${state.params.classId}`:'';
-      const keep=routeGroup&&openGroups.includes(routeGroup)?routeGroup:openGroups.at(-1);
-      openGroups=[keep];
-      state.openTeacherMarkingGroups= openGroups;
-    }
-    const classToggle=`<div class="teacher-class-switcher" role="group" aria-label="Chọn lớp">${classes.map(record=>{const group=`class:${view}:${record.id}`,active=openGroups.includes(group);return `<button type="button" class="teacher-class-switcher__option${active?' active':''}" data-action="toggle-teacher-marking-group" data-group="${group}" aria-pressed="${active}"><i aria-hidden="true">${active?'<i class=ic-down></i>':'›'}</i><span><b>${escape(record.name)}</b><small>${rosterForClass(record.id).length} học viên${{completed:' · đã kết thúc',paused:' · tạm dừng'}[classLifecycle(record)]||''}</small></span></button>`;}).join('')}</div>`;
-    const content=classes.map(record=>{
-      const tasks=markableTasksForClass(record.id),students=rosterForClass(record.id),classGroup=`class:${view}:${record.id}`,classOpen=(state.openTeacherMarkingGroups||[]).includes(classGroup);
-      if(view==='by-submission'){
-        const submittedEntries=tasks.flatMap(task=>students.filter(student=>task.source!=='student_extra'||student.id===task.ownerStudentId).map(student=>{
-          const status=submissionStatusFor(student.id,task,record.id);
-          if(!['submitted','late'].includes(status))return null;
-          const latest=submissionVersionsFor(student.id,task,record.id)[0];
-          if(!latest?.submittedAt)return null;
-          return {task,student,status,latest,marked:Boolean(markingStatusFor(student.id,task.id,record.id))};
-        }).filter(Boolean)).sort((left,right)=>{
-          const completedOrder=Number(left.marked)-Number(right.marked);
-          return completedOrder||String(left.latest.submittedAt).localeCompare(String(right.latest.submittedAt));
-        });
-        const active=state.inlineTeacherMarking;
-        const selectedTask=active?.classId===record.id?tasks.find(task=>task.id===active.taskId||task.classTaskId===active.taskId):null;
-        const entryCard=item=>{const tone=item.marked?'marked':item.status==='late'?'late':'pending',specialAttention=Boolean(studentProfile(item.student.id).needsSpecialAttention),label=item.marked?'Đã chấm':item.status==='late'?'Nộp muộn':'Chờ chấm',sessionLabel=item.task.source==='student_extra'?'Bài nộp thêm':`B${item.task.session}`;return `<button class="marking-submission-tile ${tone}${specialAttention?' special-attention':''}" data-action="open-marking-submission" data-id="${item.task.id}" data-student-id="${item.student.id}" data-class-id="${record.id}" title="${specialAttention?'Học viên cần lưu ý đặc biệt · ':''}${escape(item.student.name)} · ${escape(item.task.title)}"><b>${escape(compactMarkingLabel(item.task))}</b><span>${escape(item.student.name)}</span><small>${sessionLabel} · ${label} · ${escape(versionDate(item.latest.submittedAt))}</small></button>`;};
-        return `<article class="session teacher-marking-class ${classOpen?'open':''}"><button class="session-head" data-action="toggle-teacher-marking-group" data-group="${classGroup}"><b>${classOpen?'<i class=ic-down></i>':'›'}</b><span><strong>${escape(record.name)}</strong><small>${students.length} học viên</small></span></button>${classOpen?`<div class="session-body marking-session-browser marking-submission-browser marking-submission-browser--all"><section class="marking-session-detail has-selection"><div class="marking-submission-workspace"><section class="marking-submission-list-column"><header><b>Bài đã nộp · xếp theo thời gian</b><small>${submittedEntries.length} bài · bài chưa chấm ở trên, đã chấm ở cuối</small></header><div class="marking-submission-list">${submittedEntries.length?submittedEntries.map(entryCard).join(''):'<p class="marking-submission-empty">Chưa có học viên nộp bài để chấm.</p>'}</div></section><section class="marking-submission-editor-column">${selectedTask&&active?.studentId?inlineTeacherMarkingForTask(record.id,selectedTask):'<div class="marking-session-empty"><div><b>Chọn bài đã nộp để chấm</b><p>Mở một bài trong danh sách để chọn Version và bắt đầu chấm.</p></div></div>'}</section></div></section></div>`:''}</article>`;
-      }
-      if(view==='by-task'){
-        // Supabase does not guarantee the order of class-task rows.  The
-        // marking navigator must always follow the numeric session sequence
-        // (B5, B6, B7 … B15), rather than the arrival order of those rows.
-        const sessions=[...new Set(tasks.map(task=>Number(task.session)).filter(Number.isFinite))].sort((a,b)=>a-b);
-        const selectedSession=state.selectedTeacherMarkingSession?.[record.id]||null;
-        const selectedTasks=selectedSession?tasks.filter(task=>Number(task.session)===Number(selectedSession)):[];
-        return `<article class="session teacher-marking-class ${classOpen?'open':''}"><button class="session-head" data-action="toggle-teacher-marking-group" data-group="${classGroup}"><b>${classOpen?'<i class=ic-down></i>':'›'}</b><span><strong>${escape(record.name)}</strong><small>${students.length} học viên</small></span></button>${classOpen?`<div class="session-body marking-session-browser"><aside class="marking-session-sidebar marking-session-sidebar--rings"><div class="marking-session-sidebar-title"><b>Buổi học</b><small>${sessions.length} buổi có bài</small><div class="marking-session-jump"><label><span>Đi tới buổi</span><input type="number" min="1" inputmode="numeric" placeholder="VD: 25" data-marking-session-jump data-class-id="${record.id}" aria-label="Đi tới Buổi"></label><button type="button" class="plain" data-action="jump-to-marking-session" data-class-id="${record.id}" aria-label="Đi tới Buổi">→</button></div></div><div class="marking-session-picker marking-session-picker--rings">${sessions.map(session=>{const active=Number(selectedSession)===session,items=markingSessionProgress(record.id,tasks,students,session),markedCount=items.filter(item=>item.status==='marked').length,pendingCount=items.filter(item=>item.status==='pending').length,sessionNameLabel=session===999?'Extra':`B${session}`,title=`${session===999?'Bài nộp thêm':`Buổi ${session}`} · ${items.length} bài đã nộp · ${markedCount} đã chấm · ${pendingCount} đang chấm · ${items.length-markedCount-pendingCount} chưa chấm`;return `<button type="button" class="marking-session-option marking-session-ring-option${active?' active':''}" data-action="select-teacher-marking-session" data-class-id="${record.id}" data-session="${session}" title="${escape(title)}" aria-label="${escape(title)}" aria-pressed="${active}">${markingSessionProgressRing(items)}<span>${session===999?'Ex':escape(sessionNameLabel)}</span></button>`;}).join('')}</div></aside><section class="marking-session-detail ${selectedSession?'has-selection':''}">${selectedSession?`<div class="marking-task-list">${selectedTasks.map(task=>`<section class="marking-task-group"><div class="marking-task-group__head"><b>${escape(compactProgressTaskName(task))}</b><strong>${task.source==='student_extra'?'Không có hạn chấm':`Hạn chấm: ${date(markingDueFor(task))}`}</strong></div><div class="marking-target-grid">${students.filter(student=>task.source!=='student_extra'||student.id===task.ownerStudentId).map(student=>markingTargetButton(record.id,task,student)).join('')}</div>${inlineTeacherMarkingForTask(record.id,task)}</section>`).join('')}</div>`:`<div class="marking-session-empty"><span>←</span><div><b>Chọn một Buổi để chấm bài</b><p>Danh sách Buổi luôn giữ nguyên vị trí ở bên trái.</p></div></div>`}</section></div>`:''}</article>`;
-      }
-      const selectedStudentId=state.selectedTeacherMarkingStudent?.[record.id]||null;
-      const selectedStudent=students.find(student=>student.id===selectedStudentId);
-      const selectedInline=state.inlineTeacherMarking;
-      const selectedTask=selectedStudent&&selectedInline?.classId===record.id&&selectedInline?.studentId===selectedStudent.id?tasks.find(task=>task.id===selectedInline.taskId):null;
-      return `<article class="session teacher-marking-class ${classOpen?'open':''}"><button class="session-head" data-action="toggle-teacher-marking-group" data-group="${classGroup}"><b>${classOpen?'<i class=ic-down></i>':'›'}</b><span><strong>${escape(record.name)}</strong><small>${students.length} học viên</small></span></button>${classOpen?`<div class="session-body marking-session-browser marking-student-browser"><aside class="marking-session-sidebar"><div class="marking-session-sidebar-title"><b>Học viên</b><small>${students.length} học viên trong lớp</small></div><div class="marking-session-picker">${students.map(student=>{const active=selectedStudentId===student.id,shortName=String(student.name||student.id||'').trim().split(/\s+/).slice(-2).join(' '),specialAttention=Boolean(studentProfile(student.id).needsSpecialAttention);return `<button class="marking-session-option marking-student-option ${active?'active':''}${specialAttention?' special-attention':''}" data-action="select-teacher-marking-student" data-class-id="${record.id}" data-student-id="${student.id}" title="${specialAttention?'Cần lưu ý đặc biệt · ':''}${escape(student.name||student.id)}"><span><b>${escape(shortName)}</b></span></button>`;}).join('')}</div></aside><section class="marking-session-detail ${selectedStudent?'has-selection':''}">${selectedStudent?`<div class="marking-student-workspace"><section class="marking-student-task-column"><div class="marking-student-task-column__head ${studentProfile(selectedStudent.id).needsSpecialAttention?'special-attention-name':''}"><b>${escape(selectedStudent.name)}</b><small>${tasks.length} bài theo dõi</small></div><div class="marking-student-task-grid" style="--marking-task-count:${tasks.length}">${tasks.map(task=>markingTaskTile(record.id,task,selectedStudent)).join('')}</div></section><section class="marking-student-editor-column">${selectedTask?inlineTeacherMarkingForTask(record.id,selectedTask):'<div class="marking-session-empty"><div><b>Chọn một task đã nộp để chấm</b><p>Task chưa nộp vẫn được giữ ở cột bên trái để theo dõi tiến độ.</p></div></div>'}</section></div>`:`<div class="marking-session-empty"><span>←</span><div><b>Chọn một học viên để chấm bài</b><p>Danh sách học viên luôn giữ nguyên vị trí ở bên trái.</p></div></div>`}</section></div>`:''}</article>`;
-    }).join('')||'<section class="card"><p>Chưa có lớp đang dạy để hiển thị bài chấm.</p></section>';
-    // Class headers and the view toggle share a compact horizontal rail.  The
-    // expanded browser is still rendered as the next, full-width row so the
-    // marking surface never inherits the narrow width of its class tab.
-    requestAnimationFrame(syncTeacherClassToggleLens);
-    return `<div class="teacher-marking-hub">${classToggle}${content}${toggle}</div>`;
-  }
-  // Turn every session tab into a compact marking-progress indicator. The
-  // status is derived from real submissions, rather than from the number of
-  // tasks configured in the curriculum.
-  const teacherMarkingWithSessionProgress = teacherMarking;
-  teacherMarking = function(){
-    return teacherMarkingWithSessionProgress().replace(
-      /<button class="(marking-session-option(?: active)?)" data-action="select-teacher-marking-session" data-class-id="([^"]+)" data-session="(\d+)">([\s\S]*?)<\/button>/g,
-      (buttonHtml, classes, classId, session, content) => {
-        const tasks=markableTasksForClass(classId).filter(task=>Number(task.session)===Number(session));
-        const submitted=tasks.flatMap(task=>(rosterForClass(classId)||[]).map(student=>({task,student,status:submissionStatusFor(student.id,task,classId)})))
-          .filter(item=>['submitted','late'].includes(item.status));
-        const marked=submitted.filter(item=>Boolean(markingStatusFor(item.student.id,item.task.id,classId))).length;
-        const pending=submitted.length-marked;
-        const tone=pending?'pending':marked?'marked':'idle';
-        const percent=submitted.length?Math.round(marked/submitted.length*100):0;
-        const total=submitted.length||tasks.length,label=`${marked}/${total}`;
-        const body=content.replace(/<small>.*?<\/small>/,`<small title="${marked}/${total} bài đã chấm trong Buổi này">${label}</small>`);
-        return `<button class="${classes} marking-progress-${tone}" style="--marking-complete:${percent}%" data-action="select-teacher-marking-session" data-class-id="${classId}" data-session="${session}">${body}</button>`;
-      }
-    );
-  };
-  window.addEventListener('hashchange',()=>{
-    const nextView=window.location.hash.includes('marking-view=by-student')?'by-student':window.location.hash.includes('marking-view=by-submission')?'by-submission':window.location.hash.includes('marking-view=by-task')?'by-task':null;
-    if(!nextView||state.route!=='teacher-marking')return;
-    window.ipuCommitFeedbackDraft?.();
-    state.teacherMarkingView=nextView;
-    state.inlineTeacherMarking=null;
-    render();
-  });
-  // Picker actions only change the marking browser. Replacing that region
-  // preserves the application shell (and any media or unsaved UI elsewhere).
-  const refreshTeacherMarkingBrowser=({preserveClassSwitcher=false}={})=>{
-    // Keep each nested work area exactly where the teacher left it.  In the
-    // learner view this includes the student rail, the vertical task rail and
-    // the editor.  Replacing the hub is enough even after a version is chosen.
-    const scrollableSelectors='.marking-session-picker,.marking-student-task-column,.marking-session-detail,.marking-student-editor-column';
-    const currentHub=document.querySelector('.teacher-marking-hub');
-    const scrollPositions=[...(currentHub?.querySelectorAll(scrollableSelectors)||[])].map(node=>({
-      selector:[...node.classList].sort().join('.'),top:node.scrollTop,left:node.scrollLeft
-    }));
-    const pageTop=window.scrollY;
-    const template=document.createElement('template');template.innerHTML=teacherMarking();
-    const nextHub=template.content.querySelector('.teacher-marking-hub');
-    if(!nextHub||!currentHub){render();return;}
-    if(preserveClassSwitcher){
-      const currentSwitcher=currentHub.querySelector('.teacher-class-switcher');
-      const nextSwitcher=nextHub.querySelector('.teacher-class-switcher');
-      if(currentSwitcher&&nextSwitcher){
-        nextSwitcher.replaceWith(currentSwitcher);
-        const activeGroup=(state.openTeacherMarkingGroups||[])[0];
-        currentSwitcher.querySelectorAll('.teacher-class-switcher__option').forEach(option=>{
-          const active=option.dataset.group===activeGroup;
-          option.classList.toggle('active',active);
-          option.setAttribute('aria-pressed',String(active));
-          const indicator=option.querySelector('i');
-          if(indicator)indicator.innerHTML=active?'<i class=ic-down></i>':'›';
-        });
-      }
-    }
-    currentHub.replaceWith(nextHub);bind();
-    requestAnimationFrame(()=>{
-      const restored=new Map();
-      document.querySelectorAll(`.teacher-marking-hub ${scrollableSelectors}`).forEach(node=>{
-        const key=[...node.classList].sort().join('.'),index=restored.get(key)||0;
-        const saved=scrollPositions.filter(item=>item.selector===key)[index];
-        if(saved){node.scrollTop=saved.top;node.scrollLeft=saved.left;}
-        restored.set(key,index+1);
-      });
-      window.scrollTo({top:pageTop,left:0,behavior:'auto'});
-    });
-  };
+  function refreshTeacherMarkingBrowser(...args){return teacherModule.refreshTeacherMarkingBrowser(...args);}
+  teacherModule?.installMarkingHub(sharedScope);
   classProgressBySession = function(){const classId=state.params.classId||defaultClassId,classStudents=rosterForClass(classId),rows=classCurriculumTasks(classId).sort((a,b)=>a.session-b.session||a.title.localeCompare(b.title)),labels={submitted:'Đúng hạn',late:'Nộp muộn',missing:'Chưa nộp',not_applicable:'Không áp dụng'};return `<h2>Chi tiết bài tập theo buổi</h2><p class="muted">Mọi task đều hiển thị trạng thái nộp bài. Trạng thái chấm chỉ xuất hiện tại các task cần Giáo viên chấm.</p><p class="progress-resize-tip">Kéo cạnh dưới của bảng để điều chỉnh số buổi muốn xem.</p><div class="table-wrap progress-table-panel"><table class="class-progress-table" style="--student-count:${classStudents.length}"><thead><tr><th>Bài tập / deadline</th>${classStudents.map(studentHeader).join('')}</tr></thead><tbody>${rows.map(task=>`<tr><td title="${escape(task.title)}"><b>B${task.session} · ${escape(compactProgressTaskName(task))}</b><small>HN: ${task.deadline?date(task.deadline).slice(0,10):task.pathwayOnly?'Cuối khóa':'Theo lịch lớp'}</small>${task.source==='teacher_extra'?'<small>Bài GV giao thêm</small>':''}</td>${classStudents.map(student=>{const value=submissionStatusFor(student.id,task,classId),feedbackEligible=needsTeacherMarking(task),marked=feedbackEligible&&Boolean(markingStatusFor(student.id,task.id,classId)),canMark=state.role==='teacher'&&feedbackEligible&&['submitted','late'].includes(value);return `<td><div class="progress-cell"><div class="progress-status-pair"><span class="cell-status ${value==='submitted'?'on':value==='late'?'late':'missing'}">${labels[value]}</span>${feedbackEligible?`<small class="marking-state ${marked?'marked':'pending'}">${marked?'Đã chấm':'Chưa chấm'}</small>`:''}</div>${canMark?button('Chấm bài','open-class-submission','outline',`data-id="${task.id}" data-student-id="${student.id}" data-class-id="${classId}"`):''}</div></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;};
   // The home queue is deliberately built from live submissions, never from
   // the curriculum's task list. A task cannot enter the teacher queue until
   // its learner has actually submitted it and it still needs feedback.
-  queue = function(){
-    const teacherClasses=teacherMarkingClasses(),nowAt=new Date(),missingItems=[],pendingEntries=[];
-    teacherClasses.forEach(classRecord=>{
-      const classId=classRecord.id,students=rosterForClass(classId),tasks=classCurriculumTasks(classId).filter(task=>!task.pathwayOnly||students.some(student=>enrollmentCategory(student.id,classId)==='learning_path'));
-      markableTasksForClass(classId).forEach(task=>students.forEach(student=>{
-        if(task.source==='student_extra'&&student.id!==task.ownerStudentId)return;
-        const status=submissionStatusFor(student.id,task,classId);if(!['submitted','late'].includes(status)||markingStatusFor(student.id,task.id,classId))return;
-        const latest=submissionVersionsFor(student.id,task,classId)[0],specialAttention=Boolean(studentProfile(student.id).needsSpecialAttention),markDue=task.markDueAt?new Date(task.markDueAt):markingDueFor(task,classId);
-        const item={task,student,classRecord,classId,status,latest,latestSubmittedAt:latest?.submittedAt||'',markDue,specialAttention};pendingEntries.push(item);
-      }));
-    });
-    const markingSoon=pendingEntries.filter(item=>item.markDue&&Number.isFinite(item.markDue.getTime())&&item.markDue>=nowAt&&item.markDue-nowAt<=48*60*60*1000).sort((a,b)=>a.markDue-b.markDue);
-    const unmarkedSubmissionItems=pendingEntries.filter(item=>!item.specialAttention&&Number.isFinite(Date.parse(item.latestSubmittedAt))).sort((a,b)=>Date.parse(a.latestSubmittedAt)-Date.parse(b.latestSubmittedAt));
-    const priorityItems=pendingEntries.filter(item=>item.specialAttention).sort((a,b)=>String(a.latestSubmittedAt).localeCompare(String(b.latestSubmittedAt)));
-    const taskLabel=item=>item.task.source==='student_extra'?'Bài thêm':item.task.source==='teacher_extra'?'Bài GV giao thêm':`Buổi ${item.task.session}`;
-    const shortStudentName=name=>String(name||'').trim().split(/\s+/).filter(Boolean).slice(-2).join(' ')||'Học viên';
-    const submittedLabel=item=>{if(!item.latestSubmittedAt)return 'Chưa có thời điểm';const submittedAt=new Date(item.latestSubmittedAt);return Number.isFinite(submittedAt.getTime())?submittedAt.toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'Chưa có thời điểm';};
-    const submissionContext=item=>`<span class="teacher-home-item__context"><strong>${escape(item.classRecord.name)}</strong><span class="teacher-home-item__session${item.task.source==='student_extra'?' is-extra':''}">${escape(taskLabel(item))}</span></span>`;
-    const submissionRow=item=>`<button class="teacher-home-item" data-action="open-marking-submission" data-id="${escape(item.task.id)}" data-student-id="${escape(item.student.id)}" data-class-id="${escape(item.classId)}"><span class="teacher-home-item__main"><b title="${escape(item.student.name||item.student.id)}">${escape(shortStudentName(item.student.name||item.student.id))}</b>${submissionContext(item)}</span><span class="teacher-home-item__meta"><strong class="teacher-home-status teacher-home-status--${item.status==='late'?'late':'submitted'}">${item.status==='late'?'<i class=ic-clock></i> Nộp trễ':'<i class=ic-check></i> Đúng hạn'}</strong><time aria-label="Thời gian nộp">${escape(submittedLabel(item))}</time></span></button>`;
-    const markDueRow=item=>`<button class="teacher-home-item" data-action="open-marking-submission" data-id="${escape(item.task.id)}" data-student-id="${escape(item.student.id)}" data-class-id="${escape(item.classId)}"><span class="teacher-home-item__main"><b title="${escape(item.student.name||item.student.id)}">${escape(shortStudentName(item.student.name||item.student.id))}</b>${submissionContext(item)}</span><span class="teacher-home-item__meta"><strong class="teacher-home-status teacher-home-status--due"><i class=ic-clock></i> Hạn chấm</strong><time>${escape(date(item.markDue))}</time></span></button>`;
-    const groupMissingByStudent=items=>{const grouped=new Map();items.forEach(item=>{const list=grouped.get(item.student.id)||[];list.push(item);grouped.set(item.student.id,list);});return [...grouped.values()].map(items=>({student:items[0].student,items:items.sort((a,b)=>a.due-b.due)}));};
-    const missingRow=item=>{const overdue=item.items.every(task=>task.overdue),nearest=item.items[0],studentName=shortStudentName(item.student.name||item.student.id),className=nearest.classRecord.name,taskTitle=nearest.task.title||compactProgressTaskName(nearest.task);return `<button class="teacher-home-item teacher-home-missing-group" data-action="student-detail" data-id="${escape(item.student.id)}" aria-label="Mở tiến độ ${escape(item.student.name||item.student.id)}: ${item.items.length} bài ${overdue?'quá hạn':'sắp đến hạn'} chưa nộp"><span class="teacher-home-item__main"><b title="${escape(item.student.name||item.student.id)} · ${escape(className)}">${escape(studentName)} <span class="teacher-home-missing-class">- ${escape(className)}</span></b><small class="teacher-home-missing-context"><span class="teacher-home-missing-task" title="${escape(taskTitle)}">${escape(taskTitle)}</span><span class="teacher-home-missing-deadline">Deadline: ${escape(dateOnly(nearest.due))}</span></small></span><span class="teacher-home-item__meta"><strong class="teacher-home-status ${overdue?'teacher-home-status--late':'teacher-home-status--due'}">${item.items.length} bài ${overdue?'quá hạn':'trong 24 giờ'}</strong><time>${overdue?'Cần xử lý':'Sắp đến hạn'}</time></span></button>`;};
-    const riskRow=item=>`<button class="teacher-home-item" data-action="student-detail" data-id="${escape(item.student.id)}"><span class="teacher-home-item__main"><b title="${escape(item.student.name||item.student.id)}">${escape(shortStudentName(item.student.name||item.student.id))}</b><small><strong>${escape(item.classRecord.name)}</strong><span>Thiếu ${item.progress.missing}/${item.progress.eligible} bài cam kết</span></small></span><span class="teacher-home-item__meta"><strong class="teacher-home-status teacher-home-status--late">${item.progress.cancelled?'Đã vượt ngưỡng thiếu bài':`Còn ${item.progress.remaining} bài được phép thiếu`}</strong><time>Xem hồ sơ ›</time></span></button>`;
-    const panel=(title,list,tone,row,empty,unit='mục')=>`<section class="teacher-home-panel teacher-home-panel--${tone}" aria-label="${title}"><header><div><p class="eyebrow">${title}</p><h2>${list.length}<span>${unit} cần xem</span></h2></div></header><div class="teacher-home-panel__list" tabindex="0" aria-label="Danh sách ${title.toLowerCase()}">${list.length?list.map(row).join(''):`<p class="teacher-home-panel__empty">${empty}</p>`}</div></section>`;
-    // Trang chủ GV (Thầy chốt 2026-12-05): chỉ trả lời "mình đang có bài gì cần chấm".
-    // 1 Ưu tiên chấm (HV được gắn cờ) · 2 Bài chờ chấm (tổng mọi bài) · 3 Sắp tới hạn chấm (quá hạn + 48 giờ).
-    // Tình hình nộp bài theo lớp xem ở "Lớp của tôi".
-    const allPending=pendingEntries.slice().sort((a,b)=>String(a.latestSubmittedAt).localeCompare(String(b.latestSubmittedAt)));
-    const dueSoon=pendingEntries.filter(item=>item.markDue&&Number.isFinite(item.markDue.getTime())&&item.markDue-nowAt<=48*60*60*1000).sort((a,b)=>a.markDue-b.markDue);
-    const taskName=item=>item.task.title||compactProgressTaskName(item.task);
-    // Dòng bài 2 dòng (lab B, Thầy chốt 2026-12-05): tên HV · buổi trước, tên bài dưới; bên phải hạn chấm + Mở Docs + nút ✓.
-    const docsActions=item=>{const v=item.latest;if(v?.metadata?.submissionMethod!=='google_docs'||!v.submittedLinkUrl)return '';return `<span class="teacher-home-item__actions"><a class="btn outline" href="${escape(v.submittedLinkUrl)}" target="_blank" rel="noopener">Mở Docs <i class=ic-ext></i></a><button type="button" class="btn teacher-home-grade-row__done" data-action="toggle-external-review" data-version-id="${escape(v.id)}" aria-label="Đánh dấu đã chấm: ${escape(taskName(item))}" title="Đánh dấu đã chấm">✓</button></span>`;};
-    const dueText=item=>{if(!item.markDue||!Number.isFinite(item.markDue.getTime()))return '';const d=item.markDue,late=d<nowAt,today=!late&&d.toDateString()===new Date(nowAt).toDateString();return `<span class="ipu-st ${late?'ipu-st--late':today?'ipu-st--today':'ipu-st--due'}">${late?'Quá hạn chấm':today?'Hạn chấm hôm nay':'Hạn chấm '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')}</span>`;};
-    const gradeRow=item=>`<div class="teacher-home-item teacher-home-grade-row"${item.latest?.id?` data-review-row="${escape(item.latest.id)}"`:''}><button type="button" class="teacher-home-grade-row__open" data-action="open-marking-submission" data-id="${escape(item.task.id)}" data-student-id="${escape(item.student.id)}" data-class-id="${escape(item.classId)}" title="${escape(item.student.name||item.student.id)} · ${escape(item.classRecord.name)} · nộp ${escape(submittedLabel(item))}"><span class="teacher-home-grade-row__who"><b>${escape(shortStudentName(item.student.name||item.student.id))}</b> · ${escape(taskLabel(item))}${item.status==='late'?' <em class="teacher-home-grade-row__late">· nộp trễ</em>':''}</span><span class="teacher-home-grade-row__task">${escape(taskName(item))}</span></button><span class="teacher-home-grade-row__side">${dueText(item)}${docsActions(item)}</span></div>`;
-    const gradePanel=(title,hint,list,tone,opts,empty)=>`<section class="teacher-home-panel teacher-home-panel--${tone}" aria-label="${title}"><header><div><p class="eyebrow">${title}</p><h2>${list.length}<span>bài</span></h2><p class="teacher-home-panel__hint">${hint}</p></div></header><div class="teacher-home-panel__list" tabindex="0" aria-label="Danh sách ${title.toLowerCase()}">${list.length?list.map(item=>gradeRow(item,opts)).join(''):`<p class="teacher-home-panel__empty">${empty}</p>`}</div></section>`;
-    return `<div class="heading teacher-home-heading"><div><p class="eyebrow">GIÁO VIÊN / TRANG CHỦ</p><h1>Bài cần chấm</h1><p>${allPending.length} bài chờ chấm · ${priorityItems.length} bài ưu tiên · ${dueSoon.length} bài sắp tới hạn chấm. Tình hình nộp bài từng lớp xem ở <a href="#" data-action="nav" data-route="classes">Lớp của tôi</a>.</p></div></div><div class="teacher-home-panels teacher-home-panels--grading">${gradePanel('Ưu tiên chấm','HV được gắn cờ cần chú ý',priorityItems,'priority',{},'Không có bài nào của HV ưu tiên đang chờ chấm.')}${gradePanel('Bài chờ chấm','Tất cả bài cần chấm, nộp trước ở trên',allPending,'new',{},'Không còn bài nào chờ chấm.')}${gradePanel('Sắp tới hạn chấm','Quá hạn chấm và hạn trong 48 giờ',dueSoon,'mark-due',{showDue:true},'Không có bài nào sắp tới hạn chấm.')}</div>`;
-  };
-  const renderWithTeacherMarking = render;
-  render = function(){
-    if(state.route==='teacher-marking'){
-      root.innerHTML=shell(teacherMarking());
-      bind();
-      return;
-    }
-    renderWithTeacherMarking();
-  };
-  const titleForRouteWithTeacherMarking = titleForRoute;
-  titleForRoute = function(){return state.route==='teacher-marking'?'Chấm bài':state.route==='queue'&&state.role==='teacher'?'Trang chủ GV':titleForRouteWithTeacherMarking();};
-  const jumpToMarkingSession = input => {
-    const session=Number(input?.value);
-    const browser=input?.closest('.marking-session-browser');
-    const picker=browser?.querySelector('.marking-session-picker');
-    const target=[...(picker?.querySelectorAll('[data-action="select-teacher-marking-session"]')||[])]
-      .find(button=>Number(button.dataset.session)===session);
-    if(!Number.isInteger(session)||session<1){notify('Nhập số Buổi hợp lệ.');return;}
-    if(!target){notify(`Buổi ${session} hiện không có bài cần chấm.`);return;}
-    const classId=input.dataset.classId;
-    state.teacherMarkingPickerScroll ||= {};
-    state.teacherMarkingPickerScroll[`session:${classId}`]=picker?.scrollTop||0;
-    state.selectedTeacherMarkingSession ||= {};
-    state.selectedTeacherMarkingSession[classId]=session;
-    refreshTeacherMarkingBrowser({preserveClassSwitcher:true});
-    requestAnimationFrame(()=>{
-      const next=[...document.querySelectorAll(`.marking-session-picker [data-action="select-teacher-marking-session"][data-class-id="${classId}"]`)]
-        .find(button=>Number(button.dataset.session)===session);
-      next?.scrollIntoView({block:'center',behavior:'smooth'});
-      next?.focus({preventScroll:true});
-    });
-  };
-  document.addEventListener('keydown',event=>{
-    const input=event.target.closest?.('[data-marking-session-jump]');
-    if(!input||event.key!=='Enter')return;
-    event.preventDefault();
-    jumpToMarkingSession(input);
-  },true);
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action]');if(!trigger)return;
-    if(trigger.dataset.action==='jump-to-marking-session'){
-      event.stopImmediatePropagation();
-      jumpToMarkingSession(trigger.closest('.marking-session-sidebar')?.querySelector('[data-marking-session-jump]'));
-      return;
-    }
-    if(trigger.dataset.action==='set-teacher-marking-view'){
-      event.stopImmediatePropagation();
-      rememberTeacherClassToggleLens();
-      const nextView=trigger.dataset.view,open=state.openTeacherMarkingGroups||[];
-      // A class remains open when changing view.  The group key includes the
-      // view name, so translate it instead of silently collapsing the panel.
-      state.openTeacherMarkingGroups=open.map(group=>{
-        const match=String(group).match(/^class:[^:]+:(.+)$/);
-        return match?`class:${nextView}:${match[1]}`:group;
-      });
-      window.ipuCommitFeedbackDraft?.();
-      state.teacherMarkingView=nextView;
-      state.inlineTeacherMarking=null;
-      refreshTeacherMarkingBrowser();return;
-    }
-    if(trigger.dataset.action==='toggle-teacher-marking-group'){
-      event.stopImmediatePropagation();const group=trigger.dataset.group,open=state.openTeacherMarkingGroups||[],classSelector=trigger.closest('.teacher-class-switcher');
-      if(classSelector)rememberTeacherClassToggleLens(trigger);
-      // Only one class expands at a time.  This keeps the active class at the
-      // start of the rail and gives its marking browser the whole row below.
-      state.openTeacherMarkingGroups=open.includes(group)?[]:[group];refreshTeacherMarkingBrowser({preserveClassSwitcher:Boolean(classSelector)});return;
-    }
-    if(trigger.dataset.action==='select-teacher-marking-session'){
-      event.stopImmediatePropagation();const classId=trigger.dataset.classId,session=Number(trigger.dataset.session),picker=trigger.closest('.marking-session-browser')?.querySelector('.marking-session-picker');state.teacherMarkingPickerScroll ||= {};state.teacherMarkingPickerScroll[`session:${classId}`]=picker?.scrollTop||0;state.selectedTeacherMarkingSession ||= {};state.selectedTeacherMarkingSession[classId]=Number(state.selectedTeacherMarkingSession[classId])===session?null:session;refreshTeacherMarkingBrowser({preserveClassSwitcher:true});requestAnimationFrame(()=>{const next=document.querySelector('.marking-session-picker');if(next)next.scrollTop=state.teacherMarkingPickerScroll[`session:${classId}`]||0;});return;
-    }
-    if(trigger.dataset.action==='select-teacher-marking-student'){
-      event.stopImmediatePropagation();const classId=trigger.dataset.classId,studentId=trigger.dataset.studentId,picker=trigger.closest('.marking-session-browser')?.querySelector('.marking-session-picker');state.teacherMarkingPickerScroll ||= {};state.teacherMarkingPickerScroll[`student:${classId}`]=picker?.scrollTop||0;state.selectedTeacherMarkingStudent ||= {};
-      const nextStudentId=state.selectedTeacherMarkingStudent[classId]===studentId?null:studentId;
-      if(nextStudentId!==state.selectedTeacherMarkingStudent[classId]){window.ipuCommitFeedbackDraft?.();state.inlineTeacherMarking=null;}
-      state.selectedTeacherMarkingStudent[classId]=nextStudentId;refreshTeacherMarkingBrowser({preserveClassSwitcher:true});requestAnimationFrame(()=>{const next=document.querySelector('.marking-session-picker');if(next)next.scrollTop=state.teacherMarkingPickerScroll[`student:${classId}`]||0;});return;
-    }
-    if(trigger.dataset.action==='open-marking-submission'){
-      event.stopImmediatePropagation();openMarkingVersionPicker(trigger.dataset.id,trigger.dataset.studentId,trigger.dataset.classId);
-    }
-  },true);
-  // Shared writing/speaking marking tools. A chosen tool remains visibly active
-  // so teachers always know whether they are typing in a text colour or highlight mode.
-  const bindWithMarkingTools = bind;
-  bind = function(){
-    bindWithMarkingTools();
-    document.querySelectorAll('[data-action="set-teacher-marking-view"]').forEach(button=>{
-      button.onclick=event=>{
-        event.preventDefault();event.stopPropagation();
-        const nextView=button.dataset.view,open=state.openTeacherMarkingGroups||[];
-        state.openTeacherMarkingGroups=open.map(group=>{
-          const match=String(group).match(/^class:[^:]+:(.+)$/);
-          return match?`class:${nextView}:${match[1]}`:group;
-        });
-        state.teacherMarkingView=nextView;
-        state.inlineTeacherMarking=null;
-        refreshTeacherMarkingBrowser({preserveClassSwitcher:true});
-      };
-    });
-    document.querySelectorAll('.teacher-editor .toolbar,.speaking-toolbar').forEach(toolbar=>{
-      if(!toolbar.querySelector('[data-teacher-format="undo"]')){
-        const commentButton=toolbar.querySelector('[data-action="add-comment"]');
-        commentButton?.insertAdjacentHTML('beforebegin','<button title="Undo (Ctrl/Cmd + Z)" data-teacher-format="undo"><i class=ic-undo></i></button><button title="Redo (Ctrl/Cmd + Shift + Z)" data-teacher-format="redo"><i class=ic-redo></i></button>');
-      }
-      toolbar.querySelector('.colour-tools')?.remove();
-      toolbar.insertAdjacentHTML('beforeend','<span class="colour-tools editor-tool-group" aria-label="Màu chữ và highlight"><span class="tool-label">Chữ</span><button class="ink-swatch navy" title="Chữ navy" data-colour="#14213d" aria-label="Chữ navy"></button><button class="ink-swatch red" title="Chữ đỏ" data-colour="#dc2626" aria-label="Chữ đỏ"></button><button class="ink-swatch orange" title="Chữ cam" data-colour="#ff4b0b" aria-label="Chữ cam"></button><button class="ink-swatch blue" title="Chữ xanh dương" data-colour="#2563eb" aria-label="Chữ xanh dương"></button><button class="ink-swatch green" title="Chữ xanh lá" data-colour="#16a34a" aria-label="Chữ xanh lá"></button><button class="ink-swatch purple" title="Chữ tím" data-colour="#7c3aed" aria-label="Chữ tím"></button><span class="tool-label">Highlight</span><button class="highlight-choice yellow" title="Highlight vàng — bấm lần nữa để bỏ chọn" data-highlight="#fff3a8">Vàng</button><button class="highlight-choice green" title="Highlight xanh lá — bấm lần nữa để bỏ chọn" data-highlight="#c8f2d5">Lá</button><button class="highlight-choice blue" title="Highlight xanh dương — bấm lần nữa để bỏ chọn" data-highlight="#cfe7ff">Lam</button><button class="highlight-choice pink" title="Highlight hồng — bấm lần nữa để bỏ chọn" data-highlight="#ffd6e3">Hồng</button><button class="highlight-choice gray" title="Highlight xám — bấm lần nữa để bỏ chọn" data-highlight="#d9dee7">Xám</button></span>');
-    });
-    document.querySelectorAll('#comment-list article').forEach((article,index)=>{
-      if(article.dataset.commentId)return;
-      const id=`seed-comment-${index}`;article.dataset.commentId=id;
-      const author=article.querySelector('b');
-      if(author&&!article.querySelector('.delete-comment'))author.insertAdjacentHTML('afterend',`<button class="plain delete-comment" data-action="delete-comment" data-comment-id="${id}" aria-label="Xóa comment" title="Xóa comment"><i class=ic-trash></i></button>`);
-    });
-    document.querySelectorAll('#comment-list article').forEach(article=>{
-      const text=article.querySelector('.inline-comment,.published-comment,p');
-      if(!text)return;
-      text.contentEditable='true';
-      text.classList.remove('published-comment');
-      text.classList.add('inline-comment');
-      text.setAttribute('aria-label','Comment của giáo viên, có thể sửa trực tiếp');
-    });
-  };
+  teacherModule?.installMarkingHome(sharedScope);
   let activeCommentLinkPair=null,commentLinkClearTimer=null,commentLinkResizeObserver=null;
   const commentLinkSelectors={anchor:'#teacher-essay .comment-anchor[data-comment-id],#teacher-essay [data-comment-id]',card:'#comment-list article[data-comment-id],.readonly-comments article[data-comment-id]'};
   const resolveCommentLinkPair=node=>{
@@ -3611,33 +2940,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       focusFeedbackComment(linkedComment);
     }
   },true);
-  root.addEventListener('click',event=>{
-    const tool=event.target.closest('[data-colour],[data-highlight]');if(!tool)return;
-    const wasActive=tool.classList.contains('is-active');
-    document.querySelectorAll('.colour-tools button').forEach(button=>button.classList.remove('is-active'));
-    if(!wasActive)tool.classList.add('is-active');
-    state.activeHighlight=wasActive?null:(tool.dataset.highlight||null);
-    state.activeTextColour=wasActive?null:(tool.dataset.colour||null);
-  },true);
-  document.addEventListener('mouseup',event=>{
-    const editor=event.target.closest('#teacher-essay');
-    if(!editor||(!state.activeHighlight&&!state.activeTextColour))return;
-    const selection=window.getSelection();
-    if(!selection?.rangeCount||selection.isCollapsed||!editor.contains(selection.anchorNode)||!editor.contains(selection.focusNode))return;
-    if(state.activeHighlight)document.execCommand('hiliteColor',false,state.activeHighlight);
-    if(state.activeTextColour)document.execCommand('foreColor',false,state.activeTextColour);
-  },true);
-  document.addEventListener('keydown',event=>{
-    const editor=event.target.closest('#teacher-essay');
-    if(!editor||!(event.metaKey||event.ctrlKey)||event.altKey)return;
-    const key=event.key.toLowerCase();
-    if(key==='z'){
-      event.preventDefault();document.execCommand(event.shiftKey?'redo':'undo');return;
-    }
-    if(key==='y'){
-      event.preventDefault();document.execCommand('redo');
-    }
-  },true);
+  teacherModule?.installEssayHighlighting(sharedScope);
   // Student task modes are explicit. The visual workflow is no longer inferred
   // from the broad Speaking/Writing label alone.
   let submissionModeFor = task => {
@@ -4184,14 +3487,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   document.addEventListener('click',event=>{
     if(event.target.closest('[data-action="submit-writing"]')) window.ipuCommitWritingTimer?.();
   },true);
-  const markingWithWritingDuration = marking;
-  marking = function(task){
-    const view=markingWithWritingDuration(task);
-    if(!['wt1','wt2'].includes(task.type))return view;
-    const studentId=state.params.studentId||'HV-001',classId=state.params.classId||defaultClassId;
-    const duration=formatWritingDuration(writingDurationFor(studentId,task,classId));
-    return view.replace('Word count: 186</p>',`Word count: 186</p><p><b>Thời gian viết:</b> ${duration}</p>`);
-  };
+  teacherModule?.installWritingDurationMarking(sharedScope);
   // Both switches are persisted immediately.  They must never merely change
   // the in-memory card: a refresh or another role must read the same task
   // settings from Supabase.
@@ -4343,59 +3639,11 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   },true);
   // Speaking feedback is deliberately one workspace below the student's video.
   // It does not use the writing-comment sidebar because no text is being annotated.
-  speakingMarking = function(task){
-    const classId=state.params.classId||defaultClassId,studentId=state.params.studentId||currentStudentId();
-    const className=database.classes.find(item=>item.id===classId)?.name||classId||'Lớp chưa xác định';
-    const student=database.students?.[studentId]||(!supabaseOnly&&allDemoStudents.find(item=>item.id===studentId))||roster.find(item=>item.id===studentId)||roster[0]||{name:'Học viên'};
-    // A marker always works against one immutable submission Version. The
-    // newest Version is merely the initial choice when the route has not yet
-    // been given a version ID by the picker.
-    const versions=submissionVersionsFor(studentId,task,classId);
-    const selectedVersion=versions.find(version=>version.id===state.params.submissionVersionId)||versions[0]||null;
-    const videoUrl=selectedVersion?.submittedVideoUrl||'',status=submissionStatusFor(studentId,task,classId);
-    const submissionLabel=status==='late'?'Nộp muộn':status==='submitted'?'Đã nộp':'Chưa nộp';
-    if(!document.querySelector('#ipu-speaking-marking-layout')){
-      const style=document.createElement('style');
-      style.id='ipu-speaking-marking-layout';
-      style.textContent='.speaking-marking.speaking-feedback-only{grid-template-columns:minmax(260px,1fr) minmax(0,2fr);align-items:start;gap:20px}.speaking-video-panel,.teacher-speaking-workspace{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 22px rgba(21,36,61,.05)}.speaking-video-panel{overflow:hidden;padding:0}.speaking-video-panel__head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);color:var(--navy)}.speaking-video-panel__head b{font-size:14px}.speaking-video-panel__head span,.speaking-feedback-heading__hint{border-radius:20px;background:#edf5ff;color:#0754a5;padding:4px 8px;font-size:12px;font-weight:800}.speaking-video-panel .student-video{aspect-ratio:16/10;border-radius:0}.speaking-video-unavailable{height:100%;min-height:210px;display:grid;place-content:center;gap:6px;padding:24px;text-align:center;background:#f7fbff;color:var(--muted);font-size:13px}.speaking-video-unavailable b{color:var(--navy);font-size:14px}.speaking-video-panel>p{margin:0;padding:12px 16px 14px;color:var(--muted);font-size:12px;line-height:1.45}.teacher-speaking-workspace{min-width:0}.speaking-feedback-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 3px}.teacher-speaking-workspace h3{padding:0;margin:0;color:var(--navy);font-size:18px}.speaking-feedback-heading p{margin:5px 0 0;font-size:12px}.speaking-feedback-heading__hint{white-space:nowrap;margin-top:1px}.teacher-speaking-workspace .speaking-toolbar{margin:13px 20px 0}.teacher-speaking-workspace article{min-height:330px;padding:22px 24px}.teacher-speaking-workspace .audio-feedback{padding:15px 20px}@media(max-width:1050px){.speaking-marking.speaking-feedback-only{grid-template-columns:1fr}.speaking-video-panel .student-video{max-height:390px}.teacher-speaking-workspace article{min-height:260px}}@media(max-width:760px){.speaking-feedback-heading{padding:15px 16px 2px}.speaking-feedback-heading__hint{display:none}.teacher-speaking-workspace .speaking-toolbar{margin-inline:16px}.teacher-speaking-workspace article{padding:18px;min-height:230px}.teacher-speaking-workspace .audio-feedback{padding:14px 16px}}';
-      document.head.append(style);
-    }
-    const previousAudio=feedbackFor(studentId,task.id,classId)?.audioUrl;
-    return `<div class="heading"><div><p class="eyebrow">CHẤM SPEAKING / ${escape(className)}</p><h1>${escape(student.name)} · ${escape(task.title)}</h1><p>${selectedVersion?`Version ${selectedVersion.version} · ${submissionLabel}`:'Chưa có Version để chấm'}</p></div></div><div class="speaking-marking speaking-feedback-only"><aside class="speaking-video-panel"><div class="speaking-video-panel__head"><b>Video của học viên</b><span>${selectedVersion?`Version ${selectedVersion.version}`:'Chưa có video'}</span></div><div class="student-video">${speakingVideoEmbed(videoUrl,`Video Speaking Version ${selectedVersion?.version||''} của ${student.name}`)}</div><p>${selectedVersion&&videoUrl?`Đang hiển thị đúng video của Version ${selectedVersion.version}.`:'Không hiển thị video mẫu. Hãy chọn Version có link video hợp lệ.'}</p></aside><section class="teacher-speaking-workspace"><div class="speaking-feedback-heading"><div><h3>Đánh giá và phản hồi</h3><p class="muted">Dùng định dạng, màu chữ, highlight hoặc emoji khi cần.</p></div><span class="speaking-feedback-heading__hint">Vùng đánh giá</span></div><div class="toolbar speaking-toolbar"><button data-teacher-format="bold"><b>B</b></button><button data-teacher-format="italic"><i>I</i></button><button data-teacher-format="underline"><u>U</u></button><button data-teacher-format="insertUnorderedList">• List</button></div><article id="teacher-essay" contenteditable="true" data-placeholder="Gõ nhận xét tổng quan về phần Speaking..."></article><div class="audio-feedback"><button id="record-audio" class="btn outline">● Bắt đầu ghi âm</button><button id="pause-audio" class="btn outline" disabled>Ⅱ Tạm dừng</button><button id="stop-audio" class="btn outline" disabled><i class=ic-stop></i> Dừng</button><span id="audio-status">${previousAudio?'Đã có audio feedback được lưu':'Chưa có audio feedback'}</span><audio id="audio-preview" controls ${previousAudio?`src="${escape(previousAudio)}"`:'hidden'}></audio>${button('Xuất bản feedback','publish-feedback')}</div></section></div>`;
-  };
+  teacherModule?.installSpeakingMarking(sharedScope);
   // Emoji insertion follows the current caret in either writing feedback or the
   // unified Speaking feedback editor.
   const emojiChoices=[];
-  const bindWithEmojiTools = bind;
-  bind = function(){
-    bindWithEmojiTools();
-    document.querySelectorAll('.teacher-editor .toolbar,.speaking-toolbar').forEach(toolbar=>{
-      
-    });
-  };
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action]');if(!trigger)return;
-    if(trigger.dataset.action==='toggle-emoji-picker'){
-      event.stopImmediatePropagation();
-      document.querySelector('.emoji-picker')?.remove();
-      trigger.insertAdjacentHTML('afterend',`<div class="emoji-picker" role="dialog" aria-label="Chọn emoji">${emojiChoices.map(emoji=>`<button type="button" data-action="insert-feedback-emoji" data-emoji="${emoji}" aria-label="${emoji}">${emoji}</button>`).join('')}</div>`);
-      return;
-    }
-    if(trigger.dataset.action==='insert-feedback-emoji'){
-      event.stopImmediatePropagation();
-      const editor=document.querySelector('#teacher-essay');
-      editor?.focus();document.execCommand('insertText',false,trigger.dataset.emoji);
-      document.querySelector('.emoji-picker')?.remove();
-    }
-  },true);
-  const renderWithSpeakingFeedbackOnly = render;
-  render = function(){
-    const task=taskById(state.params.id);
-    if(state.route==='marking'&&task?.type==='speaking'){
-      root.innerHTML=shell(speakingMarking(task));bind();return;
-    }
-    renderWithSpeakingFeedbackOnly();
-  };
+  teacherModule?.installSpeakingMarkingRoute(sharedScope);
   // Results use the same keys as the teacher marking record. The learner never
   // reads a broad task-level feedback entry: it must match their student ID,
   // their enrolled class, and that class's localized task ID.
@@ -5074,11 +4322,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   const taskScreenRender=render;
   const rlSubmission=task=>{const key=classTaskIdFor(task.classId||state.params.classId||currentStudentClassId(),task),saved=database.submissions[currentStudentId()]?.rlScores?.[key]||{},reading=saved.reading??'',listening=saved.listening??'';return `<div class="heading"><div><p class="eyebrow">BUỔI ${task.session} / GIẢI ĐỀ CAMBRIDGE</p><h1>${escape(task.title)}</h1><p>Nhập số câu đúng cho từng kỹ năng. Hạn nộp: ${date(dueFor(task))}</p></div></div><section class="card rl-score-entry"><div class="rl-score-fields"><label>Reading<input id="rl-reading-correct" type="number" min="0" max="40" step="1" value="${escape(reading)}" placeholder="Số câu đúng / 40"></label><label>Listening<input id="rl-listening-correct" type="number" min="0" max="40" step="1" value="${escape(listening)}" placeholder="Số câu đúng / 40"></label></div><p class="muted">Có thể lưu từng điểm riêng. Task hoàn thành khi đã nhập đủ cả Reading và Listening.</p>${button('Lưu điểm','save-rl-score','primary',`data-id="${escape(task.id)}"`)}</section>`;};
   render=function(){if(state.route==='rl-submission'){const task=taskById(state.params.id);root.innerHTML=shell(rlSubmission(task));bind();return;}taskScreenRender();};
-  const bindWithAdvancedMarking=bind;
-  bind=function(){bindWithAdvancedMarking();document.querySelectorAll('.teacher-editor .toolbar,.speaking-toolbar').forEach(toolbar=>{if(toolbar.querySelector('.advanced-marking-tools'))return;toolbar.insertAdjacentHTML('beforeend','<span class="advanced-marking-tools editor-tool-group" aria-label="Công cụ bố cục"><button data-teacher-format="insertOrderedList" title="Danh sách đánh số" aria-label="Danh sách đánh số">1.</button><span class="tool-divider"></span><button data-teacher-format="justifyLeft" title="Căn trái" aria-label="Căn trái"><i class=ic-alignl></i></button><button data-teacher-format="justifyCenter" title="Căn giữa" aria-label="Căn giữa">≡</button><button data-teacher-format="justifyRight" title="Căn phải" aria-label="Căn phải"><i class=ic-alignr></i></button><button data-teacher-format="justifyFull" title="Căn đều hai bên" aria-label="Căn đều hai bên"><i class=ic-list></i></button><span class="tool-divider"></span><select data-marking-font aria-label="Font chữ"><option value="">Font</option><option>Arial</option><option>Calibri</option><option>Georgia</option><option>Garamond</option><option>Poppins</option><option>Nunito</option></select><select data-marking-size aria-label="Cỡ chữ"><option value="">Cỡ</option><option value="3">14</option><option value="4">16</option><option value="5">18</option><option value="6">22</option></select></span>');});};
-  document.addEventListener('change',event=>{const input=event.target.closest('[data-marking-size],[data-marking-font]');if(!input)return;event.preventDefault();event.stopImmediatePropagation();const editor=editorForRichTextTool(input),property=input.matches('[data-marking-font]')?'fontFamily':'fontSize';if(!applyToTeacherFeedbackRanges(editor,()=>applyRichTextInlineStyle(editor,property,input.value)))applyRichTextInlineStyle(editor,property,input.value);},true);
-  const bindWithTableTools=bind;
-  bind=function(){bindWithTableTools();document.querySelectorAll('.teacher-editor .toolbar,.speaking-toolbar').forEach(toolbar=>{if(toolbar.querySelector('[data-table-action]'))return;toolbar.insertAdjacentHTML('beforeend','<span class="editor-tool-group table-tools" aria-label="Công cụ bảng"><span class="tool-label">Bảng</span><button data-table-action="insert" title="Chèn bảng 3 × 3" aria-label="Chèn bảng"><i class=ic-grid></i></button><button data-table-action="add-row" title="Thêm hàng" aria-label="Thêm hàng">+H</button><button data-table-action="delete-row" title="Xóa hàng" aria-label="Xóa hàng">−H</button><button data-table-action="add-column" title="Thêm cột" aria-label="Thêm cột">+C</button><button data-table-action="delete-column" title="Xóa cột" aria-label="Xóa cột">−C</button></span>');});};
+  teacherModule?.installMarkingToolbarBase(sharedScope);
   const editableTableHtml=(rows,columns)=>`<div class="ipu-table-resize" title="Kéo góc dưới bên phải để đổi kích cỡ bảng"><table class="ipu-editable-table"><tbody>${Array.from({length:rows},()=>`<tr>${Array.from({length:columns},()=>'<td><br></td>').join('')}</tr>`).join('')}</tbody></table></div><p><br></p>`;
   const closeTableSizePicker=()=>document.querySelector('.ipu-table-size-picker')?.remove();
   const openTableSizePicker=(trigger,editor)=>{
@@ -5203,40 +4447,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // Document-style assignments (Personal Portrait, KSMM and slide work) use the
   // same submission key and feedback lifecycle as Writing, without pretending
   // that they are IELTS Task 1/Task 2.
-  const markingWithDocumentAssignment = marking;
-  marking = function(task){
-    if(task?.type!=='document')return markingWithDocumentAssignment(task);
-    const studentId=state.params.studentId||'HV-001',classId=state.params.classId||defaultClassId;
-    const student=allDemoStudents.find(item=>item.id===studentId)||roster[0];
-    const answer=database.submissions?.[studentId]?.documents?.[classTaskIdFor(classId,task)]||database.submissions?.[studentId]?.documents?.[task.id]||'<p>Học viên chưa có nội dung bài làm.</p>';
-    const marked=Boolean(markingStatusFor(studentId,task.id,classId));
-    return `<div class="heading"><div><p class="eyebrow">CHẤM BÀI TẬP TÀI LIỆU / ${escape(database.classes.find(item=>item.id===classId)?.name||'Lớp')}</p><h1>${escape(student.name)} · ${escape(task.title)}</h1><p>${marked?'Đã chấm':'Chưa chấm'} · Bài làm được liên kết theo ${studentId} và ${classTaskIdFor(classId,task)}</p></div>${button('Xuất bản feedback','publish-feedback')}</div><div class="marking-grid"><aside class="mark-context"><span class="skill blue">Bài tập tài liệu</span><h3>${escape(task.title)}</h3><p><b>Template của GV/Aca</b></p><p>${escape(task.instructions||'Template đã được soạn trong giáo án.').slice(0,280)}</p><hr><b>Tiêu chí cần tập trung</b><small>Chọn tối đa 2 tiêu chí</small><div class="criteria">${(criteria.wt2||[]).map(c=>`<button class="${state.selectedCriteria.includes(c)?'selected':''}" data-action="criterion" data-criterion="${escape(c)}">${c}</button>`).join('')}</div></aside><section class="teacher-editor"><div class="toolbar"><button data-teacher-format="bold"><b>B</b></button><button data-teacher-format="italic"><i>I</i></button><button data-teacher-format="underline"><u>U</u></button><button data-teacher-format="insertUnorderedList">• List</button><button data-action="add-comment"><i class=ic-comment></i> Comment</button><span>Bài làm của học viên</span></div><article id="teacher-essay" contenteditable="true">${answer}</article></section><aside class="comments"><h3>Comments</h3><div id="comment-list"></div></aside></div>`;
-  };
-  // The teacher must always grade the exact submission selected in the class
-  // navigator.  Replace the old prototype text with the latest version saved
-  // for this student + class task pair; this also gives a clear state instead
-  // of a broken screen if somebody reaches marking before a submission exists.
-  const markingWithLiveSubmission = marking;
-  marking = function(task){
-    const studentId=state.params.studentId||'';
-    const classId=state.params.classId||task?.classId||defaultClassId;
-    const key=task ? classTaskIdFor(classId,task) : '';
-    const student=rosterForClass(classId).find(item=>item.id===studentId)
-      || database.students.find(item=>item.id===studentId);
-    const submission=database.submissions?.[studentId]||{};
-    const status=task ? submissionStatusFor(studentId,task,classId) : 'missing';
-    if(!task || !student || !['submitted','late'].includes(status)){
-      return `<section class="card"><h2>Chưa có bài nộp để chấm</h2><p class="muted">Bài này chưa có bản nộp hợp lệ của học viên được chọn. Hãy quay lại danh sách và chọn đúng bài đã nộp.</p></section>`;
-    }
-    const latest=(submission.versions?.[key]||submission.versions?.[task.id]||[]).at(-1);
-    const savedHtml=latest?.text||submission.documents?.[key]||submission.documents?.[task.id]||submission.drafts?.[key]||submission.drafts?.[task.id]||'';
-    const view=markingWithLiveSubmission(task);
-    if(!['wt1','wt2','writing'].includes(task.type))return view;
-    const safeAnswer=savedHtml||'<p>Học viên đã nộp bài nhưng chưa có nội dung văn bản để hiển thị.</p>';
-    return view
-      .replace(/<h1>[^<]*<\/h1>/,`<h1>${escape(student.name)}</h1>`)
-      .replace(/<article id="teacher-essay" contenteditable="true">[\s\S]*?<\/article>/,`<article id="teacher-essay" contenteditable="true">${safeAnswer}</article>`);
-  };
+  teacherModule?.installDocumentMarking(sharedScope);
   // Excel is the shared curriculum contract: exports can be safely backed up,
   // edited, and imported again for a new or an existing curriculum.
   academicModule?.installCurriculumExcelColumns(sharedScope);
@@ -5426,24 +4637,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // --- Lifecycle rules agreed for the current prototype ---
   database.markingLocks ||= {};
   database.advisorSupportAssignments ||= [];
-  const lockSubmissionForMarking = async () => {
-    if(state.role!=='teacher'||!['marking','speaking-marking'].includes(state.route))return;
-    const task=taskById(state.params.id),studentId=state.params.studentId||'HV-001',classId=state.params.classId||defaultClassId;
-    if(!task)return;
-    const key=submissionKeyFor(studentId,classId,task);
-    if(database.markingLocks[key])return;
-    try{
-      if(!state.authenticated||!authBridge.enabled)throw new Error('Hãy đăng nhập để bắt đầu chấm bài trên IPU.');
-      await authBridge.lockSubmissionForMarking({classTaskId:classTaskIdFor(classId,task),studentId});
-      database.markingLocks[key]={startedAt:new Date().toISOString(),teacherId:state.accountId,studentId,classId,classTaskId:classTaskIdFor(classId,task)};
-    }catch(error){notify(error instanceof Error?error.message:'Không thể mở Version bài nộp.');}
-  };
-  document.addEventListener('input',event=>{
-    if(event.target.closest('#teacher-essay,.inline-comment'))lockSubmissionForMarking();
-  },true);
-  document.addEventListener('click',event=>{
-    if(event.target.closest('[data-action="add-comment"]'))lockSubmissionForMarking();
-  },true);
+  teacherModule?.installMarkingLock(sharedScope);
   document.addEventListener('click',async event=>{
     const trigger=event.target.closest('[data-action]');if(!trigger)return;
     if(trigger.dataset.action==='delete-master-task'){
@@ -5504,234 +4698,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // One shared, predictable toolbar for Writing, Speaking and document feedback.
   // Earlier prototypes appended controls independently; rebuilding the toolbar at
   // bind time keeps its layout stable without changing the editor's behaviour.
-  const pronunciationToolMarkup = () => `<button class="ipu-pronunciation-tool" data-action="format-pronunciation" title="Đánh dấu lỗi phát âm (Ctrl/Cmd + Shift + P)" aria-label="Đánh dấu lỗi phát âm"><span aria-hidden="true"><i class=ic-volume></i>×</span><b>Lỗi phát âm</b></button>`;
-  let teacherFeedbackStyle={font:'Arial',color:'#c62828'};
-  let teacherEssaySelection=null;
-  const rememberTeacherEssaySelection=()=>{
-    const editor=document.querySelector('#teacher-essay'),selection=window.getSelection();
-    if(editor&&selection?.rangeCount&&editor.contains(selection.anchorNode)&&editor.contains(selection.focusNode)) teacherEssaySelection=selection.getRangeAt(0).cloneRange();
-  };
-  const restoreTeacherEssaySelection=editor=>{
-    editor?.focus({preventScroll:true});
-    if(!editor||!teacherEssaySelection||!editor.contains(teacherEssaySelection.startContainer)||!editor.contains(teacherEssaySelection.endContainer))return;
-    const selection=window.getSelection();selection?.removeAllRanges();selection?.addRange(teacherEssaySelection);
-  };
-  const applyTeacherFeedbackTypingStyle=editor=>{
-    const selection=window.getSelection();
-    if(!editor||!selection?.isCollapsed||!editor.contains(selection.anchorNode))return;
-    document.execCommand('styleWithCSS',false,true);
-    document.execCommand('fontName',false,teacherFeedbackStyle.font);
-    document.execCommand('foreColor',false,teacherFeedbackStyle.color);
-    rememberTeacherEssaySelection();
-  };
-  const teacherReplacementInputTypes=new Set(['insertText','insertReplacementText']);
-  const teacherAuthoredSelector='[data-teacher-authored],[data-teacher-replacement]';
-  const teacherEssayUndoStack=[],teacherEssayRedoStack=[];
-  let teacherEssayPendingInputSnapshot=null;
-  let teacherEssayComposition=null;
-  const teacherEssayNodePath=(root,node)=>{
-    const path=[];for(let current=node;current&&current!==root;current=current.parentNode){const parent=current.parentNode;if(!parent)return null;path.unshift([...parent.childNodes].indexOf(current));}return node===root||path.length?path:null;
-  };
-  const teacherEssaySnapshot=editor=>{
-    const selection=window.getSelection(),anchor=selection?.anchorNode,focus=selection?.focusNode;
-    return {html:editor.innerHTML,versionId:editor.dataset.feedbackVersionId||'',anchorPath:anchor&&editor.contains(anchor)?teacherEssayNodePath(editor,anchor):null,anchorOffset:selection?.anchorOffset||0,focusPath:focus&&editor.contains(focus)?teacherEssayNodePath(editor,focus):null,focusOffset:selection?.focusOffset||0};
-  };
-  const recordTeacherEssayUndo=snapshot=>{
-    if(!snapshot)return;teacherEssayUndoStack.push(snapshot);if(teacherEssayUndoStack.length>120)teacherEssayUndoStack.shift();teacherEssayRedoStack.length=0;
-  };
-  const teacherEssayNodeAtPath=(root,path)=>{
-    if(!Array.isArray(path))return null;let node=root;for(const index of path){node=node?.childNodes?.[index];if(!node)return null;}return node;
-  };
-  const restoreTeacherEssaySnapshot=(editor,snapshot)=>{
-    editor.innerHTML=snapshot.html;editor.focus({preventScroll:true});
-    const anchor=teacherEssayNodeAtPath(editor,snapshot.anchorPath),focus=teacherEssayNodeAtPath(editor,snapshot.focusPath),selection=window.getSelection();
-    if(anchor&&focus&&selection){try{selection.removeAllRanges();if(selection.setBaseAndExtent)selection.setBaseAndExtent(anchor,Math.min(snapshot.anchorOffset,anchor.nodeType===Node.TEXT_NODE?anchor.length:anchor.childNodes.length),focus,Math.min(snapshot.focusOffset,focus.nodeType===Node.TEXT_NODE?focus.length:focus.childNodes.length));else{const range=document.createRange();range.setStart(anchor,Math.min(snapshot.anchorOffset,anchor.nodeType===Node.TEXT_NODE?anchor.length:anchor.childNodes.length));range.collapse(true);selection.addRange(range);}}catch{selection.removeAllRanges();}}
-    rememberTeacherEssaySelection();scheduleTeacherFeedbackDraftSave();
-  };
-  const undoTeacherEssayChange=editor=>{
-    if(!editor)return false;
-    const versionId=editor.dataset.feedbackVersionId||'',snapshotIndex=teacherEssayUndoStack.findLastIndex(item=>item.versionId===versionId);
-    const snapshot=snapshotIndex>=0?teacherEssayUndoStack.splice(snapshotIndex,1)[0]:null;
-    if(snapshot){teacherEssayRedoStack.push(teacherEssaySnapshot(editor));restoreTeacherEssaySnapshot(editor,snapshot);return true;}
-    return false;
-  };
-  const redoTeacherEssayChange=editor=>{
-    if(!editor)return false;
-    const versionId=editor.dataset.feedbackVersionId||'',snapshotIndex=teacherEssayRedoStack.findLastIndex(item=>item.versionId===versionId);if(snapshotIndex<0)return false;
-    const snapshot=teacherEssayRedoStack.splice(snapshotIndex,1)[0];
-    teacherEssayUndoStack.push(teacherEssaySnapshot(editor));restoreTeacherEssaySnapshot(editor,snapshot);return true;
-  };
-  const teacherEssayClipboardFragment=(editor,clipboard)=>{
-    const html=clipboard?.getData('text/html')||'',plain=clipboard?.getData('text/plain')||'';
-    let fragment;
-    if(html){const template=document.createElement('template');template.innerHTML=html;template.content.querySelectorAll('script,style,meta,link,iframe,object,embed').forEach(node=>node.remove());template.content.querySelectorAll('*').forEach(node=>[...node.attributes].forEach(attribute=>{if(/^on/i.test(attribute.name)||attribute.name==='contenteditable')node.removeAttribute(attribute.name);}));fragment=template.content;}
-    else fragment=document.createTextNode(plain);
-    const walker=document.createTreeWalker(fragment,NodeFilter.SHOW_TEXT),nodes=[];while(walker.nextNode())if(walker.currentNode.nodeValue)nodes.push(walker.currentNode);
-    for(const node of nodes){const authored=document.createElement('span');authored.dataset.teacherAuthored='true';authored.style.fontFamily=teacherFeedbackStyle.font;authored.style.color=teacherFeedbackStyle.color;authored.style.whiteSpace='break-spaces';node.parentNode.insertBefore(authored,node);authored.append(node);}
-    return fragment;
-  };
-  const pasteTeacherEssayContent=(editor,clipboard)=>{
-    const selection=window.getSelection();if(!editor||!selection?.rangeCount)return false;
-    const before=teacherEssaySnapshot(editor),insertionRange=selection.getRangeAt(0).cloneRange();
-    if(!insertionRange.collapsed){insertionRange.deleteContents();insertionRange.collapse(true);}
-    const fragment=teacherEssayClipboardFragment(editor,clipboard);if(!fragment.childNodes.length)return false;
-    const last=fragment.lastChild;insertionRange.insertNode(fragment);
-    const caret=document.createRange();if(last?.parentNode)caret.setStartAfter(last);else caret.selectNodeContents(editor);caret.collapse(true);selection.removeAllRanges();selection.addRange(caret);
-    rememberTeacherEssaySelection();recordTeacherEssayUndo(before);teacherEssayPendingInputSnapshot=null;scheduleTeacherFeedbackDraftSave();return true;
-  };
-  const markTeacherAuthoredInput=(editor,event)=>{
-    if(!teacherReplacementInputTypes.has(event.inputType)||typeof event.data!=='string'||!event.data.length||event.isComposing)return;
-    const selection=window.getSelection(),node=selection?.anchorNode,offset=selection?.anchorOffset;
-    if(!selection?.isCollapsed||node?.nodeType!==Node.TEXT_NODE||!editor.contains(node)||offset<event.data.length)return;
-    const start=offset-event.data.length;
-    if(node.nodeValue.slice(start,offset)!==event.data)return;
-    const inserted=node.splitText(start);inserted.splitText(event.data.length);
-    const authored=document.createElement('span');authored.dataset.teacherAuthored='true';authored.style.fontFamily=teacherFeedbackStyle.font;authored.style.color=teacherFeedbackStyle.color;authored.style.whiteSpace='break-spaces';
-    inserted.parentNode.insertBefore(authored,inserted);authored.append(inserted);
-    const caret=document.createRange();caret.setStartAfter(authored);caret.collapse(true);selection.removeAllRanges();selection.addRange(caret);
-  };
-  const insertTeacherAuthoredText=(editor,text,range)=>{
-    if(!editor||!text||!range?.collapsed)return false;
-    const authored=document.createElement('span');authored.dataset.teacherAuthored='true';
-    authored.style.fontFamily=teacherFeedbackStyle.font;authored.style.color=teacherFeedbackStyle.color;authored.style.whiteSpace='break-spaces';
-    authored.textContent=text;range.insertNode(authored);
-    const selection=window.getSelection(),caret=document.createRange();caret.setStartAfter(authored);caret.collapse(true);
-    selection?.removeAllRanges();selection?.addRange(caret);
-    return true;
-  };
-  document.addEventListener('beforeinput',event=>{
-    const editor=event.target.closest?.('#teacher-essay[contenteditable="true"]');
-    if(!editor)return;
-    const beforeSnapshot=teacherEssaySnapshot(editor);
-    const selection=window.getSelection();
-    if(teacherReplacementInputTypes.has(event.inputType)&&typeof event.data==='string'&&event.data.length&&!event.isComposing&&event.cancelable&&selection?.rangeCount){
-      const insertionRange=selection.getRangeAt(0).cloneRange();
-      if(!editor.contains(insertionRange.commonAncestorContainer))return;
-      event.preventDefault();
-      if(!insertionRange.collapsed){insertionRange.deleteContents();insertionRange.collapse(true);}
-      if(insertTeacherAuthoredText(editor,event.data,insertionRange)){
-        rememberTeacherEssaySelection();recordTeacherEssayUndo(beforeSnapshot);teacherEssayPendingInputSnapshot=null;scheduleTeacherFeedbackDraftSave();
-      }
-      return;
-    }
-  },true);
-  document.addEventListener('compositionstart',event=>{
-    const editor=event.target.closest?.('#teacher-essay[contenteditable="true"]'),selection=window.getSelection();
-    if(!editor||!selection?.rangeCount)return;
-    const beforeSnapshot=teacherEssaySnapshot(editor),range=selection.getRangeAt(0).cloneRange();
-    if(!editor.contains(range.commonAncestorContainer))return;
-    if(!range.collapsed){range.deleteContents();range.collapse(true);}
-    const authored=document.createElement('span');authored.dataset.teacherAuthored='true';
-    authored.style.fontFamily=teacherFeedbackStyle.font;authored.style.color=teacherFeedbackStyle.color;authored.style.whiteSpace='break-spaces';
-    const composingText=document.createTextNode('');authored.append(composingText);range.insertNode(authored);
-    const caret=document.createRange();caret.setStart(composingText,0);caret.collapse(true);selection.removeAllRanges();selection.addRange(caret);
-    teacherEssayComposition={editor,authored,beforeSnapshot};teacherEssayPendingInputSnapshot=null;
-  },true);
-  document.addEventListener('compositionend',event=>{
-    const editor=event.target.closest?.('#teacher-essay[contenteditable="true"]'),composition=teacherEssayComposition;
-    if(!editor||composition?.editor!==editor)return;
-    if(composition.authored.isConnected&&!composition.authored.textContent)composition.authored.remove();
-    rememberTeacherEssaySelection();recordTeacherEssayUndo(composition.beforeSnapshot);teacherEssayPendingInputSnapshot=null;
-    teacherEssayComposition=null;scheduleTeacherFeedbackDraftSave();
-  },true);
-  document.addEventListener('paste',event=>{
-    const editor=event.target.closest?.('#teacher-essay[contenteditable="true"]');if(!editor)return;
-    event.preventDefault();event.stopImmediatePropagation();pasteTeacherEssayContent(editor,event.clipboardData);
-  },true);
-  document.addEventListener('beforeinput',event=>{
-    const editor=event.target.closest?.('#teacher-essay[contenteditable="true"]');
-    if(editor&&!event.defaultPrevented&&!event.isComposing&&event.inputType!=='insertCompositionText')teacherEssayPendingInputSnapshot=teacherEssaySnapshot(editor);
-  },true);
-  document.addEventListener('keydown',event=>{
-    const editor=event.target.closest?.('#teacher-essay[contenteditable="true"]')||document.activeElement?.closest?.('#teacher-essay[contenteditable="true"]');
-    if(!editor||!(event.metaKey||event.ctrlKey)||event.key.toLowerCase()!=='z')return;
-    const handled=event.shiftKey?redoTeacherEssayChange(editor):undoTeacherEssayChange(editor);if(!handled)return;
-    event.preventDefault();event.stopImmediatePropagation();
-  },true);
-  document.addEventListener('selectionchange',rememberTeacherEssaySelection,true);
-  document.addEventListener('pointerup',event=>{
-    const editor=event.target.closest?.('#teacher-essay');if(!editor)return;
-    requestAnimationFrame(()=>applyTeacherFeedbackTypingStyle(editor));
-  },true);
-  document.addEventListener('keyup',event=>{
-    if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
-    const editor=event.target.closest?.('#teacher-essay');if(editor)applyTeacherFeedbackTypingStyle(editor);
-  },true);
-  document.addEventListener('click',event=>{
-    const tool=event.target.closest('.teacher-editor .ipu-marking-toolbar [data-teacher-format],.teacher-editor .ipu-marking-toolbar [data-colour],.teacher-editor .ipu-marking-toolbar [data-highlight]');
-    if(!tool)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const editor=document.querySelector('#teacher-essay');restoreTeacherEssaySelection(editor);
-    if(tool.dataset.teacherFormat==='undo'){if(!undoTeacherEssayChange(editor))document.execCommand('undo',false);return;}
-    if(tool.dataset.teacherFormat==='redo'){if(!redoTeacherEssayChange(editor))document.execCommand('redo',false);return;}
-    const beforeSnapshot=teacherEssaySnapshot(editor),multiRanges=teacherFeedbackRangesFor(editor);
-    if(tool.dataset.highlight){const wasActive=tool.classList.contains('is-active');document.querySelectorAll('.colour-tools button').forEach(button=>button.classList.remove('is-active'));if(!wasActive)tool.classList.add('is-active');state.activeHighlight=wasActive?null:tool.dataset.highlight;}
-    if(tool.dataset.colour)state.activeTextColour=tool.dataset.colour;
-    if(multiRanges.length){
-      if(tool.dataset.colour){teacherFeedbackStyle.color=tool.dataset.colour;document.querySelectorAll('.teacher-editor .ipu-marking-toolbar [data-colour]').forEach(swatch=>swatch.classList.toggle('is-active',swatch===tool));}
-      applyToTeacherFeedbackRanges(editor,()=>{
-        if(tool.dataset.teacherFormat)document.execCommand(tool.dataset.teacherFormat,false);
-        else document.execCommand(tool.dataset.colour?'foreColor':'hiliteColor',false,tool.dataset.colour||tool.dataset.highlight);
-      });
-    }else if(tool.dataset.teacherFormat)document.execCommand(tool.dataset.teacherFormat,false);
-    else if(tool.dataset.colour){
-      teacherFeedbackStyle.color=tool.dataset.colour;
-      document.querySelectorAll('.teacher-editor .ipu-marking-toolbar [data-colour]').forEach(swatch=>swatch.classList.toggle('is-active',swatch===tool));
-      document.execCommand('styleWithCSS',false,true);document.execCommand('foreColor',false,teacherFeedbackStyle.color);
-    }else document.execCommand('hiliteColor',false,tool.dataset.highlight);
-    rememberTeacherEssaySelection();
-    if(editor.innerHTML!==beforeSnapshot.html)recordTeacherEssayUndo(beforeSnapshot);
-  },true);
-  const markingToolbarMarkup = (includePronunciation=false) => `<div class="ipu-marking-toolbar" aria-label="Thanh công cụ soạn feedback">
-    <div class="ipu-marking-toolbar__row" aria-label="Định dạng cơ bản">
-      <select data-marking-font aria-label="Font chữ"><option value="Georgia" selected>Georgia · feedback</option><option>Arial</option><option>Calibri</option><option>Garamond</option><option>Poppins</option><option>Nunito</option></select>
-      <select data-marking-size aria-label="Cỡ chữ"><option value="">Cỡ chữ</option><option value="3">14</option><option value="4">16</option><option value="5">18</option><option value="6">22</option></select>
-      <span class="ipu-toolbar-divider" aria-hidden="true"></span>
-      <button data-teacher-format="bold" title="In đậm (Ctrl/Cmd + B)" aria-label="In đậm"><b>B</b></button>
-      <button data-teacher-format="italic" title="In nghiêng (Ctrl/Cmd + I)" aria-label="In nghiêng"><i>I</i></button>
-      <button data-teacher-format="underline" title="Gạch chân (Ctrl/Cmd + U)" aria-label="Gạch chân"><u>U</u></button>
-      <span class="ipu-toolbar-divider" aria-hidden="true"></span>
-      <button data-teacher-format="undo" title="Hoàn tác (Ctrl/Cmd + Z)" aria-label="Hoàn tác"><i class="ipu-history-icon undo"><i class=ic-undo></i></i></button>
-      <button data-teacher-format="redo" title="Làm lại (Ctrl/Cmd + Shift + Z)" aria-label="Làm lại"><i class="ipu-history-icon redo"><i class=ic-redo></i></i></button>
-    </div>
-    <div class="ipu-marking-toolbar__row" aria-label="Danh sách và bố cục">
-      <button data-teacher-format="insertOrderedList" title="Danh sách đánh số (Ctrl/Cmd + Shift + 7)" aria-label="Danh sách đánh số"><i class="ipu-list-icon numbered"></i></button>
-      <button data-teacher-format="insertUnorderedList" title="Danh sách dấu đầu dòng (Ctrl/Cmd + Shift + 8)" aria-label="Danh sách dấu đầu dòng"><i class="ipu-list-icon bulleted"></i></button>
-      <span class="ipu-toolbar-divider" aria-hidden="true"></span>
-      <button data-teacher-format="justifyLeft" title="Căn trái (Ctrl/Cmd + Shift + L)" aria-label="Căn trái"><i class="ipu-align-icon left"></i></button>
-      <button data-teacher-format="justifyCenter" title="Căn giữa (Ctrl/Cmd + Shift + E)" aria-label="Căn giữa"><i class="ipu-align-icon center"></i></button>
-      <button data-teacher-format="justifyRight" title="Căn phải (Ctrl/Cmd + Shift + R)" aria-label="Căn phải"><i class="ipu-align-icon right"></i></button>
-      <button data-teacher-format="justifyFull" title="Căn đều hai bên (Ctrl/Cmd + Shift + J)" aria-label="Căn đều hai bên"><i class="ipu-align-icon full"></i></button>
-      <span class="ipu-toolbar-divider" aria-hidden="true"></span>
-      <span class="ipu-table-tools" aria-label="Công cụ bảng"><button class="ipu-table-insert" data-table-action="insert" title="Chèn bảng" aria-label="Chèn bảng"><i class=ic-grid></i> Bảng</button></span>
-    </div>
-    <div class="ipu-marking-toolbar__row ipu-marking-toolbar__feedback-row" aria-label="Màu sắc và phản hồi">
-      <span class="ipu-toolbar-label ipu-colour-label" aria-label="Màu chữ">Aa</span>
-      <span class="colour-tools ipu-ink-tools" aria-label="Chọn màu chữ"><button class="ink-swatch navy" data-colour="#14213d" title="Chữ navy" aria-label="Chữ navy"></button><button class="ink-swatch red is-active" data-colour="#c62828" title="Chữ đỏ · mặc định feedback" aria-label="Chữ đỏ, mặc định feedback"></button><button class="ink-swatch orange" data-colour="#ff4b0b" title="Chữ cam" aria-label="Chữ cam"></button><button class="ink-swatch blue" data-colour="#2563eb" title="Chữ xanh dương" aria-label="Chữ xanh dương"></button><button class="ink-swatch green" data-colour="#16a34a" title="Chữ xanh lá" aria-label="Chữ xanh lá"></button><button class="ink-swatch purple" data-colour="#7c3aed" title="Chữ tím" aria-label="Chữ tím"></button></span>
-      <span class="ipu-toolbar-divider" aria-hidden="true"></span>
-      <span class="ipu-toolbar-label ipu-highlight-label" aria-label="Highlight"><i class=ic-highlight></i></span>
-      <span class="colour-tools ipu-highlight-tools" aria-label="Chọn màu highlight"><button class="highlight-choice yellow" data-highlight="#fff3a8" title="Highlight vàng" aria-label="Highlight vàng">Vàng</button><button class="highlight-choice green" data-highlight="#c8f2d5" title="Highlight xanh lá" aria-label="Highlight xanh lá">Lá</button><button class="highlight-choice blue" data-highlight="#cfe7ff" title="Highlight xanh dương" aria-label="Highlight xanh dương">Lam</button><button class="highlight-choice pink" data-highlight="#ffd6e3" title="Highlight hồng" aria-label="Highlight hồng">Hồng</button><button class="highlight-choice gray" data-highlight="#d9dee7" title="Highlight xám" aria-label="Highlight xám">Xám</button></span>
-      <span class="ipu-toolbar-divider" aria-hidden="true"></span>
-      <span class="ipu-feedback-actions" aria-label="Công cụ phản hồi">
-        ${includePronunciation?pronunciationToolMarkup():''}
-        <button class="ipu-comment-tool" data-action="add-comment" title="Thêm comment (Ctrl/Cmd + Shift + M)"><i class=ic-comment></i> Comment</button>
-        <button class="ipu-feedback-template-tool" data-action="open-feedback-template-picker" title="Chèn Template chấm bài" aria-label="Template chấm bài"><i class=ic-sparkle></i> Template chấm bài</button>
-        <button class="ipu-sample-tool" data-action="format-sample" title="Đoạn mẫu · bật/tắt định dạng (Ctrl/Cmd + Alt + Shift + M)" aria-label="Đoạn mẫu"><i class=ic-sparkle></i> Đoạn mẫu</button>
-        <button class="ipu-dropdown-tool ipu-dropdown-tool--icon" data-action="insert-rich-dropdown" title="Chèn dropdown" aria-label="Chèn dropdown"><i class=ic-down></i></button>
-      </span>
-    </div>
-  </div>`;
-  const bindWithThreeRowMarkingToolbar=bind;
-  bind=function(){
-    bindWithThreeRowMarkingToolbar();
-    document.querySelectorAll('.teacher-editor .toolbar,.speaking-toolbar').forEach(toolbar=>{
-      if(toolbar.closest('.readonly-editor'))return;
-      const task=taskById(state.params.id);
-      const includePronunciation=state.role==='teacher'&&state.route==='marking'&&task?.type==='speaking'&&toolbar.classList.contains('speaking-toolbar');
-      toolbar.innerHTML=markingToolbarMarkup(includePronunciation);
-      toolbar.classList.add('ipu-three-row-toolbar');
-    });
-  };
+  teacherModule?.installEssayEditor(sharedScope);
   const documentToolbarMarkup = () => `<div class="ipu-marking-toolbar" aria-label="Thanh công cụ soạn bài">
     <div class="ipu-marking-toolbar__row"><select data-document-font aria-label="Font chữ"><option value="">Font</option><option>Arial</option><option>Calibri</option><option>Georgia</option><option>Garamond</option><option>Poppins</option><option>Nunito</option></select><select data-document-size aria-label="Cỡ chữ"><option value="">Cỡ chữ</option><option value="3">14</option><option value="4">16</option><option value="5">18</option><option value="6">22</option></select><span class="ipu-toolbar-divider"></span><button data-document-format="bold" title="In đậm (Ctrl/Cmd + B)"><b>B</b></button><button data-document-format="italic" title="In nghiêng (Ctrl/Cmd + I)"><i>I</i></button><button data-document-format="underline" title="Gạch chân (Ctrl/Cmd + U)"><u>U</u></button><span class="ipu-toolbar-divider"></span><button data-document-format="undo" title="Hoàn tác (Ctrl/Cmd + Z)"><i class=ic-undo></i></button><button data-document-format="redo" title="Làm lại (Ctrl/Cmd + Shift + Z)"><i class=ic-redo></i></button></div>
     <div class="ipu-marking-toolbar__row"><button data-document-format="insertOrderedList" title="Danh sách đánh số">1.</button><button data-document-format="insertUnorderedList" title="Danh sách dấu đầu dòng">•</button><span class="ipu-toolbar-divider"></span><button data-document-format="justifyLeft" title="Căn trái"><i class=ic-alignl></i></button><button data-document-format="justifyCenter" title="Căn giữa">≡</button><button data-document-format="justifyRight" title="Căn phải"><i class=ic-alignr></i></button><button data-document-format="justifyFull" title="Căn đều hai bên"><i class=ic-list></i></button><span class="ipu-toolbar-divider"></span><span class="ipu-table-tools"><b><i class=ic-grid></i> Bảng</b><button data-table-action="insert" title="Chèn bảng 3 × 3">＋</button><button data-table-action="add-row" title="Thêm hàng">+H</button><button data-table-action="delete-row" title="Xóa hàng">−H</button><button data-table-action="add-column" title="Thêm cột">+C</button><button data-table-action="delete-column" title="Xóa cột">−C</button></span></div>
@@ -5749,53 +4716,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // Keep the high-frequency actions in a narrow left rail; typography and
   // table actions remain one click away in its compact “more” tray. Colour
   // and highlight choices intentionally stay fully visible above the essay.
-  const minimalMarkingToolbarMarkup = () => `<div class="ipu-minimal-rail" aria-label="Thanh công cụ feedback">
-    <button class="ipu-comment-tool" data-action="add-comment" title="Thêm comment" aria-label="Thêm comment"><i class=ic-comment></i></button>
-    <span class="ipu-rail-divider" aria-hidden="true"></span>
-    <button data-teacher-format="bold" title="In đậm" aria-label="In đậm"><b>B</b></button>
-    <button data-teacher-format="italic" title="In nghiêng" aria-label="In nghiêng"><i>I</i></button>
-    <button data-teacher-format="underline" title="Gạch chân" aria-label="Gạch chân"><u>U</u></button>
-    <button data-teacher-format="insertUnorderedList" title="Danh sách" aria-label="Danh sách">•</button>
-    <button data-teacher-format="justifyLeft" title="Căn trái" aria-label="Căn trái">≡</button>
-    <button data-table-action="insert" title="Chèn bảng" aria-label="Chèn bảng"><i class=ic-grid></i></button>
-    <span class="ipu-rail-spacer"></span>
-    <button data-teacher-format="undo" title="Hoàn tác" aria-label="Hoàn tác"><i class=ic-undo></i></button>
-    <button data-teacher-format="redo" title="Làm lại" aria-label="Làm lại"><i class=ic-redo></i></button>
-    <button class="ipu-more-trigger" data-action="toggle-marking-more" title="Thêm công cụ" aria-label="Thêm công cụ" aria-expanded="false">•••</button>
-    <div class="ipu-marking-more" aria-label="Công cụ bổ sung">
-      <label>Font<select data-marking-font aria-label="Font chữ"><option value="">Mặc định</option><option>Arial</option><option>Calibri</option><option>Georgia</option><option>Garamond</option><option>Poppins</option><option>Nunito</option></select></label>
-      <label>Cỡ chữ<select data-marking-size aria-label="Cỡ chữ"><option value="">Mặc định</option><option value="3">14</option><option value="4">16</option><option value="5">18</option><option value="6">22</option></select></label>
-      <div class="ipu-more-actions"><button data-teacher-format="insertOrderedList" title="Danh sách đánh số">1.</button><button data-teacher-format="justifyCenter" title="Căn giữa">≡</button><button data-teacher-format="justifyRight" title="Căn phải"><i class=ic-alignr></i></button><button data-teacher-format="justifyFull" title="Căn đều hai bên"><i class=ic-list></i></button><button data-table-action="add-row" title="Thêm hàng">+H</button><button data-table-action="delete-row" title="Xóa hàng">−H</button><button data-table-action="add-column" title="Thêm cột">+C</button><button data-table-action="delete-column" title="Xóa cột">−C</button><button class="ipu-sample-tool" data-action="format-sample" title="Đoạn mẫu"><i class=ic-sparkle></i></button></div>
-    </div>
-  </div>`;
-  const markingPaletteMarkup = () => `<div class="ipu-marking-palette" aria-label="Màu chữ và highlight">
-    <div><span class="ipu-toolbar-label">A Màu chữ</span><span class="colour-tools ipu-ink-tools"><button class="ink-swatch navy" data-colour="#14213d" title="Chữ navy"></button><button class="ink-swatch red" data-colour="#dc2626" title="Chữ đỏ"></button><button class="ink-swatch orange" data-colour="#ff4b0b" title="Chữ cam"></button><button class="ink-swatch blue" data-colour="#2563eb" title="Chữ xanh dương"></button><button class="ink-swatch green" data-colour="#16a34a" title="Chữ xanh lá"></button><button class="ink-swatch purple" data-colour="#7c3aed" title="Chữ tím"></button></span></div>
-    <span class="ipu-palette-divider" aria-hidden="true"></span>
-    <div><span class="ipu-toolbar-label"><i class=ic-folder></i> Highlight</span><span class="colour-tools ipu-highlight-tools"><button class="highlight-choice yellow" data-highlight="#fff3a8" title="Highlight vàng">Vàng</button><button class="highlight-choice green" data-highlight="#c8f2d5" title="Highlight xanh lá">Lá</button><button class="highlight-choice blue" data-highlight="#cfe7ff" title="Highlight xanh dương">Lam</button><button class="highlight-choice pink" data-highlight="#ffd6e3" title="Highlight hồng">Hồng</button><button class="highlight-choice gray" data-highlight="#d9dee7" title="Highlight xám">Xám</button></span></div>
-  </div>`;
-  const bindWithMinimalMarkingToolbar=bind;
-  bind=function(){
-    bindWithMinimalMarkingToolbar();
-    document.querySelectorAll('.teacher-editor .toolbar').forEach(toolbar=>{
-      if(toolbar.closest('.readonly-editor'))return;
-      toolbar.className='toolbar ipu-three-row-toolbar';
-      toolbar.innerHTML=markingToolbarMarkup(false);
-      toolbar.parentElement?.querySelector(':scope > .ipu-marking-palette')?.remove();
-      toolbar.querySelectorAll('button[title]').forEach(button=>{
-        const label=button.getAttribute('title');
-        if(!label)return;
-        button.dataset.tooltip=label;
-        button.removeAttribute('title');
-      });
-    });
-  };
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="toggle-marking-more"]');
-    if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const rail=trigger.closest('.ipu-minimal-rail'),open=rail?.classList.toggle('is-more-open');
-    trigger.setAttribute('aria-expanded',String(Boolean(open)));
-  },true);
+  teacherModule?.installMarkingToolbar(sharedScope);
   document.addEventListener('click',event=>{
     const tool=event.target.closest('.document-editor [data-document-colour],[data-document-highlight]');
     if(!tool)return;
@@ -5810,82 +4731,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const command=(!shift&&{b:'bold',i:'italic',u:'underline'}[key])||(shift&&key==='7'?'insertOrderedList':null)||(shift&&key==='8'?'insertUnorderedList':null)||(shift&&{l:'justifyLeft',e:'justifyCenter',r:'justifyRight',j:'justifyFull'}[key]);
     if(command){event.preventDefault();document.execCommand(command);}
   },true);
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="format-sample"]');
-    if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const editor=document.querySelector('#teacher-essay'),selection=window.getSelection();
-    const focusedBlock=(selection?.anchorNode?.nodeType===1?selection.anchorNode:selection?.anchorNode?.parentElement)?.closest('blockquote');
-    if(editor&&focusedBlock?.classList.contains('teacher-sample-block')&&editor.contains(focusedBlock)){
-      const paragraph=document.createElement('p');
-      focusedBlock.querySelector('.teacher-sample-note')?.remove();
-      while(focusedBlock.firstChild)paragraph.append(focusedBlock.firstChild);
-      focusedBlock.replaceWith(paragraph);
-      notify('Đã bỏ định dạng đoạn mẫu.');
-      return;
-    }
-    if(!editor||!selection?.rangeCount||selection.isCollapsed||!selection.toString().trim()||!editor.contains(selection.anchorNode)||!editor.contains(selection.focusNode)){
-      notify('Hãy bôi chọn đoạn mẫu trong phần bài làm trước.');return;
-    }
-    document.execCommand('styleWithCSS',false,true);
-    document.execCommand('fontName',false,teacherFeedbackStyle.font);
-    document.execCommand('foreColor',false,teacherFeedbackStyle.color);
-    document.execCommand('formatBlock',false,'blockquote');
-    const sampleBlock=(selection.anchorNode?.nodeType===1?selection.anchorNode:selection.anchorNode?.parentElement)?.closest('blockquote');
-    const target=sampleBlock||editor.querySelector('blockquote:last-of-type');
-    if(target){
-      target.classList.add('teacher-sample-block');
-      const teacherName=String(state.accountName||current().name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
-      const honorific=/^co(?:\s|$)/.test(teacherName)?'Cô':/^thay(?:\s|$)/.test(teacherName)?'Thầy':'Giáo viên';
-      const note=document.createElement('p');note.className='teacher-sample-note';note.contentEditable='false';note.textContent=`${honorific} viết lại đoạn trên của em cho ý mượt hơn nhé`;
-      target.insertBefore(note,target.firstChild);
-    }
-    notify('Đã định dạng đoạn mẫu của giáo viên.');
-  },true);
-  const isTeacherSpeakingMarking=()=>state.role==='teacher'&&state.route==='marking'&&taskById(state.params.id)?.type==='speaking';
-  const selectedPronunciationError=selection=>{
-    const node=selection?.anchorNode?.nodeType===1?selection.anchorNode:selection?.anchorNode?.parentElement;
-    const end=selection?.focusNode?.nodeType===1?selection.focusNode:selection?.focusNode?.parentElement;
-    const error=node?.closest?.('.ipu-pronunciation-error');
-    return error&&error===end?.closest?.('.ipu-pronunciation-error')?error:null;
-  };
-  const formatPronunciationError=()=>{
-    if(!isTeacherSpeakingMarking())return;
-    const editor=document.querySelector('.speaking-marking #teacher-essay'),selection=window.getSelection();
-    if(!editor||!selection?.rangeCount||selection.isCollapsed||!selection.toString().trim()||!editor.contains(selection.anchorNode)||!editor.contains(selection.focusNode)){
-      notify('Hãy bôi chọn từ học viên phát âm sai trước.');return;
-    }
-    const existing=selectedPronunciationError(selection);
-    if(existing){
-      const marker=existing.nextElementSibling?.classList.contains('ipu-pronunciation-marker')?existing.nextElementSibling:null;
-      const fragment=document.createDocumentFragment();while(existing.firstChild)fragment.append(existing.firstChild);existing.replaceWith(fragment);marker?.remove();
-      notify('Đã bỏ đánh dấu lỗi phát âm.');return;
-    }
-    const range=selection.getRangeAt(0),contents=range.extractContents();
-    const error=document.createElement('span');error.className='ipu-pronunciation-error';error.setAttribute('data-feedback-format','pronunciation-error');error.setAttribute('title','Lỗi phát âm');error.append(contents);
-    const marker=document.createElement('sup');marker.className='ipu-pronunciation-marker';marker.contentEditable='false';marker.setAttribute('aria-label','Lỗi phát âm');marker.setAttribute('title','Lỗi phát âm');marker.innerHTML='<i class=ic-volume></i>×';
-    range.insertNode(marker);range.insertNode(error);
-    const next=document.createRange();next.setStartAfter(marker);next.collapse(true);selection.removeAllRanges();selection.addRange(next);
-    notify('Đã đánh dấu lỗi phát âm.');
-  };
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="format-pronunciation"]');
-    if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();formatPronunciationError();
-  },true);
-  document.addEventListener('keydown',event=>{
-    const editor=event.target.closest('#teacher-essay');
-    if(!editor||(event.altKey&&!event.ctrlKey&&!event.metaKey)||!(event.ctrlKey||event.metaKey))return;
-    const key=event.key.toLowerCase(),shift=event.shiftKey;
-    const formatMap={b:'bold',i:'italic',u:'underline'};
-    if(formatMap[key]&&!shift){event.preventDefault();document.execCommand(formatMap[key]);return;}
-    if(shift&&key==='7'){event.preventDefault();document.execCommand('insertOrderedList');return;}
-    if(shift&&key==='8'){event.preventDefault();document.execCommand('insertUnorderedList');return;}
-    if(shift&&{l:'justifyLeft',e:'justifyCenter',r:'justifyRight',j:'justifyFull'}[key]){event.preventDefault();document.execCommand({l:'justifyLeft',e:'justifyCenter',r:'justifyRight',j:'justifyFull'}[key]);return;}
-    if(shift&&key==='p'&&isTeacherSpeakingMarking()){event.preventDefault();formatPronunciationError();return;}
-    if(shift&&event.altKey&&key==='m'){event.preventDefault();document.querySelector('[data-action="format-sample"]')?.click();return;}
-    if(shift&&key==='m'){event.preventDefault();document.querySelector('[data-action="add-comment"]')?.click();}
-  },true);
+  teacherModule?.installSampleAndPronunciation(sharedScope);
   const refreshClassLifecycle = () => {
     // A live class lifecycle is written by the appropriate Supabase workflow,
     // not silently inferred and retained in this browser.
@@ -6320,23 +5166,9 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     return (record.versions?.[key]||record.versions?.[task.id]||[]).slice().sort((a,b)=>Number(b.version)-Number(a.version));
   };
   const feedbackForVersion = (studentId,task,classId,versionId) => database.feedbackByVersion?.[`${submissionKeyFor(studentId,classId,task)}:${versionId}`]||null;
-  const feedbackDraftForVersion = versionId => database.feedbackDrafts?.[`${state.accountId}:${versionId}`]||null;
+  teacherModule?.installFeedbackDraftLookup(sharedScope);
   const versionDate = value => value ? new Date(value).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}) : 'Chưa có thời điểm nộp';
-  const openMarkingVersionPicker = (taskId,studentId,classId) => {
-    // Finish the old editor draft before the picker can change the active task.
-    // The draft capture is synchronous, so its version ID remains the one shown
-    // in the editor even while its network save continues in the background.
-    window.ipuCommitFeedbackDraft?.();
-    // Student-created work is intentionally stored separately from the
-    // teacher's class-task list. Resolve it with the selected class before
-    // falling back to the current route's task lookup (which may lack a class).
-    const task=[...classCurriculumTasks(classId),...(database.studentExtraTasks||[]).filter(item=>item.classId===classId)]
-      .find(item=>item.id===taskId)||taskById(taskId);
-    const student=rosterForClass(classId).find(item=>item.id===studentId)||database.students?.[studentId]||{name:studentId};
-    const versions=submissionVersionsFor(studentId,task,classId);
-    if(!task||!versions.length){notify('Học viên chưa có Version bài nộp để chấm.');return;}
-    modal(`<section class="version-picker"><p class="eyebrow">CHẤM BÀI / CHỌN VERSION</p><h2>${escape(student.name)} · ${escape(task.title)}</h2><p class="muted">Chọn đúng bản nộp cần chấm. Với link Google Docs, mở link để sửa bài rồi bấm “Đánh dấu đã chấm” tại version tương ứng.</p><div class="version-picker-list">${versions.map((version,index)=>{const feedback=feedbackForVersion(studentId,task,classId,version.id),link=version.submittedLinkUrl||'',isLink=Boolean(link)||version.metadata?.submissionMethod==='google_docs',review=database.externalSubmissionReviews?.[version.id];return `<div class="version-picker-row ${isLink&&link?'version-picker-row--link':''}">${isLink&&link?`<a class="version-picker-link" href="${escape(link)}" target="_blank" rel="noopener"><span><b>Version ${version.version}${index===0?' · Mới nhất':''} <i>LINK</i></b><small>Nộp lúc ${escape(versionDate(version.submittedAt))}</small></span><em>Mở link trực tiếp <i class=ic-ext></i></em></a>`:`<button data-action="grade-submission-version" data-id="${escape(task.id)}" data-student-id="${escape(studentId)}" data-class-id="${escape(classId)}" data-version-id="${escape(version.id)}"><span><b>Version ${version.version}${index===0?' · Mới nhất':''}</b><small>Nộp lúc ${escape(versionDate(version.submittedAt))}</small></span><em>${feedback?'Đã có feedback':'Chấm version này'} ›</em></button>`}${isLink&&link?`<div class="version-picker-actions"><button type="button" class="version-picker-review ${review?'is-reviewed':''}" data-action="toggle-external-review" data-version-id="${escape(version.id)}" data-task-id="${escape(task.id)}" data-student-id="${escape(studentId)}" data-class-id="${escape(classId)}" aria-pressed="${Boolean(review)}">${review?'<i class=ic-check></i> Đã chấm trên Docs':'Đánh dấu đã chấm'}</button>${!feedback&&authBridge?.enabled?button('Xóa version','confirm-delete-submission-version','outline',`data-version-id="${escape(version.id)}" data-owner-role="teacher"`):`<span class="version-delete-guard">${feedback?'Đã có feedback':''}</span>`}</div>`:!feedback&&authBridge?.enabled?button('Xóa version','confirm-delete-submission-version','outline',`data-version-id="${escape(version.id)}" data-owner-role="teacher"`):`<span class="version-delete-guard">${feedback?'Đã có feedback':''}</span>`}</div>`;}).join('')}</div></section>`);
-  };
+  teacherModule?.installMarkingVersionPicker(sharedScope);
   document.addEventListener('click',async event=>{
     const trigger=event.target.closest('[data-action="request-delete-submission-version"],[data-action="confirm-delete-submission-version"]');
     if(!trigger)return;
@@ -6372,181 +5204,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       }else go('marking',{id:trigger.dataset.id,studentId:trigger.dataset.studentId,classId:trigger.dataset.classId,submissionVersionId:trigger.dataset.versionId});
     }else go('feedback-view',{id:trigger.dataset.id,studentId:trigger.dataset.studentId,classId:trigger.dataset.classId,submissionVersionId:trigger.dataset.versionId});
   },true);
-  const markingWithVersionSelection = marking;
-  marking = function(task){
-    const teacherName=escape(state.accountName||current().name||'Giáo viên');
-    const studentId=state.params.studentId||'',classId=state.params.classId||task?.classId||defaultClassId;
-    const versions=submissionVersionsFor(studentId,task,classId);
-    const selected=versions.find(item=>item.id===state.params.submissionVersionId)||versions[0];
-    const selectedFeedback=selected&&task?feedbackForVersion(studentId,task,classId,selected.id):null;
-    const selectedDraft=selected?database.feedbackDrafts?.[`${state.accountId}:${selected.id}`]||null:null;
-    const workingDraft=selectedDraft&&(!selectedFeedback||new Date(selectedDraft.updatedAt||0)>new Date(selectedFeedback.publishedAt||0))?selectedDraft:null;
-    // Restore the published feedback only when switching to a different
-    // submission Version. This keeps an in-progress edit intact on the
-    // current Version while making every saved feedback editable on return.
-    const feedbackWorkspaceKey=`${studentId}:${classId}:${task?.id||''}:${selected?.id||''}`;
-    if(state.markingFeedbackWorkspaceKey!==feedbackWorkspaceKey){
-      state.markingFeedbackWorkspaceKey=feedbackWorkspaceKey;
-      state.selectedCriteria=[...(workingDraft?.criteria||selectedFeedback?.criteria||[])];
-    }
-    const className=database.classes.find(item=>item.id===classId)?.name||classId;
-    let view=markingWithVersionSelection(task).replace(/<b>Cô Lan<\/b>/g,`<b>${teacherName}</b>`).replace(' / WS K12',` / ${escape(className)}`);
-    if(!selected||!task)return view;
-    if(selected.metadata?.submissionMethod==='google_docs'){
-      const review=database.externalSubmissionReviews?.[selected.id],link=selected.submittedLinkUrl||'';
-      return `<section class="external-docs-marking"><p class="eyebrow">CHẤM WRITING / ${escape(className)}</p><h1>${escape(task.title)}</h1><p><b>${escape(database.students?.[studentId]?.name||studentId)}</b> · ${studentId}</p><div class="external-docs-marking__version"><b>Version ${escape(String(selected.version))} · Nộp ${escape(versionDate(selected.submittedAt))}</b><span class="chip">Học viên nộp link Google Docs</span></div>${versions.length>1?`<nav class="external-docs-marking__versions" aria-label="Chọn version">${versions.map(version=>button(`Version ${version.version}${version.id===selected.id?' · Đang xem':''}`,'grade-submission-version','outline',`data-id="${escape(task.id)}" data-student-id="${escape(studentId)}" data-class-id="${escape(classId)}" data-version-id="${escape(version.id)}"`)).join('')}</nav>`:''}${link?`<a class="btn primary external-docs-marking__open" href="${escape(link)}" target="_blank" rel="noopener">Mở bài trên Google Docs <i class=ic-ext></i></a>`:'<p class="error">Version này chưa có link Google Docs hợp lệ.</p>'}<p>Phần chấm chữa diễn ra trong Google Docs, không xuất bản feedback trên IPU. Sau khi chấm xong, hãy cập nhật trạng thái dưới đây để học viên và thống kê biết bài đã được chấm.</p><button class="btn ${review?'outline':'primary'}" data-action="toggle-external-review" data-version-id="${escape(selected.id)}" data-task-id="${escape(task.id)}" data-student-id="${escape(studentId)}" data-class-id="${escape(classId)}">${review?'<i class=ic-check></i> Đã chấm trên Google Docs · Bỏ đánh dấu':'Đánh dấu đã chấm'}</button></section>`;
-    }
-    if(selectedFeedback)view=view.replace('>Xuất bản feedback<','>Cập nhật feedback<');
-    const versionInfo=`<div class="writing-marking-version"><b>Đang chấm Version ${selected.version}</b><span>Nộp ${escape(versionDate(selected.submittedAt))}</span></div>`;
-    const publishLabel=selectedFeedback?'Cập nhật feedback':'Xuất bản feedback';
-    // Comments are persisted independently from the rich-text document. On
-    // reopening a saved feedback, reconnect their durable IDs to the marks in
-    // that document so both click-to-flash and delete keep working.
-    const reviewedDocument=document.createElement('div');
-    reviewedDocument.innerHTML=workingDraft?.contentHtml||selectedFeedback?.editedHtml||selectedFeedback?.comment||selected.text||'<p>Version này không có nội dung văn bản.</p>';
-    const savedComments=workingDraft?.comments||selectedFeedback?.comments||[];
-    const anchors=[...reviewedDocument.querySelectorAll('.comment-anchor,[data-comment-id]')];
-    savedComments.forEach((comment,index)=>{
-      const selectedTexts=feedbackSelectedTexts(comment.selectedTexts||comment.selected_text||comment.selectedText);
-      const anchorId=comment.anchorId||comment.anchor_id;
-      const linked=anchorId?anchors.filter(node=>node.dataset.commentId===anchorId):feedbackAnchorsForTexts(anchors,selectedTexts);
-      const matched=linked.length?linked:(anchors[index]?[anchors[index]]:[]);
-      const commentId=`teacher-feedback-${comment.id||index}`;
-      comment._teacherAnchorId=commentId;
-      matched.forEach(anchor=>{const color=comment.highlight_color||comment.highlightColor||'#fff3a8';anchor.dataset.commentId=commentId;anchor.dataset.highlightColor=color;anchor.style.backgroundColor=color;anchor.classList.add('comment-anchor');});
-    });
-    const safeAnswer=reviewedDocument.innerHTML;
-    const words=(selected.text||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').match(/\S+/g)?.length||0;
-    const duration=Number(selected.durationSeconds)>0?formatWritingDuration(selected.durationSeconds):'Chưa ghi nhận';
-    const due=task.markDueAt?new Date(task.markDueAt):markingDueFor(task,classId);
-    const dueCopy=due?`Hạn chấm: ${date(due)}`:task.source==='student_extra'?'Bài nộp thêm · không deadline':'Chưa đặt hạn chấm';
-    const submissionState=selected.submittedAt&&task.deadline&&new Date(selected.submittedAt)>new Date(task.deadline)?'Nộp muộn':'Đã nộp';
-    const comments=savedComments.map((comment,index)=>{const selectedTexts=feedbackSelectedTexts(comment.selectedTexts||comment.selected_text||comment.selectedText),selectedTextValue=selectedTexts.length>1?JSON.stringify(selectedTexts):selectedTexts[0]||'';return `<article data-comment-id="${escape(comment._teacherAnchorId||`teacher-feedback-${comment.id||index}`)}" data-anchor-id="${escape(comment.anchorId||comment.anchor_id||'')}" data-selected-text="${escape(selectedTextValue)}" data-highlight-color="${escape(comment.highlight_color||comment.highlightColor||'#fff3a8')}"><div class="comment-meta"><b>${teacherName}</b><button class="plain delete-comment" data-action="delete-comment" data-comment-id="${escape(comment._teacherAnchorId||`teacher-feedback-${comment.id||index}`)}" aria-label="Xóa comment" title="Xóa comment"><i class=ic-trash></i></button></div><div class="inline-comment" contenteditable="true" role="textbox" aria-label="Comment của giáo viên, có thể sửa trực tiếp">${escape(comment.comment_text||comment.text||'').replace(/\n/g,'<br>')}</div></article>`;}).join('')||'<p class="muted">Chưa có comment cho Version này.</p>';
-    const promptText=task.promptHtml || escape(task.instructions||'Đề bài đang được cập nhật.').replace(/\n/g,'<br>');
-    const promptAsset=task.promptImage
-      ?`<button class="teacher-marking-prompt-zoom" data-action="zoom-prompt" aria-label="Phóng to ảnh đề"><img class="teacher-marking-prompt-image" src="${escape(task.promptImage)}" alt="Ảnh đề ${escape(task.title)}"></button>`
-      :'<div class="teacher-marking-prompt-empty">Chưa có ảnh đề cho task này.</div>';
-    const prompt=`<section class="teacher-marking-prompt"><b>Đề bài</b>${promptAsset}<div class="teacher-marking-prompt-copy">${promptText}</div></section>`;
-    view=view.replace(/<p class="eyebrow">CHẤM[^<]*<\/p>/,`<p class="eyebrow">CHẤM ${escape(skill[task.type]?.label?.toUpperCase()||task.type)} / ${escape(className)}</p>`)
-      .replace(/(<h1>[\s\S]*?<\/h1>)<p>[\s\S]*?<\/p>/,`$1<p>${submissionState} · ${selectedFeedback?'Đã chấm':'Chưa chấm'} · ${escape(dueCopy)}</p>`)
-      .replace(/<p>Word count: 186<\/p>(?:<p><b>Thời gian viết:<\/b>[\s\S]*?<\/p>)?/,`<p><b>Word count:</b> ${words} từ</p><p><b>Thời gian viết:</b> ${escape(duration)}</p>`)
-      .replace(/<div id="comment-list">[\s\S]*?<\/aside>/,`<div id="comment-list">${comments}</div></aside>`);
-    // Writing is graded inside the class workspace, so a separate top header
-    // only consumes vertical space.  Keep its useful Version and publish
-    // controls with the task context instead.
-    return view
-      .replace(/^<div class="heading">[\s\S]*?<\/button><\/div>(?=<div class="marking-grid">)/,'')
-      .replace('<aside class="mark-context">',`<aside class="mark-context">${versionInfo}`)
-      .replace(/<button class="prompt-image mini" data-action="zoom-prompt">[\s\S]*?<\/button>/,prompt)
-      .replace(/(<div class="criteria">[\s\S]*?<\/div>)(<\/aside><section class="teacher-editor">)/,`$1<div class="writing-marking-publish">${button(publishLabel,'publish-feedback')}</div>$2`)
-      .replace(/<article id="teacher-essay" contenteditable="true">[\s\S]*?<\/article>/,`<article id="teacher-essay" contenteditable="true" data-feedback-version-id="${escape(selected.id)}" data-feedback-task-id="${escape(task.id)}" data-feedback-student-id="${escape(studentId)}" data-feedback-class-id="${escape(classId)}">${safeAnswer}</article><small class="teacher-feedback-draft-status" data-feedback-draft-status>${workingDraft?`Đã khôi phục nháp · lưu ${escape(versionDate(workingDraft.updatedAt))}`:'Nháp feedback sẽ tự lưu khi bạn chỉnh sửa.'}</small>`);
-  };
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action="toggle-external-review"]');if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    if(state.role!=='teacher'||!state.authenticated||!authBridge?.enabled){notify('Đăng nhập bằng tài khoản Giáo viên để cập nhật trạng thái chấm.');return;}
-    const versionId=trigger.dataset.versionId;trigger.disabled=true;
-    try{
-      if(database.externalSubmissionReviews?.[versionId]){await authBridge.clearExternalSubmissionReview({submissionVersionId:versionId});delete database.externalSubmissionReviews[versionId];notify('Đã bỏ đánh dấu chấm trên Google Docs.');}
-      else{
-        // Trang chủ GV: cho GV thấy web đang ghi rồi đã ghi xong (Thầy, 2026-12-05).
-        const rows=[...document.querySelectorAll(`.teacher-home-grade-row[data-review-row="${CSS.escape(versionId)}"]`)];
-        rows.forEach(row=>{row.classList.add('is-saving');row.querySelector('.teacher-home-grade-row__done')?.setAttribute('aria-busy','true');});
-        let review;
-        try{review=await authBridge.markExternalSubmissionReviewed({submissionVersionId:versionId});}
-        catch(error){rows.forEach(row=>{row.classList.remove('is-saving');row.classList.add('is-error');row.querySelector('.teacher-home-grade-row__done')?.removeAttribute('aria-busy');window.setTimeout(()=>row.classList.remove('is-error'),450);});throw error;}
-        database.externalSubmissionReviews ||= {};database.externalSubmissionReviews[versionId]=review;
-        if(rows.length){
-          const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-          rows.forEach(row=>{row.classList.remove('is-saving');row.classList.add('is-done');const done=row.querySelector('.teacher-home-grade-row__done');done?.removeAttribute('aria-busy');if(done){done.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';done.setAttribute('aria-label','Đã ghi nhận đã chấm');}const side=row.querySelector('.teacher-home-grade-row__side .ipu-st');if(side){side.className='ipu-st ipu-st--graded';side.textContent='Đã ghi nhận';}});
-          notify('Đã ghi nhận: bài đã chấm.');
-          await new Promise(done=>window.setTimeout(done,reduce?500:900));
-          if(!reduce){rows.forEach(row=>{row.style.height=row.offsetHeight+'px';row.offsetHeight;row.classList.add('is-leaving');});await new Promise(done=>window.setTimeout(done,320));}
-          render();return;
-        }
-        notify('Đã đánh dấu đã chấm trên Google Docs.');
-      }
-      if(document.querySelector('.version-picker')){const reviewed=Boolean(database.externalSubmissionReviews?.[versionId]);trigger.disabled=false;trigger.classList.toggle('is-reviewed',reviewed);trigger.setAttribute('aria-pressed',String(reviewed));trigger.innerHTML=reviewed?'<i class=ic-check></i> Đã chấm trên Docs':'Đánh dấu đã chấm';}else render();
-    }catch(error){trigger.disabled=false;notify(error instanceof Error?error.message:'Không thể cập nhật trạng thái chấm.');}
-  },true);
-  let teacherFeedbackDraftTimer=null,teacherFeedbackDraftQueue=Promise.resolve(),teacherFeedbackDraftRevision=0,teacherFeedbackDraftObserver=null,teacherFeedbackDraftObservedList=null;
-  const teacherFeedbackDraftContext=()=>{
-    if(state.role!=='teacher'||!['marking','teacher-marking'].includes(state.route))return null;
-    const active=state.inlineTeacherMarking,taskId=active?.taskId||state.params.id,task=taskById(taskId);
-    const versionId=active?.versionId||state.params.submissionVersionId||document.querySelector('#teacher-essay')?.dataset.feedbackVersionId;
-    if(!task||!versionId||!state.accountId)return null;
-    return {task,versionId,studentId:active?.studentId||state.params.studentId||'',classId:active?.classId||state.params.classId||defaultClassId};
-  };
-  const captureTeacherFeedbackDraft=()=>{
-    const editor=document.querySelector('#teacher-essay'),context=teacherFeedbackDraftContext();
-    if(!editor||!context)return null;
-    // A navigation race must never save the previous task's editor under the
-    // newly selected Version. The editor's immutable Version/task context is
-    // the final authority; discard rather than mis-link if it disagrees.
-    if(editor.dataset.feedbackVersionId!==context.versionId
-      ||(editor.dataset.feedbackTaskId&&editor.dataset.feedbackTaskId!==context.task.id)
-      ||(editor.dataset.feedbackStudentId&&editor.dataset.feedbackStudentId!==context.studentId)
-      ||(editor.dataset.feedbackClassId&&editor.dataset.feedbackClassId!==context.classId))return null;
-    return {context,contentHtml:editor.innerHTML,criteria:[...(state.selectedCriteria||[])],comments:[...document.querySelectorAll('#comment-list article[data-comment-id]')].map(article=>({
-      id:article.dataset.commentId,anchorId:article.dataset.anchorId||'',selectedTexts:feedbackSelectedTexts(article.dataset.selectedText),
-      text:article.querySelector('.inline-comment,.published-comment,p')?.innerText||'',
-      selectedText:article.dataset.selectedText||'',highlightColor:article.dataset.highlightColor||null,
-    }))};
-  };
-  const saveTeacherFeedbackDraftNow=()=>{
-    const draft=captureTeacherFeedbackDraft();if(!draft||!authBridge?.enabled||!state.authenticated)return Promise.resolve(false);
-    const revision=teacherFeedbackDraftRevision,status=document.querySelector('[data-feedback-draft-status]');
-    if(status)status.textContent='Đang lưu nháp…';
-    teacherFeedbackDraftQueue=teacherFeedbackDraftQueue.catch(()=>{}).then(async()=>{
-      const saved=await authBridge.saveTeacherFeedbackDraft({submissionVersionId:draft.context.versionId,contentHtml:draft.contentHtml,criteria:draft.criteria,comments:draft.comments});
-      const local={contentHtml:draft.contentHtml,criteria:draft.criteria,comments:draft.comments,updatedAt:saved.updated_at||new Date().toISOString()};
-      database.feedbackDrafts[`${state.accountId}:${draft.context.versionId}`]=local;
-      if(revision===teacherFeedbackDraftRevision){const currentStatus=document.querySelector('[data-feedback-draft-status]');if(currentStatus)currentStatus.textContent=`Đã lưu nháp · ${new Date(local.updatedAt).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}`;}
-      else scheduleTeacherFeedbackDraftSave();
-      return true;
-    }).catch(error=>{
-      const currentStatus=document.querySelector('[data-feedback-draft-status]');if(currentStatus)currentStatus.textContent='Chưa lưu được · kiểm tra kết nối rồi thử lại';
-      console.warn('Không thể lưu nháp feedback:',error);
-      return false;
-    });
-    return teacherFeedbackDraftQueue;
-  };
-  window.ipuCommitFeedbackDraft=()=>{clearTimeout(teacherFeedbackDraftTimer);teacherFeedbackDraftTimer=null;return saveTeacherFeedbackDraftNow();};
-  function scheduleTeacherFeedbackDraftSave(){
-    if(!captureTeacherFeedbackDraft())return;
-    teacherFeedbackDraftRevision++;clearTimeout(teacherFeedbackDraftTimer);
-    const status=document.querySelector('[data-feedback-draft-status]');if(status)status.textContent='Có thay đổi · đang chờ lưu…';
-    teacherFeedbackDraftTimer=setTimeout(()=>saveTeacherFeedbackDraftNow(),700);
-  }
-  const observeTeacherFeedbackDraftComments=()=>{
-    const list=document.querySelector('#comment-list');if(!list||list===teacherFeedbackDraftObservedList)return;
-    teacherFeedbackDraftObserver?.disconnect();teacherFeedbackDraftObservedList=list;
-    teacherFeedbackDraftObserver=new MutationObserver(()=>scheduleTeacherFeedbackDraftSave());
-    teacherFeedbackDraftObserver.observe(list,{subtree:true,childList:true,characterData:true});
-  };
-  document.addEventListener('input',event=>{
-    const essay=event.target.closest?.('#teacher-essay[contenteditable="true"]');
-    if(essay){if(teacherEssayComposition?.editor===essay||event.isComposing)return;const beforeSnapshot=teacherEssayPendingInputSnapshot;teacherEssayPendingInputSnapshot=null;markTeacherAuthoredInput(essay,event);recordTeacherEssayUndo(beforeSnapshot);scheduleTeacherFeedbackDraftSave();return;}
-    if(event.target.closest?.('#teacher-essay,.teacher-speaking-workspace #teacher-essay,.inline-comment')){
-      observeTeacherFeedbackDraftComments();scheduleTeacherFeedbackDraftSave();
-    }
-  },true);
-  document.addEventListener('focusin',event=>{if(event.target.closest?.('#teacher-essay'))observeTeacherFeedbackDraftComments();},true);
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&teacherFeedbackDraftTimer){clearTimeout(teacherFeedbackDraftTimer);teacherFeedbackDraftTimer=null;saveTeacherFeedbackDraftNow();}},true);
-  const speakingMarkingWithFeedbackDraft=speakingMarking;
-  speakingMarking=function(task){
-    let view=speakingMarkingWithFeedbackDraft(task);
-    const studentId=state.inlineTeacherMarking?.studentId||state.params.studentId||currentStudentId(),classId=state.inlineTeacherMarking?.classId||state.params.classId||defaultClassId;
-    const selected=submissionVersionsFor(studentId,task,classId).find(item=>item.id===(state.inlineTeacherMarking?.versionId||state.params.submissionVersionId))||submissionVersionsFor(studentId,task,classId)[0];
-    if(!selected)return view;
-    const feedback=feedbackForVersion(studentId,task,classId,selected.id),draft=feedbackDraftForVersion(selected.id);
-    const workingDraft=draft&&(!feedback||new Date(draft.updatedAt||0)>new Date(feedback.publishedAt||0))?draft:null;
-    const workspaceKey=`${studentId}:${classId}:${task?.id||''}:${selected.id}`;
-    if(state.markingFeedbackWorkspaceKey!==workspaceKey){state.markingFeedbackWorkspaceKey=workspaceKey;state.selectedCriteria=[...(workingDraft?.criteria||feedback?.criteria||[])];}
-    const content=workingDraft?.contentHtml||feedback?.editedHtml||feedback?.comment||'';
-    view=view.replace(/<article id="teacher-essay" contenteditable="true"([^>]*)>[\s\S]*?<\/article>/,`<article id="teacher-essay" contenteditable="true" data-feedback-version-id="${escape(selected.id)}" data-feedback-task-id="${escape(task.id)}" data-feedback-student-id="${escape(studentId)}" data-feedback-class-id="${escape(classId)}"$1>${content||''}</article><small class="teacher-feedback-draft-status" data-feedback-draft-status>${workingDraft?`Đã khôi phục nháp · lưu ${escape(versionDate(workingDraft.updatedAt))}`:'Nháp feedback sẽ tự lưu khi bạn chỉnh sửa.'}</small>`);
-    return view;
-  };
+  teacherModule?.installVersionMarkingAndDrafts(sharedScope);
   const feedbackReadonlyViewWithVersions = feedbackReadonlyView;
   const annotateFeedbackComments = (reviewedDocument, feedbackComments, idPrefix) => {
     const anchors=[...reviewedDocument.querySelectorAll('.comment-anchor,[data-comment-id]')];
@@ -6681,17 +5339,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // Toggling a criterion must never redraw the marking workspace: a redraw
   // replaces the contenteditable editor and discards text the teacher has not
   // published yet. Update only the clicked control and the selected state.
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="criterion"]');
-    if(!trigger||!['marking','teacher-marking'].includes(state.route))return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const criterion=trigger.dataset.criterion;
-    const selected=state.selectedCriteria||[];
-    if(!selected.includes(criterion)&&selected.length>=2){notify('Chỉ chọn tối đa 2 tiêu chí cần tập trung.');return;}
-    state.selectedCriteria=selected.includes(criterion)?selected.filter(item=>item!==criterion):[...selected,criterion];
-    trigger.classList.toggle('selected',state.selectedCriteria.includes(criterion));
-    scheduleTeacherFeedbackDraftSave();
-  },true);
+  teacherModule?.installFocusCriteria(sharedScope);
   document.head.insertAdjacentHTML('beforeend','<style id="submission-version-feedback-style">.version-picker{width:min(640px,100%)}.version-picker-list{display:grid;gap:9px;margin-top:18px}.version-picker-list button{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:14px;border:1px solid #d6e2ef;border-radius:12px;background:#fff;color:#203c5c;text-align:left;font:inherit;cursor:pointer}.version-picker-list button:hover{border-color:#1160a8;background:#f4f9ff}.version-picker-list span{display:grid;gap:3px}.version-picker-list small{color:#6b7e95;font-size:12px}.version-picker-list em{color:#0759a2;font-size:12px;font-style:normal;font-weight:800;white-space:nowrap}.marking-version-label{display:inline-flex;margin:0 0 9px;padding:5px 9px;border-radius:999px;background:#e8f3ff;color:#0759a2;font-size:12px;font-weight:800}.teacher-marking-prompt{display:grid;gap:9px;margin:12px 0;padding:11px;border:1px solid #d6e4f0;border-radius:11px;background:#f8fbfe}.teacher-marking-prompt-zoom{display:block;padding:0;border:0;border-radius:8px;background:#fff;cursor:zoom-in}.teacher-marking-prompt-image{display:block;width:100%;max-height:260px;object-fit:contain;border:1px solid #d6e3ee;border-radius:8px;background:#fff}.teacher-marking-prompt-copy{color:#344b67;font-size:13px;line-height:1.5}.teacher-marking-prompt-empty{padding:18px 10px;border:1px dashed #b9cbe0;border-radius:8px;color:#71849a;font-size:12px;text-align:center}.feedback-task-prompt{display:grid;gap:8px;margin:18px 0}.feedback-task-prompt-image{display:block;padding:0;overflow:hidden;border:1px solid #d6e3ee;border-radius:9px;background:#fff;cursor:zoom-in}.feedback-task-prompt-image img{display:block;width:100%;max-height:230px;object-fit:contain}.zoomed-task-prompt{display:grid;gap:18px;color:#344b67;line-height:1.6}.zoomed-task-prompt-image{display:block;width:100%;max-height:70vh;object-fit:contain;border:1px solid #d6e3ee;border-radius:10px;background:#fff}.version-feedback-list{display:grid;gap:10px}.version-feedback-list article{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px;border:1px solid #d9e5f0;border-radius:14px;background:#fff}.version-feedback-list article>div{display:grid;gap:6px}.version-feedback-list b{color:#223f60}.version-feedback-list small{color:#71839a;font-size:12px}.version-feedback-list .chip{width:max-content}</style>');
   document.head.insertAdjacentHTML('beforeend','<style id="submission-version-delete-style">.version-picker-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.version-picker-row>button:first-child{min-width:0}.version-picker-row>button:first-child:hover{border-color:#1160a8;background:#f4f9ff}.version-picker-row>.danger-outline{padding:8px 11px;color:#b42318;border-color:#f1c7c3;font-size:12px;font-weight:800}.version-delete-guard{min-width:64px;color:#71839a;font-size:12px;text-align:center}.student-submission-management{margin-top:22px;padding:22px;border:1px solid #d7e4f1;border-radius:18px;background:#fff}.student-submission-management>header{margin-bottom:16px}.student-submission-management h2{margin:0;color:#203b5d;font-size:20px}.student-submission-management header p:last-child{margin:6px 0 0;color:#71839a;font-size:13px}.student-submission-list{display:grid;gap:10px}.student-submission-group{padding:14px;border:1px solid #e0e9f2;border-radius:12px;background:#fbfdff}.student-submission-group h3{display:flex;justify-content:space-between;gap:12px;margin:0 0 8px;color:#28486a;font-size:14px}.student-submission-group h3 small{color:#77899e;font-size:12px;font-weight:600}.student-submission-version{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #e8eef5}.student-submission-version>span:first-child{display:grid;gap:3px}.student-submission-version b{color:#334d6a;font-size:13px}.student-submission-version small{color:#71839a;font-size:12px}.student-submission-version .danger-outline{padding:7px 10px;color:#b42318;border-color:#f1c7c3;font-size:12px;font-weight:800}.danger-button{background:#b42318!important;border-color:#b42318!important}.delete-submission-version-confirm{max-width:440px}.delete-submission-version-confirm p:not(.eyebrow){color:#536b85;line-height:1.6}@media(max-width:640px){.student-submission-management{padding:15px}.student-submission-group h3{align-items:flex-start;flex-direction:column;gap:3px}.version-picker-row{grid-template-columns:minmax(0,1fr) auto}.version-picker-row>button:first-child{padding:10px}.version-picker-row em{white-space:normal}.student-submission-version{align-items:flex-start}.student-submission-version .danger-outline{white-space:nowrap}}</style>');
   // In the real application no bundled demo entry points are exposed.  the
@@ -6932,89 +5580,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // template is never attached to a submission version until the teacher
   // explicitly inserts it while grading.
   const wt2StatusChip=(value='Đã làm tốt (với band hiện tại)')=>`<span class="ipu-doc-dropdown ipu-doc-dropdown--green" contenteditable="false"><select class="ipu-doc-dropdown__select" aria-label="Chọn mức độ"><option ${value==='Đã làm tốt (với band hiện tại)'?'selected':''}>Đã làm tốt (với band hiện tại)</option><option ${value==='Cần cải thiện'?'selected':''}>Cần cải thiện</option><option ${value==='Chưa đạt yêu cầu'?'selected':''}>Chưa đạt yêu cầu</option><option ${value==='Không áp dụng'?'selected':''}>Không áp dụng</option></select></span>`;
-  const triWritingTask2Framework=()=>`<table class="ipu-editable-table ipu-wt2-rubric-table"><tbody><tr><th>Tiêu chí</th><th>Checklist</th><th>Feedback chi tiết</th></tr><tr><th>Task response<br>(TR)</th><td><p><b>Số từ:</b> ______ ${wt2StatusChip('Đã làm tốt (với band hiện tại)')}</p><p><b>Task response</b> – Đã trả lời đầy đủ ý của đề chưa? ${wt2StatusChip()}</p><p><b>Thesis statement</b></p><ul><li>Intro đã có thesis statement phù hợp dạng câu hỏi chưa? ${wt2StatusChip()}</li><li>Position của bài đã rõ chưa? ${wt2StatusChip()}</li></ul><p><b>Idea development</b></p><ul><li>Ý ở Intro có được nhắc lại trong các Body chưa? ${wt2StatusChip()}</li><li>Đoạn văn đã có topic sentence chưa? ${wt2StatusChip()}</li><li>Luận điểm từng Body có diễn giải rõ ràng chưa? ${wt2StatusChip()}</li></ul><p><b>Conclusion</b> – Đoạn kết có paraphrase / sum up lại các ý đã nêu xuyên suốt bài không? ${wt2StatusChip()}</p></td><td><p><b>Feedback chi tiết:</b></p><p><br></p></td></tr><tr><th>Coherence &amp;<br>Coherence<br>(CC)</th><td><p><b>Paragraphing</b> – Có chia đoạn hợp lý chưa? ${wt2StatusChip()}</p><p><b>Cohesive devices</b></p><ul><li>Có sử dụng liên từ không? ${wt2StatusChip()}</li><li>Có đa dạng về cách sử dụng không? ${wt2StatusChip()}</li></ul><p><b>Coherence</b></p><ul><li>Mạch thông tin được sắp xếp hợp lý không? ${wt2StatusChip()}</li><li>Nội dung từ Overall → Body; Topic sentence → Body sentence có xuyên suốt không? ${wt2StatusChip()}</li></ul></td><td><p><b>Feedback chi tiết:</b></p><p><br></p></td></tr><tr><th>Lexical resource<br>(LR)</th><td><p><b>Accuracy</b> – Từ vựng sử dụng đúng chưa? ${wt2StatusChip()}</p><p><b>Paraphrase</b> – Có paraphrase chưa? ${wt2StatusChip()}</p></td><td><p><b>Feedback chi tiết:</b></p><p><br></p></td></tr><tr><th>Grammar<br>(GR)</th><td><p><b>Complexity</b></p><ul><li>Dạng câu chủ đạo: đơn / ghép / phức</li><li>Tỉ lệ câu đơn so với câu ghép và phức</li><li>Cấu trúc có đa dạng không? ${wt2StatusChip()}</li></ul><p><b>Accuracy</b> – Có sai lỗi ngữ pháp không? ${wt2StatusChip('Không áp dụng')}</p></td><td><p><b>Feedback chi tiết:</b></p><p><br></p></td></tr></tbody></table>`;
-  const triWritingTask2FrameworkVisual=()=>`<table class="ipu-editable-table ipu-wt2-rubric-table"><tbody><tr><td class="ipu-wt2-rubric-axis">Task<br>response<br>(TR)</td><td><p><b class="ipu-wt2-section">Số từ:</b> ........ ${wt2StatusChip()}</p><p><b class="ipu-wt2-section">Task response</b> – Đã trả lời hết đầy đủ ý của đề chưa? ${wt2StatusChip()}</p><p><b class="ipu-wt2-section">Thesis statement</b></p><ul><li>Intro đã có thesis statement (phù hợp theo dạng câu hỏi) chưa? ${wt2StatusChip()}</li><li>Position của bài đã rõ chưa? ${wt2StatusChip()}</li></ul><p><b class="ipu-wt2-section">Idea development</b></p><ul><li>Ý (góc nhìn) trong Intro có được nhắc tới trong các đoạn Body chưa? ${wt2StatusChip()}</li><li>Đoạn văn đã có topic sentence chưa? ${wt2StatusChip()}</li><li>Luận điểm từng body có diễn giải rõ ràng chưa? ${wt2StatusChip()}</li></ul><p><b class="ipu-wt2-section">Conclusion</b> – Đoạn kết có paraphrase / sum up lại các ý đã nêu xuyên suốt bài không? ${wt2StatusChip()}</p></td><td><p><b class="ipu-wt2-feedback-title">Feedback chi tiết:</b></p><p><br></p></td></tr><tr><td class="ipu-wt2-rubric-axis">Cohesion &amp;<br>Coherence<br>(CC)</td><td><p><b class="ipu-wt2-section">Paragraphing</b> – Có chia đoạn hợp lý chưa? ${wt2StatusChip()}</p><p><b class="ipu-wt2-section">Cohesive devices</b></p><ul><li>Có sử dụng liên từ không? ${wt2StatusChip()}</li><li>Có đa dạng về cách sử dụng không? ${wt2StatusChip()}</li></ul><p><b class="ipu-wt2-section">Coherence</b></p><ul><li>Mạch thông tin được sắp xếp hợp lý không? ${wt2StatusChip()}</li><li>Nội dung từ Overall → Body; Topic sentence → Body sentence có xuyên suốt không? ${wt2StatusChip()}</li></ul></td><td><p><b class="ipu-wt2-feedback-title">Feedback chi tiết:</b></p><p><br></p></td></tr><tr><td class="ipu-wt2-rubric-axis">Lexical<br>resource<br>(LR)</td><td><p><b class="ipu-wt2-section">Accuracy</b> – Từ vựng sử dụng đúng chưa? ${wt2StatusChip()}</p><p><b class="ipu-wt2-section">Paraphrase</b> – Có paraphrase chưa? ${wt2StatusChip()}</p></td><td><p><b class="ipu-wt2-feedback-title">Feedback chi tiết:</b></p><p><br></p></td></tr><tr><td class="ipu-wt2-rubric-axis">Grammar<br>(GR)</td><td><p><b class="ipu-wt2-section">Complexity</b></p><ul><li>Dạng câu chủ đạo: đơn / ghép / phức</li><li>Tỉ lệ câu đơn so với câu ghép và phức</li><li>Cấu trúc có đa dạng không? ${wt2StatusChip()}</li></ul><p><b class="ipu-wt2-section">Accuracy</b> – Có sai lỗi ngữ pháp không? ${wt2StatusChip('Không')}</p></td><td><p><b class="ipu-wt2-feedback-title">Feedback chi tiết:</b></p><p><br></p></td></tr></tbody></table>`;
-  const ensureTriWritingTask2Framework=()=>{
-    const isTri=state.role==='teacher'&&(!state.authenticated||state.accountId==='teacher-tri'||state.accountName==='Thầy Trí');
-    if(!isTri||(database.feedbackTemplates||[]).some(template=>template.id==='0d9ad4f2-35fd-4614-a89b-27e46c2b6d51'))return;
-    database.feedbackTemplates.push({id:'0d9ad4f2-35fd-4614-a89b-27e46c2b6d51',teacherId:state.accountId||'teacher-tri',name:'Writing Task 2 · Khung chấm chi tiết',category:'writing',contentHtml:triWritingTask2FrameworkVisual(),updatedAt:'2026-09-16T00:00:00.000Z'});
-  };
-  const feedbackTemplatesForCurrentTeacher=()=> {
-    ensureTriWritingTask2Framework();
-    return (database.feedbackTemplates||[])
-    .filter(template=>String(template.teacherId||state.accountId||'teacher-tri')===String(state.accountId||'teacher-tri'))
-    .sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
-  };
-  const feedbackTemplateCategory=value=>({general:'Dùng chung',writing:'Writing',speaking:'Speaking'}[value]||'Dùng chung');
-  const feedbackTemplateToolbarMarkup=()=>`<div class="ipu-marking-toolbar" aria-label="Thanh công cụ soạn mẫu phản hồi">
-    <div class="ipu-marking-toolbar__row" aria-label="Định dạng và bố cục">
-      <button data-teacher-format="bold" title="In đậm" aria-label="In đậm"><b>B</b></button><button data-teacher-format="italic" title="In nghiêng" aria-label="In nghiêng"><i>I</i></button><button data-teacher-format="underline" title="Gạch chân" aria-label="Gạch chân"><u>U</u></button><button data-teacher-format="undo" title="Hoàn tác" aria-label="Hoàn tác"><i class=ic-undo></i></button><button data-teacher-format="redo" title="Làm lại" aria-label="Làm lại"><i class=ic-redo></i></button><span class="ipu-toolbar-divider"></span><button data-teacher-format="insertOrderedList" title="Danh sách đánh số" aria-label="Danh sách đánh số">1.</button><button data-teacher-format="insertUnorderedList" title="Danh sách dấu đầu dòng" aria-label="Danh sách dấu đầu dòng">•</button><button data-teacher-format="justifyLeft" title="Căn trái" aria-label="Căn trái"><i class=ic-alignl></i></button><button data-teacher-format="justifyCenter" title="Căn giữa" aria-label="Căn giữa">≡</button><button data-teacher-format="justifyRight" title="Căn phải" aria-label="Căn phải"><i class=ic-alignr></i></button><button data-teacher-format="justifyFull" title="Căn đều hai bên" aria-label="Căn đều hai bên"><i class=ic-list></i></button><span class="ipu-toolbar-divider"></span><span class="ipu-table-tools"><b><i class=ic-grid></i> Bảng</b><button data-table-action="insert" title="Chèn bảng" aria-label="Chèn bảng">＋</button><button data-table-action="add-row" title="Thêm hàng">+H</button><button data-table-action="delete-row" title="Xóa hàng">−H</button><button data-table-action="add-column" title="Thêm cột">+C</button><button data-table-action="delete-column" title="Xóa cột">−C</button></span>
-    </div>
-    <div class="ipu-marking-toolbar__row ipu-marking-toolbar__feedback-row" aria-label="Kiểu chữ và màu sắc">
-      <select data-marking-font aria-label="Font chữ"><option value="">Font</option><option>Arial</option><option>Calibri</option><option>Georgia</option><option>Garamond</option><option>Poppins</option><option>Nunito</option></select><select data-marking-size aria-label="Cỡ chữ"><option value="">Cỡ chữ</option><option value="3">14</option><option value="4">16</option><option value="5">18</option><option value="6">22</option></select><span class="ipu-toolbar-divider"></span><span class="ipu-toolbar-label">Aa</span><span class="colour-tools ipu-ink-tools"><button class="ink-swatch navy" data-colour="#14213d" title="Chữ navy"></button><button class="ink-swatch red" data-colour="#dc2626" title="Chữ đỏ"></button><button class="ink-swatch orange" data-colour="#ff4b0b" title="Chữ cam"></button><button class="ink-swatch blue" data-colour="#2563eb" title="Chữ xanh dương"></button><button class="ink-swatch green" data-colour="#16a34a" title="Chữ xanh lá"></button><button class="ink-swatch purple" data-colour="#7c3aed" title="Chữ tím"></button></span><span class="ipu-toolbar-divider"></span><span class="ipu-toolbar-label"><i class=ic-highlight></i></span><span class="colour-tools ipu-highlight-tools"><button class="highlight-choice yellow" data-highlight="#fff3a8">Vàng</button><button class="highlight-choice green" data-highlight="#c8f2d5">Lá</button><button class="highlight-choice blue" data-highlight="#cfe7ff">Lam</button><button class="highlight-choice pink" data-highlight="#ffd6e3">Hồng</button><button class="highlight-choice gray" data-highlight="#d9dee7">Xám</button></span><span class="ipu-feedback-actions" aria-label="Công cụ phản hồi"><button class="ipu-comment-tool" data-action="add-comment" title="Thêm comment" aria-label="Thêm comment"><i class=ic-comment></i> Comment</button><button class="ipu-feedback-template-tool" data-action="open-feedback-template-picker" title="Chèn Template chấm bài" aria-label="Template chấm bài"><i class=ic-sparkle></i> Template chấm bài</button><button class="ipu-sample-tool" data-action="format-sample" title="Đoạn mẫu" aria-label="Đoạn mẫu"><i class=ic-sparkle></i> Đoạn mẫu</button><button class="ipu-dropdown-tool ipu-dropdown-tool--icon" data-action="insert-rich-dropdown" title="Chèn dropdown" aria-label="Chèn dropdown"><i class=ic-down></i></button></span>
-    </div>
-  </div>`;
-  const feedbackTemplateEditor=(template=null)=>`<section class="feedback-template-modal"><p class="eyebrow">GIÁO VIÊN / MẪU PHẢN HỒI</p><h2>${template?'Chỉnh sửa mẫu phản hồi':'Tạo mẫu phản hồi'}</h2><p class="muted">Chèn vào feedback, không thay đổi bài gốc của học viên.</p><div class="feedback-template-meta"><label>Tên mẫu<input id="feedback-template-name" maxlength="120" value="${escape(template?.name||'')}" placeholder="Ví dụ: Writing Task 2 · phản hồi tổng quát"></label><label>Loại bài<select id="feedback-template-category"><option value="general" ${template?.category==='general'||!template?'selected':''}>Dùng chung</option><option value="writing" ${template?.category==='writing'?'selected':''}>Writing</option><option value="speaking" ${template?.category==='speaking'?'selected':''}>Speaking</option></select></label></div><div class="toolbar ipu-three-row-toolbar feedback-template-toolbar">${feedbackTemplateToolbarMarkup()}</div><article id="feedback-template-editor" class="feedback-template-editor" contenteditable="true" data-placeholder="Soạn nội dung mẫu phản hồi...">${template?.contentHtml||''}</article><div class="modal-actions">${button('Hủy','close-modal','outline')}${button('Lưu mẫu','save-feedback-template','primary',template?`data-template-id="${template.id}"`:'')}</div></section>`;
-  const teacherDocumentsWithFeedbackTemplates=teacherDocuments;
-  teacherDocuments=function(){
-    return teacherDocumentsWithFeedbackTemplates();
-  };
-  const markingWithFeedbackTemplatePicker=marking;
-  marking=function(task){
-    const view=markingWithFeedbackTemplatePicker(task);
-    if(state.role!=='teacher'||!task||!view.includes('teacher-essay'))return view;
-    return view;
-  };
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action="new-feedback-template"],[data-action="edit-feedback-template"],[data-action="delete-feedback-template"],[data-action="save-feedback-template"],[data-action="open-feedback-template-picker"],[data-action="insert-feedback-template"]');
-    if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const action=trigger.dataset.action,templates=feedbackTemplatesForCurrentTeacher();
-    if(action==='new-feedback-template'){modal(feedbackTemplateEditor());normalizeRichTextControls();document.querySelectorAll('.feedback-template-toolbar').forEach(ensureRichDropdownToolbarButton);return;}
-    if(action==='edit-feedback-template'){const template=templates.find(item=>item.id===trigger.dataset.templateId);if(template){modal(feedbackTemplateEditor(template));normalizeRichTextControls();document.querySelectorAll('.feedback-template-toolbar').forEach(ensureRichDropdownToolbarButton);}return;}
-    if(action==='open-feedback-template-picker'){
-      const task=taskById(state.params.id),type=task?.type==='speaking'?'speaking':'writing';
-      const matches=templates.filter(template=>template.category==='general'||template.category===type);
-      modal(`<section class="feedback-template-picker"><p class="eyebrow">CHẤM BÀI / CHÈN MẪU</p><h2>Chèn mẫu phản hồi</h2><p class="muted">Chọn mẫu để chèn tại vị trí con trỏ trong feedback hiện tại.</p><div class="feedback-template-picker__list">${matches.map(template=>`<button data-action="insert-feedback-template" data-template-id="${template.id}"><span><b>${escape(template.name)}</b><small>${escape(feedbackTemplateCategory(template.category))}</small></span><em>Chèn</em></button>`).join('')||'<p class="muted">Chưa có mẫu phù hợp. Hãy tạo mẫu trong Tài liệu của tôi.</p>'}</div><div class="modal-actions">${button('Đóng','close-modal','outline')}${button('Mở Tài liệu của tôi','nav','primary','data-route="teacher-documents"')}</div></section>`);return;
-    }
-    if(action==='insert-feedback-template'){
-      const template=templates.find(item=>item.id===trigger.dataset.templateId),editor=document.querySelector('#teacher-essay,#feedback-template-editor');
-      if(!template||!editor){notify('Không tìm thấy vùng feedback để chèn mẫu.');return;}
-      editor.focus();document.execCommand('insertHTML',false,template.contentHtml||'<p><br></p>');
-      editor.querySelectorAll('.ipu-doc-dropdown').forEach(ensureRichDropdownEditControl);
-      document.querySelector('#modal-root').innerHTML='';notify(`Đã chèn mẫu “${template.name}”.`);return;
-    }
-    if(action==='delete-feedback-template'){
-      const template=templates.find(item=>item.id===trigger.dataset.templateId);if(template)openHoldDeleteDialog('Xóa mẫu feedback?',`Mẫu “${template.name}” sẽ bị xóa khỏi thư viện của bạn.`,'Xóa mẫu','confirm-delete-feedback-template',`data-template-id="${escape(template.id)}"`);return;
-    }
-    if(action==='save-feedback-template'){
-      const name=document.querySelector('#feedback-template-name')?.value.trim()||'',category=document.querySelector('#feedback-template-category')?.value||'general',contentHtml=document.querySelector('#feedback-template-editor')?.innerHTML||'';
-      if(!name){notify('Hãy đặt tên cho mẫu phản hồi.');return;}
-      trigger.disabled=true;
-      try{
-        let saved={id:trigger.dataset.templateId||`feedback-template-${Date.now()}`,teacherId:state.accountId||'teacher-tri',name,category,contentHtml,updatedAt:new Date().toISOString()};
-        if(state.authenticated&&authBridge?.enabled){const remote=await authBridge.saveFeedbackTemplate({id:trigger.dataset.templateId||null,name,category,contentHtml});saved={id:remote.id,teacherId:remote.teacher_account_id,name:remote.name,category:remote.category,contentHtml:remote.content_html,updatedAt:remote.updated_at};}
-        const index=(database.feedbackTemplates||[]).findIndex(item=>item.id===saved.id);
-        if(index<0)database.feedbackTemplates.push(saved);else database.feedbackTemplates[index]=saved;
-        save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã lưu mẫu phản hồi.');
-      }catch(error){notify(error.message||'Không thể lưu mẫu phản hồi.');}finally{trigger.disabled=false;}
-    }
-  },true);
-  // The toolbar follows the active editor. This makes the template editor a
-  // true twin of the marking toolbar instead of a visual-only copy.
-  document.addEventListener('click',event=>{
-    const tool=event.target.closest('.feedback-template-toolbar [data-teacher-format],.feedback-template-toolbar [data-colour],.feedback-template-toolbar [data-highlight]');
-    if(!tool)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const editor=document.querySelector('#feedback-template-editor');restoreRichTextSelection(editor);
-    if(tool.dataset.teacherFormat)document.execCommand(tool.dataset.teacherFormat,false);
-    else document.execCommand(tool.dataset.colour?'foreColor':'hiliteColor',false,tool.dataset.colour||tool.dataset.highlight);
-  },true);
-  document.addEventListener('change',event=>{
-    const tool=event.target.closest('.feedback-template-toolbar [data-marking-font],.feedback-template-toolbar [data-marking-size]');if(!tool)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const editor=document.querySelector('#feedback-template-editor');applyRichTextInlineStyle(editor,tool.dataset.markingFont?'fontFamily':'fontSize',tool.value);
-  },true);
+  teacherModule?.installFeedbackTemplates(sharedScope);
   // Dropdown chips are real form controls embedded in rich text, so their
   // selected value remains usable after a template is inserted into feedback.
   const richEditorForDropdownTool=tool=>tool.closest('.feedback-template-modal')?.querySelector('#feedback-template-editor')||tool.closest('.teacher-editor')?.querySelector('#teacher-essay')||tool.closest('.document-editor')?.querySelector('#document-editor')||tool.closest('.author-editor')?.querySelector('.rich-author-content')||document.querySelector('#teacher-essay');
@@ -7073,15 +5639,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   };
   // Keep the task list visible while marking: the workspace belongs to the
   // exact task selected by the teacher, so later tasks naturally move below it.
-  const inlineTeacherMarkingForTask=(classId,task)=>{
-    const active=state.inlineTeacherMarking;
-    if(state.route!=='teacher-marking'||!active||active.classId!==classId||active.taskId!==task.id)return '';
-    const workspace=task.type==='speaking'?speakingMarking(task):marking(task);
-    const version=submissionVersionsFor(active.studentId,task,classId).find(item=>item.id===active.versionId)||submissionVersionsFor(active.studentId,task,classId)[0];
-    const prompt=version?.promptText?`<article class="student-extra-marking-prompt"><b>${task.type==='wt2'?'Đề Writing Task 2':'Câu hỏi Speaking'}</b><p>${escape(version.promptText)}</p></article>`:'';
-    const images=task.type==='wt1'&&version?.signedExtraImages?.length?`<section class="student-extra-marking-images"><b>Ảnh bài làm của học viên</b><div>${version.signedExtraImages.map((item,index)=>item.url?`<a href="${escape(item.url)}" target="_blank" rel="noopener"><img src="${escape(item.url)}" alt="Ảnh bài làm ${index+1}"></a>`:'').join('')}</div></section>`:'';
-    return `<section class="teacher-marking-inline-workspace ${task.type==='speaking'?'teacher-marking-inline-workspace--speaking':''}" aria-label="Khu vực chấm bài đang mở">${prompt}${images}${workspace}</section>`;
-  };
+  teacherModule?.installInlineMarking(sharedScope);
   // Writing and Speaking remain their full workspaces, but they now live on a
   // page of the learner's notebook instead of opening as a disconnected screen.
   const learnerNotebookBookmarks = (studentId,classId,currentSession) => {
@@ -7174,48 +5732,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   document.head.insertAdjacentHTML('beforeend','<style id="feedback-template-style">.feedback-template-library{margin-top:28px;padding:22px;border:1px solid #d5e4f5;border-radius:18px;background:#f8fbff}.feedback-template-library>header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:14px}.feedback-template-library h2{margin:3px 0;color:#173b69}.feedback-template-library p{margin:0;color:#667d99}.feedback-template-list{display:grid;gap:10px}.feedback-template-card{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;border:1px solid #d9e5f2;border-radius:13px;background:#fff}.feedback-template-card h3{margin:7px 0 3px;color:#1b3559;font-size:16px}.feedback-template-card small{color:#71849b}.feedback-template-card__actions{display:flex;gap:7px;flex-wrap:wrap}.feedback-template-modal{min-width:min(760px,calc(100vw - 56px))}.feedback-template-modal label{display:grid;gap:6px;margin:13px 0;color:#344d6e;font-size:13px;font-weight:800}.feedback-template-modal input,.feedback-template-modal select{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #c9dbef;border-radius:10px;font:inherit}.feedback-template-toolbar{margin:17px 0 0;border:1px solid #d6e3f0;border-radius:12px;background:#f8fbff}.feedback-template-editor{min-height:270px;padding:20px;border:1px solid #d6e3f0;border-top:0;border-radius:0 0 12px 12px;background:#fff;color:#1b2e49;font-size:16px;line-height:1.65;outline:0}.feedback-template-editor:empty:before{content:attr(data-placeholder);color:#93a5b8}.feedback-template-picker__list{display:grid;gap:9px;margin:18px 0}.feedback-template-picker__list>button{display:flex;align-items:center;justify-content:space-between;gap:15px;width:100%;padding:14px 15px;border:1px solid #d5e2f0;border-radius:12px;background:#fff;color:#18385e;text-align:left;cursor:pointer}.feedback-template-picker__list>button:hover{border-color:#76b8f2;background:#f2f8ff}.feedback-template-picker__list span{display:grid;gap:4px}.feedback-template-picker__list small{color:#71849b}.feedback-template-picker__list em{color:#0a5ca8;font-style:normal;font-weight:800}.marking-template-action{display:flex;justify-content:flex-end;margin:0 0 18px}@media(max-width:760px){.feedback-template-library>header,.feedback-template-card{align-items:flex-start;flex-direction:column}.feedback-template-modal{min-width:0}.marking-template-action{margin:0 0 14px;justify-content:flex-start}}</style>');
   // Theo học viên: learner list → all tasks → the selected marking workspace.
   // Keep the task list narrow and vertical so it remains useful for a full class.
-  document.head.insertAdjacentHTML('beforeend','<style id="marking-by-student-layout">.marking-student-browser{grid-template-columns:clamp(82px,8.5vw,115px) minmax(0,1fr)!important}.marking-student-browser .marking-session-sidebar-title{display:block;padding:10px 9px}.marking-student-browser .marking-session-sidebar-title small{display:none}.marking-student-browser .marking-session-picker{padding:6px}.marking-student-browser .marking-student-option{min-height:48px;padding:8px}.marking-student-browser .marking-student-option b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.marking-student-browser .marking-student-option small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.marking-student-workspace{display:grid;grid-template-columns:clamp(96px,10vw,130px) minmax(0,1fr);min-height:100%;height:100%}.marking-student-task-column{min-width:0;border-right:1px solid #dce8f2;background:#f8fbff;overflow-y:auto}.marking-student-task-column__head{display:grid;gap:3px;padding:10px 9px;border-bottom:1px solid #dce8f2}.marking-student-task-column__head b{font-size:12px;color:#173c69;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.marking-student-task-column__head small{font-size:12px;color:#72849a}.marking-student-task-grid{display:grid!important;grid-template-columns:1fr!important;gap:6px;padding:7px!important;background:transparent!important}.marking-student-task-grid .marking-task-tile{min-height:46px;padding:7px}.marking-student-task-grid .marking-task-tile b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.marking-student-task-grid .marking-task-tile small{font-size:12px}.marking-student-editor-column{min-width:0;overflow-y:auto;background:#fbfdff}.marking-student-editor-column>.teacher-marking-inline-workspace{margin:0;padding:14px;border:0;border-radius:0;box-shadow:none;min-height:100%}.marking-student-editor-column .marking-session-empty{height:100%}@media(max-width:960px){.marking-student-browser{grid-template-columns:82px minmax(0,1fr)!important}.marking-student-workspace{grid-template-columns:96px minmax(0,1fr)}}@media(max-width:700px){.marking-student-browser{grid-template-columns:1fr!important}.marking-student-workspace{grid-template-columns:1fr}.marking-student-task-column{border-right:0;border-bottom:1px solid #dce8f2;max-height:265px}.marking-student-editor-column{min-height:480px}}</style>');
-  // This handler lives on the application root itself. It is deliberately
-  // registered in capture phase, ahead of the legacy generic click router.
-  root.addEventListener('click',event=>{
-    const trigger=event.target.closest?.('[data-action="set-teacher-marking-view"]');
-    if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const nextView=trigger.dataset.view,open=state.openTeacherMarkingGroups||[];
-    window.ipuCommitFeedbackDraft?.();
-    state.openTeacherMarkingGroups=open.map(group=>{
-      const match=String(group).match(/^class:[^:]+:(.+)$/);
-      return match?`class:${nextView}:${match[1]}`:group;
-    });
-    state.teacherMarkingView=nextView;
-    state.inlineTeacherMarking=null;
-    refreshTeacherMarkingBrowser();
-  },true);
-  // The legacy document router can stop click propagation before it reaches
-  // the app root. Catch this one control at window capture phase instead.
-  let markingViewTransitionTimer=0;
-  window.addEventListener('click',event=>{
-    const trigger=event.target.closest?.('.marking-view-toggle button');
-    if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const nextView=trigger.dataset.view;
-    if(!['by-task','by-student','by-submission'].includes(nextView)||nextView===state.teacherMarkingView)return;
-    window.ipuCommitFeedbackDraft?.();
-    const track=trigger.closest('.marking-view-toggle'),nextIndex=nextView==='by-submission'?0:nextView==='by-task'?1:2;
-    track.dataset.activeIndex=String(nextIndex);
-    track.querySelectorAll('button').forEach((button,index)=>{
-      const active=index===nextIndex;
-      button.classList.toggle('active',active);
-      button.setAttribute('aria-pressed',String(active));
-    });
-    state.teacherMarkingView=nextView;
-    history.pushState(history.state,'',`${location.pathname}${location.search}#marking-view=${nextView}`);
-    window.clearTimeout(markingViewTransitionTimer);
-    const finishViewChange=()=>{state.inlineTeacherMarking=null;render();};
-    markingViewTransitionTimer=window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ?window.setTimeout(finishViewChange,0)
-      :window.setTimeout(finishViewChange,460);
-  },true);
+  teacherModule?.installMarkingViewSwitch(sharedScope);
   const cursorLightQuery=window.matchMedia('(hover: hover) and (pointer: fine)');
   const reducedMotionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
   if(cursorLightQuery.matches&&!reducedMotionQuery.matches){
@@ -7380,21 +5897,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // Slide-completion assignments use the Writing marking workspace, while
   // their authored prompt remains task data and is never persisted as learner
   // answer text. This keeps teacher edits scoped to the submitted response.
-  const markingWithSlideCompletion=marking;
-  marking=function(task){
-    if(task?.taskKind!=='slides')return markingWithSlideCompletion(task);
-    const writingView=markingWithSlideCompletion({...task,type:'wt2'});
-    if(!writingView.includes('teacher-essay'))return writingView;
-    const classId=state.params.classId||task.classId||defaultClassId;
-    const prompt=task.templateHtml||task.instructions||'Đề bài do Giáo viên soạn.';
-    const asideContent=(writingView.match(/<aside class="mark-context">([\s\S]*?)<\/aside>/)||[])[1]||'';
-    const versionInfo=asideContent.match(/<div class="writing-marking-version">[\s\S]*?<\/div>/)?.[0]||'';
-    const feedbackControls=asideContent.match(/<hr><b>Tiêu chí cần tập trung<\/b>[\s\S]*?<div class="writing-marking-publish">[\s\S]*?<\/div>/)?.[0]||'';
-    const promptContext=`<aside class="mark-context mark-context--slide">${versionInfo}<span class="skill blue">Hoàn thành bài trên slide</span><h3>${escape(task.title)}</h3><hr><b>Đề bài · chỉ xem</b><div class="mark-context-slide-prompt">${prompt}</div>${feedbackControls}</aside>`;
-    return writingView
-      .replace(/<p class="eyebrow">CHẤM WRITING TASK 2[^<]*<\/p>/,`<p class="eyebrow">CHẤM BÀI TẬP TRÊN SLIDE / ${escape(database.classes.find(item=>item.id===classId)?.name||'Lớp')}</p>`)
-      .replace(/<aside class="mark-context">[\s\S]*?<\/aside>/,promptContext);
-  };
+  teacherModule?.installSlideMarking(sharedScope);
   const studentSubmissionStatusCopy=(task,status)=>{
     if(!task)return {label:'Chưa nộp bài',tone:'idle'};
     const value=status||submissionStatusFor(currentStudentId(),task,currentStudentClassId());

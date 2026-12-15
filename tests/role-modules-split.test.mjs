@@ -1,4 +1,4 @@
-// advisor-crm.js (Tư vấn viên) và academic.js (Team học thuật) được tách khỏi prototype.js và chỉ
+// advisor-crm.js (Tư vấn viên), academic.js (Team học thuật) và teacher.js (Giáo viên) được tách khỏi prototype.js và chỉ
 // tải cho tài khoản có vai trò đó. Các file này đọc biến dùng chung qua `app.<tên>` = getter trong
 // `sharedScope` của prototype.js. Nếu ai đổi tên/xoá một biến trong prototype.js mà quên sharedScope,
 // lỗi chỉ hiện ra với vai trò đó trên web thật — test này bắt lỗi đó ngay ở CI.
@@ -26,6 +26,7 @@ test('sharedScope exists and exposes shared names once each', () => {
 const modules = [
   { file: 'advisor-crm.js', role: 'advisor', variable: 'advisorModule', flag: 'needsAdvisor' },
   { file: 'academic.js', role: 'academic', variable: 'academicModule', flag: 'needsAcademic' },
+  { file: 'teacher.js', role: 'teacher', variable: 'teacherModule', flag: 'needsTeacher' },
 ];
 
 for (const { file, role, variable, flag } of modules) {

@@ -19,6 +19,12 @@
   - `src/academic.js`: phần riêng của Team học thuật, tách và tải theo đúng cách trên (`academicModule`, vai trò `academic`):
     danh sách và trình soạn giáo án, version giáo án, áp dụng giáo án cho lớp, xem trước, Excel giáo án, tài liệu, thống kê.
     Form tạo/sửa bài (`taskBuilderModal`) dùng chung với Giáo viên nên vẫn ở prototype.js.
+  - `src/teacher.js`: phần riêng của Giáo viên, tách và tải theo đúng cách trên (`teacherModule`, vai trò `teacher`): trang chủ GV,
+    màn hình Chấm bài, trình chấm (toolbar, comment, lưu nháp, xuất bản), mẫu phản hồi, Tài liệu của tôi, Học viên, Nghỉ phép.
+    Các lớp bọc `marking`/`speakingMarking` đều nằm ở đây. Vẫn ở prototype.js vì vai trò khác cũng dùng: `needsTeacherMarking`,
+    `markingStatusFor`, màn hình HV xem feedback, bấm comment tìm đoạn đánh dấu, folder tài nguyên lớp, tiến độ lớp.
+  - Thêm màn hình mới vào một file vai trò thì thêm route vào `roleModuleRoutes` trong prototype.js, để tài khoản không tải
+    file đó được đưa về trang chủ thay vì lỗi.
   - `src/google-docs-access.js`: kiểm tra link Google Docs đã mở quyền trước khi HV nộp (gọi Edge Function `ipu-docs-access`; lỗi thì vẫn cho nộp).
   - `src/startup.js`: khởi động, tự `import()` prototype.js, supabase-auth.js, certificate.js.
   - `src/main.js`: bản khởi động cũ, **không còn được tải** (không file nào import nó).
@@ -33,7 +39,7 @@
 ## Quy ước bắt buộc
 
 - **Cache-busting thủ công.** Sửa một file JS thì tăng số `?v=` ở nơi import nó:
-  `startup.js` giữ `?v=` của `prototype.js`, `supabase-auth.js`, `certificate.js`, `advisor-crm.js`, `academic.js`;
+  `startup.js` giữ `?v=` của `prototype.js`, `supabase-auth.js`, `certificate.js`, `advisor-crm.js`, `academic.js`, `teacher.js`;
   vì `startup.js` vừa đổi nên tăng luôn `?v=` của `startup.js` trong `index.html`.
   Sửa CSS thì tăng `?v=` của `app.bundle.css` trong `index.html`.
 - **CSS:** sửa file CSS nguồn, rồi chạy `sh public/app/build-css.sh` để tạo lại `app.bundle.css`.
@@ -53,7 +59,7 @@
 
 - Node.js 22: `~/.local/node-v22.24.0-darwin-arm64/bin` (đã có trong `~/.zprofile`; shell không phải login thì thêm vào PATH).
 - Test JS: `node --test tests/<file>.mjs` (không cần cài gói). Danh sách CI chạy nằm trong `.github/workflows/pages.yml`.
-  `rendered-html.test.mjs` đọc thẳng mã nguồn; còn 4 test hỏng từ trước nên chưa nằm trong CI.
+  `rendered-html.test.mjs` đọc thẳng mã nguồn (qua `tests/app-source.mjs`, gộp prototype.js và teacher.js); còn 4 test hỏng từ trước nên chưa nằm trong CI.
 - **Test database:** `npm ci --prefix tests/db` rồi `node --test tests/db/rls.test.mjs`. Chạy toàn bộ migration trong PGlite
   (Postgres trong Node, dưới 1 giây) và kiểm tra RLS + hàm SQL. Thêm migration mới thì thêm test vào đây;
   Supabase (auth, storage, role) được giả lập trong `tests/db/supabase-harness.mjs`.

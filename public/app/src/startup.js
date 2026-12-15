@@ -87,7 +87,7 @@ try {
   window.scrollTo(0, 0);
 
   const [prototypeModule, certificateModule, authModule] = await Promise.all([
-    import('./prototype.js?v=234'),
+    import('./prototype.js?v=235'),
     import('./certificate.js?v=11'),
     import('./supabase-auth.js?v=30'),
   ]);
@@ -97,19 +97,21 @@ try {
   const authBridge = await createIpuAuthBridge();
   const authenticatedAccount = await authBridge.restoreSession?.();
   if (authenticatedAccount) renderBootLoading(authenticatedAccount.role);
-  // Code riêng của Tư vấn viên (CRM…) và Team học thuật (giáo án…) chỉ tải cho tài khoản có vai trò đó, hoặc khi chạy
-  // demo (không có Supabase, đổi vai trò ngay trong trang). Đăng nhập thật luôn tải lại trang,
+  // Code riêng của Tư vấn viên (CRM…), Team học thuật (giáo án…) và Giáo viên (chấm bài…) chỉ tải cho tài khoản có vai trò
+  // đó, hoặc khi chạy demo (không có Supabase, đổi vai trò ngay trong trang). Đăng nhập thật luôn tải lại trang,
   // nên học viên ở màn hình đăng nhập không phải tải các file này.
   const accountRoles = authenticatedAccount?.roles?.length ? authenticatedAccount.roles : [authenticatedAccount?.role];
   const needsAdvisor = !authBridge?.enabled || accountRoles.includes('advisor');
   const needsAcademic = !authBridge?.enabled || accountRoles.includes('academic');
-  const [liveDomainData, advisorModule, academicModule] = await Promise.all([
+  const needsTeacher = !authBridge?.enabled || accountRoles.includes('teacher');
+  const [liveDomainData, advisorModule, academicModule, teacherModule] = await Promise.all([
     authenticatedAccount ? authBridge.loadDomainData?.(authenticatedAccount) : null,
     needsAdvisor ? import('./advisor-crm.js?v=3') : null,
     needsAcademic ? import('./academic.js?v=1') : null,
+    needsTeacher ? import('./teacher.js?v=1') : null,
   ]);
   stopQuoteRotation(root);
-  createPrototype(root, { drawCertificate, downloadCertificate }, authBridge, authenticatedAccount, liveDomainData, { advisor: advisorModule, academic: academicModule });
+  createPrototype(root, { drawCertificate, downloadCertificate }, authBridge, authenticatedAccount, liveDomainData, { advisor: advisorModule, academic: academicModule, teacher: teacherModule });
   root.setAttribute('aria-busy', 'false');
 
   if (authenticatedAccount) {

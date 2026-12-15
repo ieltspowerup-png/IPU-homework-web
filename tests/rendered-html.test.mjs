@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
+import { readAppSource } from "./app-source.mjs";
 
 const builtAppRoot = new URL("../public/app/", import.meta.url);
 
@@ -24,7 +25,7 @@ test("the IPU application shell references only assets that exist", async () => 
 test("student extra inbox counts submitted work by skill and colors each type", async () => {
   const appRoot = new URL("../public/app/", import.meta.url);
   const [prototype, styles] = await Promise.all([
-    readFile(new URL("src/prototype.js", appRoot), "utf8"),
+    readAppSource(),
     readFile(new URL("extra-inbox.css", appRoot), "utf8"),
   ]);
 
@@ -48,7 +49,7 @@ test("student extra inbox counts submitted work by skill and colors each type", 
 });
 
 test("student submission history uses inline hold-to-confirm without a confirmation popup", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
   const styles = await readFile(new URL("../public/app/operations.css", import.meta.url), "utf8");
   const results = prototype.slice(prototype.indexOf("results = function()"));
   const submissionsSection = results.slice(results.indexOf("const submissionsSection="), results.indexOf("return `<div class=\"student-result-columns\">"));
@@ -60,15 +61,15 @@ test("student submission history uses inline hold-to-confirm without a confirmat
 });
 
 test("teacher version picker deletes directly with hold-to-confirm", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
-  const picker = prototype.slice(prototype.indexOf("const openMarkingVersionPicker ="), prototype.indexOf("document.addEventListener('click',async event=>", prototype.indexOf("const openMarkingVersionPicker =")));
+  const prototype = await readAppSource();
+  const picker = prototype.slice(prototype.indexOf("openMarkingVersionPicker = ("), prototype.indexOf("document.addEventListener('click',async event=>", prototype.indexOf("openMarkingVersionPicker = (")));
 
   assert.match(picker, /button\('Xóa version','confirm-delete-submission-version'/);
   assert.doesNotMatch(picker, /request-delete-submission-version/);
 });
 
 test("teacher submission-time view shows one cross-session queue with earliest pending work first", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
   const viewStart = prototype.indexOf("if(view==='by-submission'){");
   const view = prototype.slice(viewStart, prototype.indexOf("if(view==='by-task')", viewStart));
 
@@ -80,7 +81,7 @@ test("teacher submission-time view shows one cross-session queue with earliest p
 });
 
 test("teacher class information omits the curriculum summary banner", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
   const wrapperStart = prototype.indexOf("const teacherClassDetailWithCurriculumPointer =");
   const wrapper = prototype.slice(wrapperStart, prototype.indexOf("const advisorClassDetailWithCurriculumPointer =", wrapperStart));
 
@@ -89,7 +90,7 @@ test("teacher class information omits the curriculum summary banner", async () =
 });
 
 test("student feedback overview keeps counts without the redundant version note", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.match(prototype, /<h1>Kết quả & feedback<\/h1><p>\$\{courseEntries\.length\} feedback bài theo khóa học · \$\{extraEntries\.length\} feedback bài nộp thêm\.<\/p>/);
   assert.doesNotMatch(prototype, /Mỗi feedback gắn đúng Version bạn đã nộp/);
@@ -98,7 +99,7 @@ test("student feedback overview keeps counts without the redundant version note"
 test("Task 2 title, prompt, and essay share the writing editor surface", async () => {
   const appRoot = new URL("../public/app/", import.meta.url);
   const [prototype, styles] = await Promise.all([
-    readFile(new URL("src/prototype.js", appRoot), "utf8"),
+    readAppSource(),
     readFile(new URL("extra-inbox.css", appRoot), "utf8"),
   ]);
 
@@ -110,7 +111,7 @@ test("Task 2 title, prompt, and essay share the writing editor surface", async (
 });
 
 test("slide completion keeps the teacher prompt locked and grades the learner answer in the Writing workspace", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.ok(prototype.includes('class="slide-answer-prompt" contenteditable="false"'));
   assert.ok(prototype.includes('id="slide-answer" lang="en" spellcheck="true"'));
@@ -123,7 +124,7 @@ test("slide completion keeps the teacher prompt locked and grades the learner an
 });
 
 test("student home shows the last class session that has already happened and opens that notebook session", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
   const styles = await readFile(new URL("../public/app/role-theme.css", import.meta.url), "utf8");
 
   assert.match(prototype, /scheduledDates=hasClass\?sessionDates\(classId\):\[\]/);
@@ -149,7 +150,7 @@ test("student home shows the last class session that has already happened and op
 test("student notebook sessions use per-task segmented rings based on the learner's submissions", async () => {
   const appRoot = new URL("../public/app/", import.meta.url);
   const [prototype, styles, sharedStyles] = await Promise.all([
-    readFile(new URL("src/prototype.js", appRoot), "utf8"),
+    readAppSource(),
     readFile(new URL("operations.css", appRoot), "utf8"),
     readFile(new URL("session-glass.css", appRoot), "utf8"),
   ]);
@@ -178,7 +179,7 @@ test("student notebook sessions use per-task segmented rings based on the learne
 test("teacher session rings separate multi-submission ticks and make the selected session obvious", async () => {
   const appRoot = new URL("../public/app/", import.meta.url);
   const [prototype, styles] = await Promise.all([
-    readFile(new URL("src/prototype.js", appRoot), "utf8"),
+    readAppSource(),
     readFile(new URL("session-glass.css", appRoot), "utf8"),
   ]);
 
@@ -188,14 +189,14 @@ test("teacher session rings separate multi-submission ticks and make the selecte
 });
 
 test("student extra submission button precedes class resources in the notebook header", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.match(prototype, /actions\.append\(extraButton\);if\(resourceButton\)actions\.append\(resourceButton\)/);
 });
 
 test("Product Guide follows the active role and tab with a feature spotlight", async () => {
   const [prototype, styles, html] = await Promise.all([
-    readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8"),
+    readAppSource(),
     readFile(new URL("../public/app/product-tour.css", import.meta.url), "utf8"),
     readFile(new URL("../public/app/index.html", import.meta.url), "utf8"),
   ]);
@@ -233,7 +234,7 @@ test("application uses a viewport frame with independent feedback and history sc
 
 test("certificate page keeps its form fixed while only the PDF preview scrolls", async () => {
   const styles = await readFile(new URL("../public/app/mobile-responsive.css", import.meta.url), "utf8");
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.match(prototype, /class="certificate-workspace"[\s\S]*?class="certificate-form card"[\s\S]*?class="certificate-preview card"/);
   assert.match(styles, /\.page:has\(\.certificate-workspace\)\s*\{[^}]*overflow:\s*hidden/);
@@ -263,7 +264,7 @@ test("teacher student directory keeps search filters fixed and scrolls only resu
   const [styles, html, prototype] = await Promise.all([
     readFile(new URL("mobile-responsive.css", appRoot), "utf8"),
     readFile(new URL("index.html", appRoot), "utf8"),
-    readFile(new URL("src/prototype.js", appRoot), "utf8"),
+    readAppSource(),
   ]);
 
   assert.match(prototype, /class="teacher-student-filters"[\s\S]*?class="teacher-student-directory" id="student-results"/);
@@ -284,7 +285,7 @@ test("teacher marking page uses the viewport without scrolling the whole page", 
 });
 
 test("teacher feedback deletion uses normal delete and preserves the distinct red teacher font", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
   const styles = await readFile(new URL("../public/app/operations.css", import.meta.url), "utf8");
 
   assert.doesNotMatch(prototype, /markTeacherEssayRangeDeleted|teacherEssayDeletionRange|teacherDeletionInputTypes|data-teacher-deletion/);
@@ -298,7 +299,7 @@ test("teacher feedback deletion uses normal delete and preserves the distinct re
 });
 
 test("typing over selected student text replaces it with teacher-authored feedback", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.match(prototype, /teacherReplacementInputTypes=new Set\(\['insertText','insertReplacementText'\]\)/);
   assert.match(prototype, /teacherReplacementInputTypes\.has\(event\.inputType\)[\s\S]*?insertionRange\.deleteContents\(\)[\s\S]*?insertTeacherAuthoredText\(editor,event\.data,insertionRange\)/);
@@ -306,7 +307,7 @@ test("typing over selected student text replaces it with teacher-authored feedba
 });
 
 test("teacher typing and IME input are tagged with teacher feedback styling", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.match(prototype, /markTeacherAuthoredInput=\(editor,event\)=>\{[\s\S]*?authored\.dataset\.teacherAuthored='true'[\s\S]*?insertBefore\(authored,inserted\)/);
   assert.match(prototype, /insertTeacherAuthoredText=\(editor,text,range\)=>\{[\s\S]*?authored\.dataset\.teacherAuthored='true'[\s\S]*?range\.insertNode\(authored\)/);
@@ -319,7 +320,7 @@ test("teacher typing and IME input are tagged with teacher feedback styling", as
 });
 
 test("teacher feedback undo and redo restore normal editor changes", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.match(prototype, /teacherEssayUndoStack=\[\],teacherEssayRedoStack=\[\]/);
   assert.match(prototype, /recordTeacherEssayUndo\(beforeSnapshot\)/);
@@ -332,7 +333,7 @@ test("teacher feedback undo and redo restore normal editor changes", async () =>
 });
 
 test("deleting a comment clears every highlighted fragment linked to that comment", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.match(prototype, /const wrapRange=\(range\)=>\{[\s\S]*?marker\.dataset\.commentId=id[\s\S]*?rangesToWrap=\[\.\.\.ranges\]\.sort\(compareFeedbackRanges\)\.reverse\(\);rangesToWrap\.forEach\(wrapRange\)/);
   assert.match(prototype, /if\(action\?\.dataset\.action==='delete-comment'\)[\s\S]*?querySelectorAll\(`#teacher-essay \[data-comment-id="\$\{id\}"\]`\)/);
@@ -340,7 +341,7 @@ test("deleting a comment clears every highlighted fragment linked to that commen
 
 test("comment feedback visually links the selected passage and its matching card", async () => {
   const styles = await readFile(new URL("../public/app/comment-link-visual.css", import.meta.url), "utf8");
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
   const html = await readFile(new URL("../public/app/index.html", import.meta.url), "utf8");
 
   assert.match(await readFile(new URL("../public/app/css-order.txt", import.meta.url), "utf8"), /^comment-link-visual\.css$/m);
@@ -355,7 +356,7 @@ test("comment feedback visually links the selected passage and its matching card
 });
 
 test("feedback PDF preserves highlight colors and keeps comment numbers legible in print", async () => {
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.match(prototype, /anchor\.style\.setProperty\('--pdf-comment-color',color\)/);
   assert.match(prototype, /html,body,\.pdf-comment-anchor,\.pdf-feedback-comment-marker\{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important/);
@@ -365,7 +366,7 @@ test("feedback PDF preserves highlight colors and keeps comment numbers legible 
 
 test("teacher leave class picker is a popover anchored beside the selected calendar day", async () => {
   const styles = await readFile(new URL("../public/app/leave-calendar.css", import.meta.url), "utf8");
-  const prototype = await readFile(new URL("../public/app/src/prototype.js", import.meta.url), "utf8");
+  const prototype = await readAppSource();
 
   assert.match(styles, /\.leave-calendar-picker\s*\{[^}]*position:\s*relative/);
   assert.match(styles, /\.leave-day-class-picker\s*\{[^}]*position:\s*absolute/);
