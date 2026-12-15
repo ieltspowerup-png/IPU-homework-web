@@ -427,3 +427,29 @@ test('IPU 59: the Google Drive backup tables are gone and submissions are untouc
   const { rows: [count] } = await db.query('select count(*)::int as n from public.submission_versions');
   assert.ok(count.n > 0);
 });
+
+test('IPU 60: the class teacher can mark any Google Docs submission as graded', async () => {
+  for (const kind of ['wt2', 'personal', 'ksmm', 'slides', 'writing_practice', 'final_writing']) {
+    for (const [person, method, allowed] of [
+      [ids.teacher1, 'google_docs', true],
+      [ids.teacher2, 'google_docs', false],
+      [ids.studentA, 'google_docs', false],
+      [ids.teacher1, 'ipu_editor', false],
+    ]) {
+      let versionId;
+      await asUser(db, person, async tx => {
+        const mark = tx.query(
+          `insert into public.external_submission_reviews (submission_version_id, teacher_account_id) values ($1, $2) returning 1 as ok`,
+          [versionId, person]);
+        if (allowed) assert.equal((await mark).rows.length, 1, kind);
+        else await assert.rejects(mark, /row-level security/, `${kind} ${method}`);
+      }, async tx => {
+        await tx.query(`update public.class_tasks set task_kind = $1 where task_code = 'k1-wt1'`, [kind]);
+        const { rows: [version] } = await tx.query(
+          `update public.submission_versions set metadata = jsonb_build_object('submissionMethod', $1::text)
+           where submission_id = $2 returning id`, [method, submissionA]);
+        versionId = version.id;
+      });
+    }
+  }
+});
