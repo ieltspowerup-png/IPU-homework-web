@@ -439,14 +439,14 @@ export async function createIpuAuthBridge() {
       // an empty collection rather than breaking the whole snapshot.
       const readClassTasks = () => readRowsIncrementally(client, 'class_tasks', taskRowCaches.class_tasks).catch(() => []);
       const readDeferred = (table, columns = '*') => read(table, columns);
-      const [curricula, revisions, sessions, curriculumTasks, classes, enrollments, students, classTasks, submissions, versions, feedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents, shares, certificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, speakingFeedbackAudio, externalSubmissionReviews, classTaskProgressOverrides] = await Promise.all([
+      const [curricula, revisions, sessions, curriculumTasks, classes, enrollments, students, classTasks, submissions, versions, feedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents, shares, certificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, externalSubmissionReviews, classTaskProgressOverrides] = await Promise.all([
         readCurriculumData('curricula'), readCurriculumData('curriculum_revisions'), readCurriculumData('curriculum_sessions'), readCurriculumTasks(),
         classesRead, read('enrollments'), read('students'), readClassTasks(), read('submissions'),
         read('submission_versions'), read('feedback'), read('feedback_comments'), read('feedback_focus_criteria'),
         readDeferred('course_scores'), readDeferred('real_exam_attempts'), read('class_calendar_entries'), readDeferred('student_crm'),
         readDeferred('fee_payments'), readDeferred('teacher_document_folders'), readDeferred('teacher_documents'), read('class_resource_shares'),
         readDeferred('certificate_templates'), read('curriculum_deadline_rules'), readDeferred('student_exam_plans'), readDeferred('teacher_student_handover_notes'),
-        readDeferred('student_class_history'), readDeferred('teacher_class_history'), readDeferred('exam_assignments'), readDeferred('exam_papers'), readDeferred('student_certificate_preferences'), readDeferred('task_type_catalog'), readDeferred('teacher_feedback_templates'), readDeferred('teacher_feedback_drafts'), readDeferred('speaking_feedback_audio'), read('external_submission_reviews'), read('class_task_progress_overrides'),
+        readDeferred('student_class_history'), readDeferred('teacher_class_history'), readDeferred('exam_assignments'), readDeferred('exam_papers'), readDeferred('student_certificate_preferences'), readDeferred('task_type_catalog'), readDeferred('teacher_feedback_templates'), readDeferred('teacher_feedback_drafts'), read('external_submission_reviews'), read('class_task_progress_overrides'),
       ]);
       // Keep the task tables on this device for the next visit (only when they changed).
       if (account?.id) {
@@ -475,7 +475,6 @@ export async function createIpuAuthBridge() {
           .map(image => image.getAttribute('data-ipu-storage-path')).filter(Boolean);
       };
       const pathsByBucket = {
-        'ipu-speaking-feedback': speakingFeedbackAudio.map(item => item.storage_path),
         'ipu-teacher-documents': documents.map(item => item.storage_path),
         'ipu-curriculum-assets': [
           ...[...curriculumTasks, ...classTasks].map(task => storagePath(task?.prompt_image_path, 'ipu-curriculum-assets')),
@@ -492,9 +491,6 @@ export async function createIpuAuthBridge() {
       const signedUrlsByBucket = Object.fromEntries(await Promise.all(Object.entries(pathsByBucket).map(async ([bucket, paths]) => [
         bucket, await createSignedUrlMap(client.storage, bucket, paths, 3600, signedStorageUrlCache),
       ])));
-      const signedSpeakingFeedbackAudio = speakingFeedbackAudio.map(item => ({
-        ...item, signed_url: signedUrlsByBucket['ipu-speaking-feedback'].get(item.storage_path) || null,
-      }));
       const signedDocuments = documents.map(document => ({
         ...document, signed_url: signedUrlsByBucket['ipu-teacher-documents'].get(document.storage_path) || null,
       }));
@@ -553,7 +549,7 @@ export async function createIpuAuthBridge() {
         front_signed_url: signedUrlsByBucket['ipu-certificate-templates'].get(template.front_storage_path) || null,
         back_signed_url: signedUrlsByBucket['ipu-certificate-templates'].get(template.back_storage_path) || null,
       }));
-      return { curricula, revisions, sessions, curriculumTasks:signedCurriculumTasks, classes, enrollments, students, classTasks:signedClassTasks, submissions:signedSubmissions, versions:signedInlineVersions, feedback:signedFeedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents:signedDocuments, shares, certificates:signedCertificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, speakingFeedbackAudio:signedSpeakingFeedbackAudio, externalSubmissionReviews, classTaskProgressOverrides };
+      return { curricula, revisions, sessions, curriculumTasks:signedCurriculumTasks, classes, enrollments, students, classTasks:signedClassTasks, submissions:signedSubmissions, versions:signedInlineVersions, feedback:signedFeedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents:signedDocuments, shares, certificates:signedCertificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, externalSubmissionReviews, classTaskProgressOverrides };
     };
     // Cache the learner's student id per signed-in user: autosave runs every
     // 15 s and previously asked the Auth server and the students table each time.
@@ -838,32 +834,6 @@ export async function createIpuAuthBridge() {
         if (error) throw new Error(error.message || 'Không thể lưu trạng thái bài tập. Hãy kiểm tra migration SQL 047 đã được chạy chưa.');
         return data;
       },
-      async uploadSpeakingFeedbackAudio({ file, onProgress = progress => window.ipuUpdateProgress?.(progress * 0.8) }) {
-        const { data:{ user } } = await client.auth.getUser();
-        const { data:{ session } } = await client.auth.getSession();
-        if (!user||!session?.access_token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-        const path = `${user.id}/${crypto.randomUUID()}.webm`;
-        const objectPath=path.split('/').map(encodeURIComponent).join('/');
-        return new Promise((resolve,reject)=>{
-          const request=new XMLHttpRequest();
-          request.open('POST',`${config.url.replace(/\/$/,'')}/storage/v1/object/ipu-speaking-feedback/${objectPath}`);
-          request.setRequestHeader('apikey',config.publishableKey);
-          request.setRequestHeader('Authorization',`Bearer ${session.access_token}`);
-          request.setRequestHeader('Content-Type',file.type||'audio/webm');
-          request.setRequestHeader('x-upsert','false');
-          request.upload.addEventListener('progress',event=>{
-            if(event.lengthComputable&&event.total>0)onProgress?.(Math.min(1,event.loaded/event.total));
-          });
-          request.addEventListener('load',()=>{
-            if(request.status>=200&&request.status<300){onProgress?.(1);window.ipuBeginFinalizingProgress?.();resolve(path);return;}
-            let payload={};try{payload=JSON.parse(request.responseText||'{}');}catch{}
-            reject(new Error(payload.message||payload.error||'Không thể tải audio feedback lên IPU.'));
-          });
-          request.addEventListener('error',()=>reject(new Error('Mất kết nối khi tải audio feedback lên IPU.')));
-          request.addEventListener('abort',()=>reject(new Error('Đã hủy tải audio feedback lên IPU.')));
-          request.send(file);
-        });
-      },
       async saveTeacherFeedbackDraft({ submissionVersionId, contentHtml = '', criteria = [], comments = [] }) {
         const { data: { user } } = await client.auth.getUser();
         if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
@@ -894,7 +864,7 @@ export async function createIpuAuthBridge() {
         if (error) throw new Error(error.message || 'Không thể xóa Version bài nộp.');
         return data;
       },
-      async publishFeedback({ classTaskId, studentId, submissionVersionId = null, contentHtml, criteria = [], comments = [], audioStoragePath = null, audioDurationSeconds = null }) {
+      async publishFeedback({ classTaskId, studentId, submissionVersionId = null, contentHtml, criteria = [], comments = [] }) {
         const submission = await this.lockSubmissionForMarking({ classTaskId, studentId });
         const { data: { user } } = await client.auth.getUser();
         let versionQuery = client.from('submission_versions').select('id, version_number, submission_id')
@@ -919,10 +889,6 @@ export async function createIpuAuthBridge() {
         if (removeCriteriaError || removeCommentsError) throw new Error('Không thể thay thế feedback cũ.');
         if (criteriaRows.length) { const { error: criteriaError } = await client.from('feedback_focus_criteria').insert(criteriaRows); if (criteriaError) throw new Error(criteriaError.message || 'Không thể lưu tiêu chí feedback.'); }
         if (commentRows.length) { const { error: commentError } = await client.from('feedback_comments').insert(commentRows); if (commentError) throw new Error(commentError.message || 'Không thể lưu comment feedback.'); }
-        if (audioStoragePath) {
-          const { error:audioError } = await client.from('speaking_feedback_audio').upsert({ feedback_id:feedback.id, storage_path:audioStoragePath, mime_type:'audio/webm', duration_seconds:audioDurationSeconds }, { onConflict:'feedback_id' });
-          if (audioError) throw new Error(audioError.message || 'Không thể gắn audio vào feedback.');
-        }
         try { await this.deleteTeacherFeedbackDraft({ submissionVersionId: selectedVersion.id }); }
         catch (draftError) { console.warn('Đã xuất bản feedback nhưng chưa xóa được bản nháp cũ.', draftError); }
         return { feedback, submission, version: selectedVersion, criteria: criteriaRows.map(row => row.criterion), comments: commentRows };

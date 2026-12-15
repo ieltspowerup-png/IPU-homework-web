@@ -22,3 +22,8 @@ test("student writing and teacher comments retain their fixed contrasting fonts"
   assert.match(styles, /\.inline-comment[^{}]*\{[^{}]*font-family:\s*Arial,[^;]*!important/i);
   assert.match(prototype, /teacherFeedbackStyle\s*=\s*\{font:'Arial'/);
 });
+
+test("speaking feedback has no audio recorder and can be published without focus criteria", () => {
+  assert.doesNotMatch(prototype, /MediaRecorder|getUserMedia|record-audio|uploadSpeakingFeedbackAudio/);
+  assert.match(prototype, /if\(document\.querySelector\('\[data-action="criterion"\]'\)&&!state\.selectedCriteria\.length\)/);
+});
