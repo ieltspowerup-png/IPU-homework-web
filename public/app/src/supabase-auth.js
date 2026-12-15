@@ -349,6 +349,10 @@ export async function createIpuAuthBridge() {
           Authorization: `Bearer ${session.access_token}`,
           ...(options.headers || {}),
         },
+      }).catch(() => {
+        // fetch only rejects when no readable response arrives: offline, or the Edge
+        // Function's allowed origin does not include this site (CORS).
+        throw new Error('Không kết nối được tới máy chủ quản lý tài khoản. Hãy kiểm tra mạng; nếu mạng vẫn ổn, Edge Function ipu-admin-staff có thể chưa cho phép địa chỉ web này.');
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Không thể cập nhật tài khoản.');
