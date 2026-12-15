@@ -7,7 +7,7 @@ Giao diện là JavaScript thuần chạy trên GitHub Pages; dữ liệu, đăn
 
 - `public/app/` — toàn bộ ứng dụng (xem `CLAUDE.md` để biết từng file làm gì).
 - `supabase/migrations/` — migration database theo thứ tự; chạy tay trong Supabase SQL Editor, xem `supabase/QUERY_INDEX.md`.
-- `supabase/functions/` — Edge Function (đăng nhập bằng số điện thoại, Google Drive, kiểm tra quyền Google Docs…).
+- `supabase/functions/` — Edge Function (đăng nhập bằng số điện thoại, kiểm tra quyền Google Docs…).
 - `supabase/seeds/`, `supabase/templates/` — SQL mẫu/thiết lập, không chứa khoá thật.
 - `tests/` — test chạy bằng `node --test`; `tests/db/` chạy toàn bộ migration trong PGlite.
 - `docs/SPEC.md` — đặc tả nghiệp vụ và các quyết định đã chốt.
@@ -42,6 +42,6 @@ Thiết lập một lần:
 1. Settings > Pages > Source: **GitHub Actions**.
 2. Settings > Secrets and variables > Actions > tab **Variables**: thêm `SUPABASE_URL` và `SUPABASE_PUBLISHABLE_KEY` (khoá publishable, không phải service-role).
 3. Địa chỉ web: `https://ieltspowerup-png.github.io/IPU-homework-web/app/`.
-4. Supabase: Authentication > URL Configuration, đặt Site URL và thêm Redirect URL theo địa chỉ trên; hàm `ipu-google-drive` cần biến `IPU_SITE_ORIGIN=https://ieltspowerup-png.github.io/IPU-homework-web/` và được deploy lại.
+4. Supabase: Authentication > URL Configuration, đặt Site URL và thêm Redirect URL theo địa chỉ trên.
 
 `public/app/auth-config.json` được workflow tạo lúc build, không commit vào repo.
