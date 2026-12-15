@@ -119,3 +119,11 @@ test("prototype.js delegates every status decision to submission-status.js", asy
   assert.doesNotMatch(prototype, /anotherDone\?'not_applicable':own/);
   assert.doesNotMatch(prototype, /new Date\(latest\.submittedAt\)<=dueFor/);
 });
+
+test('a new version after feedback waits for grading again', async () => {
+  const { awaitingRegrade } = await import('../public/app/src/submission-status.js');
+  assert.equal(awaitingRegrade({ latestVersionId: 'v2', gradedVersionIds: ['v1'] }), true);
+  assert.equal(awaitingRegrade({ latestVersionId: 'v2', gradedVersionIds: ['v1', 'v2'] }), false);
+  assert.equal(awaitingRegrade({ latestVersionId: 'v1', gradedVersionIds: [] }), false);
+  assert.equal(awaitingRegrade({ latestVersionId: undefined, gradedVersionIds: ['v1'] }), false);
+});

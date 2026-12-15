@@ -98,3 +98,11 @@ export function commitmentUnitStatus(statuses) {
   if (statuses.includes('late')) return 'late';
   return statuses.every(status => status === 'not_applicable') ? 'not_applicable' : 'missing';
 }
+
+/**
+ * True when a learner handed in a new version after the teacher graded an
+ * earlier one: some version has feedback, but the latest does not.
+ */
+export function awaitingRegrade({ latestVersionId, gradedVersionIds = [] }) {
+  return Boolean(latestVersionId) && gradedVersionIds.length > 0 && !gradedVersionIds.includes(latestVersionId);
+}
