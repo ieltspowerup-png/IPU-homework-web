@@ -1,4 +1,4 @@
-import { ownSubmissionStatus, taskStatus, groupCommitmentUnits, commitmentUnitStatus, choiceGroupIdOf } from './submission-status.js?v=1';
+import { ownSubmissionStatus, taskStatus, groupCommitmentUnits, commitmentUnitStatus, choiceGroupIdOf, awaitingRegrade } from './submission-status.js?v=2';
 import { ensureGoogleDocShared } from './google-docs-access.js?v=1';
 const now = new Date('2026-07-28T09:00:00+07:00');
 const roleMeta = {
@@ -1339,7 +1339,9 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if(typeof taskOrId==='object') return taskOrId;
     return [...classCurriculumTasks(classId),...(database.studentExtraTasks||[])].find(task=>task.classId===classId&&(task.id===taskOrId||task.remoteTaskId===taskOrId||task.classTaskId===taskOrId)) || taskOrId;
   };
-  const markingStatusFor = (studentId,taskId,classId=state.params.classId||defaultClassId) => {
+  // `anyVersion` answers "has the teacher ever published feedback here?", so a
+  // learner keeps seeing earlier feedback while a new version waits for grading.
+  const markingStatusFor = (studentId,taskId,classId=state.params.classId||defaultClassId,{anyVersion=false}={}) => {
     const task=taskForMarkingStatus(classId,taskId);
     const taskRecord=database.submissions?.[studentId]||{},taskKey=typeof task==='object'?classTaskIdFor(classId,task):task;
     const progressOverride=database.classTaskProgressOverrides?.[`${studentId}:${taskKey}`];
@@ -1351,6 +1353,12 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       return review?{publishedAt:review.reviewed_at,teacherId:review.teacher_account_id,external:true,versionId:latestVersion.id}:null;
     }
     const key=submissionKeyFor(studentId,classId,task);
+    // A new Speaking video handed in after feedback goes back to the queue,
+    // the same way a new Google Docs version does above.
+    if(!anyVersion&&task?.type==='speaking'){
+      const gradedVersionIds=Object.keys(database.feedbackByVersion||{}).filter(item=>item.startsWith(`${key}:`)).map(item=>item.slice(key.length+1));
+      if(awaitingRegrade({latestVersionId:latestVersion?.id,gradedVersionIds}))return null;
+    }
     const saved=database.markingStatuses?.[key] || database.markingStatuses?.[`${studentId}:${typeof taskId==='object'?taskId.id:taskId}`];
     if(saved) return saved;
     // The version-level feedback store is the source of truth.  This fallback
@@ -1868,7 +1876,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
         const status=submissionStatusFor(studentId,task,classId),dueAt=dueFor(task,classId),hours=(new Date(dueAt)-Date.now())/36e5;
         if(status==='missing'&&hours>0&&hours<=48)items.push({id:notificationTaskId(classId,studentId,task.id,'due'),group:'deadline',tone:'urgent',icon:'<i class=ic-clock></i>',title:`Sắp đến hạn · ${task.title}`,detail:`Còn ${hours<=24?'chưa đầy 24 giờ':'48 giờ'} để nộp`,time:dueAt,action:'open-task',taskId:task.id});
         if(status==='missing'&&hours<=0)items.push({id:notificationTaskId(classId,studentId,task.id,'overdue'),group:'overdue',tone:'critical',icon:'!',title:`Đã quá hạn · ${task.title}`,detail:'Bạn vẫn có thể mở bài để xem yêu cầu.',time:dueAt,action:'open-task',taskId:task.id,once:true});
-        const marked=markingStatusFor(studentId,task.id,classId);if(marked?.publishedAt)items.push(marked.external?{id:notificationTaskId(classId,studentId,task.id,'external-review'),group:'feedback',tone:'positive',icon:'<i class=ic-check></i>',title:`Đã chấm trên Google Docs · ${task.title}`,detail:'Giáo viên đã cập nhật trạng thái chấm bài.',time:marked.publishedAt,action:'open-task',taskId:task.id,classId}:{id:notificationTaskId(classId,studentId,task.id,'feedback'),group:'feedback',tone:'positive',icon:'<i class=ic-check></i>',title:`Feedback đã sẵn sàng · ${task.title}`,detail:'Giáo viên đã phát hành nhận xét cho bạn.',time:marked.publishedAt,action:'open-feedback',taskId:task.id,classId});
+        const marked=markingStatusFor(studentId,task.id,classId,{anyVersion:true});if(marked?.publishedAt)items.push(marked.external?{id:notificationTaskId(classId,studentId,task.id,'external-review'),group:'feedback',tone:'positive',icon:'<i class=ic-check></i>',title:`Đã chấm trên Google Docs · ${task.title}`,detail:'Giáo viên đã cập nhật trạng thái chấm bài.',time:marked.publishedAt,action:'open-task',taskId:task.id,classId}:{id:notificationTaskId(classId,studentId,task.id,'feedback'),group:'feedback',tone:'positive',icon:'<i class=ic-check></i>',title:`Feedback đã sẵn sàng · ${task.title}`,detail:'Giáo viên đã phát hành nhận xét cho bạn.',time:marked.publishedAt,action:'open-feedback',taskId:task.id,classId});
       });
       return items.sort((left,right)=>String(right.time).localeCompare(String(left.time)));
     }
@@ -2625,7 +2633,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const candidates=[...classCurriculumTasks(classId),...studentExtras]
       .filter(task=>task.type===type&&!task.archived)
       .map(task=>{
-        const marking=markingStatusFor(studentId,task,classId);
+        const marking=markingStatusFor(studentId,task,classId,{anyVersion:true});
         return {task,feedback:marking?feedbackFor(studentId,task,classId):null,publishedAt:marking?.publishedAt||''};
       })
       .filter(item=>item.feedback?.criteria?.length)
@@ -3030,7 +3038,9 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     // marking workflow.  It remains correct even if a later source supplies
     // a string session number or returns class_tasks in a different order.
     return [...classCurriculumTasks(classId),...(database.studentExtraTasks||[]).filter(task=>task.classId===classId)]
-      .filter(task=>needsTeacherMarking(task)&&!task.pathwayOnly)
+      // Learning-path work is graded like any other, but only appears in classes
+      // that have learning-path learners.
+      .filter(task=>needsTeacherMarking(task)&&(!task.pathwayOnly||rosterForClass(classId).some(student=>enrollmentCategory(student.id,classId)==='learning_path')))
       .sort((left,right)=>Number(left.session)-Number(right.session)||String(left.title||'').localeCompare(String(right.title||'')));
   };
   const classHasPendingMarking = classId => {
@@ -3041,6 +3051,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       &&!markingStatusFor(student.id,task.id,classId)));
   };
   const markingTargetButton = (classId,task,student) => {
+    if(task.pathwayOnly&&enrollmentCategory(student.id,classId)!=='learning_path')return '';
     const submission=submissionStatusFor(student.id,task,classId),marked=Boolean(markingStatusFor(student.id,task.id,classId));
     const stateName=marked?'marked':(['submitted','late'].includes(submission)?'pending':'disabled');
     const specialAttention=Boolean(studentProfile(student.id).needsSpecialAttention)&&stateName!=='disabled';
@@ -3137,6 +3148,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   window.addEventListener('resize',()=>requestAnimationFrame(syncTeacherClassToggleLens),{passive:true});
   const markingTaskTile = (classId,task,student) => {
     if(task.source==='student_extra'&&task.ownerStudentId!==student.id)return '';
+    if(task.pathwayOnly&&enrollmentCategory(student.id,classId)!=='learning_path')return '';
     const submission=submissionStatusFor(student.id,task,classId),marked=Boolean(markingStatusFor(student.id,task.id,classId));
     const stateName=marked?'marked':(['submitted','late'].includes(submission)?'pending':'disabled');
     const specialAttention=Boolean(studentProfile(student.id).needsSpecialAttention)&&stateName!=='disabled';
@@ -4391,7 +4403,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     .filter(task=>needsTeacherMarking(task))
     .filter(task=>['submitted','late'].includes(submissionStatusFor(studentId,task,classId)));
   let feedbackReadonlyView = task => {
-    const studentId=state.params.studentId||currentStudentId(),classId=state.params.classId||currentStudentClassId(),student=database.students?.[studentId]||(!supabaseOnly&&allDemoStudents.find(item=>item.id===studentId))||{name:'Học viên'},feedback=feedbackFor(studentId,task.id,classId),marked=markingStatusFor(studentId,task.id,classId),isSpeaking=task.type==='speaking';
+    const studentId=state.params.studentId||currentStudentId(),classId=state.params.classId||currentStudentClassId(),student=database.students?.[studentId]||(!supabaseOnly&&allDemoStudents.find(item=>item.id===studentId))||{name:'Học viên'},feedback=feedbackFor(studentId,task.id,classId),marked=markingStatusFor(studentId,task.id,classId,{anyVersion:true}),isSpeaking=task.type==='speaking';
     const latestSubmission=(database.submissions?.[studentId]?.versions?.[classTaskIdFor(classId,task)]||[]).slice().sort((a,b)=>Number(b.version)-Number(a.version))[0];
     if(latestSubmission?.metadata?.submissionMethod==='google_docs')return `<section class="external-docs-marking"><p class="eyebrow">KẾT QUẢ / WRITING</p><h1>${escape(task.title)}</h1><p>${marked?.external?'Giáo viên đã đánh dấu bài được chấm trên Google Docs.':'Bài được nộp bằng link Google Docs.'} IPU không lưu feedback cho hình thức nộp này.</p>${latestSubmission.submittedLinkUrl?`<a class="btn primary" href="${escape(latestSubmission.submittedLinkUrl)}" target="_blank" rel="noopener">Mở bài trên Google Docs <i class=ic-ext></i></a>`:''}</section>`;
     if(!feedback||!marked)return `<section class="card"><h2>Feedback chưa sẵn sàng</h2><p>Giáo viên chưa xuất bản feedback cho bài này.</p></section>`;
@@ -6182,7 +6194,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     });
     const urgent=classTasks.find(task=>!['submitted','late','not_applicable'].includes(submissionStatusFor(studentId,task,classId)));
     const dashboardFeedbackTasks=[...classTasks,...(database.studentExtraTasks||[]).filter(task=>task.classId===classId&&task.ownerStudentId===studentId)];
-    const latestFeedback=dashboardFeedbackTasks.map(task=>({task,feedback:feedbackFor(studentId,task,classId),marked:markingStatusFor(studentId,task,classId)})).filter(item=>item.marked&&item.feedback).sort((a,b)=>String(b.marked.publishedAt||b.feedback.publishedAt||'').localeCompare(String(a.marked.publishedAt||a.feedback.publishedAt||'')))[0];
+    const latestFeedback=dashboardFeedbackTasks.map(task=>({task,feedback:feedbackFor(studentId,task,classId),marked:markingStatusFor(studentId,task,classId,{anyVersion:true})})).filter(item=>item.marked&&item.feedback).sort((a,b)=>String(b.marked.publishedAt||b.feedback.publishedAt||'').localeCompare(String(a.marked.publishedAt||a.feedback.publishedAt||'')))[0];
     const progressCards=`<section class="dashboard-progress-section"><h2>Tiến độ của bạn</h2><p class="dashboard-progress-note">Tiến độ dựa trên loại task Team Aca cấu hình theo dõi; một số dạng bài có điều kiện tính riêng.</p><div class="three">${summaries.map(item=>`<article class="progress-card progress-card--sessions"><aside class="progress-card__summary">${badge(item.type)}<small>SỐ BÀI ĐÚNG HẠN</small><strong><span>${item.completed}</span><i>/ ${item.total} bài</i></strong></aside><span class="progress-card__divider" aria-hidden="true"></span><nav class="progress-card__sessions" aria-label="Chọn buổi ${escape(item.label)}">${item.sessions.length?item.sessions.map(session=>`<button type="button" class="dashboard-session-button is-${session.tone}" data-action="open-dashboard-notebook-session" data-session="${session.session}" title="Buổi ${session.session}: ${session.done}/${session.total} bài nộp đúng hạn${session.late?`, ${session.late} bài nộp muộn`:''}" aria-label="Mở Sổ tay bài tập tại Buổi ${session.session}, đã nộp đúng hạn ${session.done} trên ${session.total} bài${session.late?`, ${session.late} bài nộp muộn`:''}">B${session.session}</button>`).join(''):'<span class="dashboard-session-empty">Chưa có buổi có bài</span>'}</nav></article>`).join('')}</div></section>`;
     const actionCards=!classId
       ? `<section class="card empty-live-dashboard"><h2>Chưa có lớp học</h2><p>Hồ sơ của bạn chưa được xếp vào lớp nào. Khi Tư vấn phân lớp, giáo án và bài tập sẽ tự hiển thị tại đây.</p></section>`
@@ -6614,7 +6626,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const commentText=value=>{const holder=document.createElement('div');holder.innerHTML=String(value||'');return (holder.innerText||holder.textContent||'').trim();};
     const commentList=feedbackComments.map(item=>`<article class="comment"${item._anchorId?` data-comment-id="${escape(item._anchorId)}"`:''}>${item._noteNumber?`<span class="comment-number">${item._noteNumber}</span>`:''}<b>${escape(item.author_name||feedbackTeacherName)}</b><p>${escape(commentText(item.comment_text||item.text)).replace(/\n/g,'<br>')}</p></article>`).join('')||'<p class="muted">Giáo viên đã chỉnh trực tiếp trên bài.</p>';
     const className=database.classes.find(item=>item.id===classId)?.name||classId;
-    const publishedAt=feedback.publishedAt||markingStatusFor(studentId,task,classId)?.publishedAt||'';
+    const publishedAt=feedback.publishedAt||markingStatusFor(studentId,task,classId,{anyVersion:true})?.publishedAt||'';
     const exportedAt=new Date().toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
     const logoUrl='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(IPU_LOGO_SVG);
     printWindow.document.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>IPU Feedback · ${escape(task.title)} · Version ${version.version}</title><style>@page{size:A4 portrait;margin:14mm 12mm 18mm}*{box-sizing:border-box}body{margin:0;color:#182b49;font:10.5pt/1.58 Arial,sans-serif}.pdf-block{border:1px solid #d6e3ee;border-radius:10px;background:#fff;break-inside:avoid}.document-head{display:grid;grid-template-columns:96px 1fr;gap:16px;align-items:center;padding:15px 17px;margin-bottom:12px;border-top:3px solid #ff4b0b}.logo{display:block;max-width:88px;max-height:44px;object-fit:contain}.eyebrow{margin:0 0 4px;color:#ff4b0b;font-size:8.5pt;font-weight:800;letter-spacing:.08em}.document-head h1{margin:0;font-size:19pt;line-height:1.2}.metadata{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 14px;margin-top:10px;color:#60738e;font-size:8.5pt}.metadata b{display:block;color:#263e5b;font-size:7.5pt;text-transform:uppercase;letter-spacing:.04em}.task-block{display:grid;grid-template-columns:minmax(0,1fr) 175px;gap:14px;padding:13px;margin-bottom:12px}.block-title{margin:0 0 8px;color:#0759a2;font-size:10pt}.prompt-copy{color:#344b67}.prompt-image{display:block;max-width:100%;max-height:115mm;margin:0 auto 9px;object-fit:contain}.criteria-box{padding:11px;border-radius:8px;background:#f4f9ff}.criteria-box h2{margin:0 0 8px;font-size:10pt}.chips{display:flex;flex-wrap:wrap;gap:5px}.chip{padding:4px 7px;border-radius:999px;background:#e8f3ff;color:#0759a2;font-size:8pt;font-weight:700}.feedback-layout{display:grid;grid-template-columns:minmax(0,69%) minmax(0,31%);gap:12px;align-items:start}.feedback-layout--rubric{grid-template-columns:minmax(0,1fr)}.feedback-layout--rubric .comments{break-before:page}.review,.comments{padding:14px}.review-label{margin:0 0 12px;color:#60738e;font-size:8pt;font-weight:800;letter-spacing:.05em}.review blockquote{margin:12px 0;padding:10px 14px;border-left:4px solid #0759a2;border-radius:0 8px 8px 0;background:#f0f6ff}.review mark{background:#fff3a8}.review .feedback-comment-marker{display:inline-grid;place-items:center;min-width:5mm;height:5mm;margin-left:1mm;border-radius:50%;background:#0759a2;color:#fff;font:800 7pt/1 Arial,sans-serif;text-decoration:none;vertical-align:super;break-inside:avoid}.review table{width:100%!important;max-width:100%!important;min-width:0!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8pt;line-height:1.38}.review th,.review td{min-width:0!important;border:1.2px solid #58708d!important;padding:5px 6px!important;vertical-align:top!important;overflow-wrap:anywhere!important}.review .ipu-wt2-rubric-axis{width:11%!important;text-align:center!important;font-size:7.5pt!important}.review .ipu-wt2-rubric-table td:nth-child(2){width:59%!important}.review .ipu-wt2-rubric-table td:nth-child(3){width:30%!important}.review .ipu-wt2-rubric-table p{margin:0 0 5px!important}.review .ipu-wt2-rubric-table ul{margin:0 0 6px 12px!important;padding-left:8px!important}.review .ipu-doc-dropdown{display:inline-block;max-width:100%;border-radius:999px;background:#d8f0bc;color:#08754e}.review .ipu-doc-dropdown__select{max-width:100%;border:0;background:transparent;color:inherit;font:700 7.5pt Arial,sans-serif;padding:2px 5px}.review .ipu-doc-dropdown__edit{display:none!important}.marker{margin-left:3px;color:#0759a2;font-size:8pt;font-weight:800}.comments h2{margin:0 0 11px;font-size:12pt}.comment{break-inside:avoid;padding:0 0 10px;margin:0 0 10px;border-bottom:1px solid #d6e3ee}.comment-number{display:inline-grid;place-items:center;min-width:5mm;height:5mm;margin-right:6px;border-radius:50%;background:#0759a2;color:#fff;font:800 7pt/1 Arial,sans-serif;vertical-align:middle}.comment:last-child{border-bottom:0}.comment p{margin:5px 0 0}.muted{color:#71839a}.pdf-footer{margin-top:10mm;padding-top:3mm;border-top:1px solid #d6e3ee;color:#70829a;font-size:8pt;text-align:center;break-inside:avoid}@media print{.task-block{break-inside:avoid}.feedback-layout{gap:10px}}</style></head><body><section class="pdf-block document-head"><img class="logo" src="${escape(logoUrl)}" alt="IPU"><div><p class="eyebrow">IPU IELTS POWER UP · FEEDBACK</p><h1>${escape(task.title)}</h1><div class="metadata"><span><b>Học viên</b>${escape(student.full_name||student.name||studentId)}</span><span><b>Lớp</b>${escape(className)}</span><span><b>Version</b>Version ${version.version}</span><span><b>Nộp bài</b>${escape(versionDate(version.submittedAt))}</span><span><b>GV xuất feedback</b>${escape(publishedAt?versionDate(publishedAt):'Chưa ghi nhận')}</span><span><b>Xuất PDF</b>${escape(exportedAt)}</span></div></div></section><section class="pdf-block task-block"><div><h2 class="block-title">Đề bài</h2>${prompt}<div class="prompt-copy">${task.promptHtml||escape(task.instructions||'')}</div></div><aside class="criteria-box"><h2>Tiêu chí cần lưu ý</h2><div class="chips">${(feedback.criteria||[]).map(item=>`<span class="chip">${escape(item)}</span>`).join('')||'<span class="muted">Chưa chọn tiêu chí</span>'}</div></aside></section><main class="feedback-layout${hasRubricTable?' feedback-layout--rubric':''}"><section class="pdf-block review"><p class="review-label">BÀI VIẾT ĐÃ ĐƯỢC GIÁO VIÊN CHỈNH</p>${reviewedDocument.innerHTML}</section><aside class="pdf-block comments"><h2>Comments</h2>${commentList}</aside></main><footer class="pdf-footer">IPU IELTS Power Up · Version ${version.version}</footer></body></html>`);
