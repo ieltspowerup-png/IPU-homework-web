@@ -193,10 +193,11 @@ const button = (label, action, kind='primary', extra='') => {if(action.startsWit
 const badge = type => { const meta=skill[type]||{}; return `<span class="skill ${meta.color||'blue'}"><b>${meta.icon||'<i class=ic-columns></i>'}</b>${meta.label||String(type||'Bài tập')}</span>`; };
 
 export function createPrototype(root, certificateTools = {}, authBridge = { enabled: false }, authenticatedAccount = null, liveDomainData = null, roleModules = {}) {
-  // Code riêng của Tư vấn viên nằm ở advisor-crm.js, chỉ được tải khi cần (xem startup.js).
-  // advisorScope cho file đó đọc/ghi các biến dùng chung bên dưới (getter luôn trả giá trị mới nhất).
+  // Code riêng của Tư vấn viên nằm ở advisor-crm.js, của Team học thuật ở academic.js; chỉ được tải khi cần (xem startup.js).
+  // sharedScope cho hai file đó đọc/ghi các biến dùng chung bên dưới (getter luôn trả giá trị mới nhất).
   const advisorModule = roleModules.advisor || null;
-  const advisorScope = {
+  const academicModule = roleModules.academic || null;
+  const sharedScope = {
     get render() { return render; }, set render(value) { render = value; },
     get database() { return database; },
     get openHoldDeleteDialog() { return openHoldDeleteDialog; },
@@ -247,6 +248,33 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     get classCardCurriculumIdentity() { return classCardCurriculumIdentity; },
     get classSortSelect() { return classSortSelect; },
     get supabaseOnly() { return supabaseOnly; },
+    get curriculumLevelLogo() { return curriculumLevelLogo; },
+    get sessionNames() { return sessionNames; },
+    get roster() { return roster; },
+    get completionStats() { return completionStats; },
+    get studentScores() { return studentScores; },
+    get writingOverall() { return writingOverall; },
+    get currentCurriculum() { return currentCurriculum; },
+    get sessionName() { return sessionName; },
+    get commitmentToggle() { return commitmentToggle; },
+    get classUsesCurriculum() { return classUsesCurriculum; },
+    get isCurriculumDeployment() { return isCurriculumDeployment; },
+    get isCurrentClass() { return isCurrentClass; },
+    get revisionLabelForClass() { return revisionLabelForClass; },
+    get refreshLiveDomain() { return refreshLiveDomain; },
+    get classCurriculum() { return classCurriculum; },
+    get latestRealExam() { return latestRealExam; },
+    get roundWriting() { return roundWriting; },
+    get shortTaskTitle() { return shortTaskTitle; },
+    get submissionModeFor() { return submissionModeFor; },
+    get taskKinds() { return taskKinds; },
+    get skill() { return skill; },
+    get taskSourceVideoEmbed() { return taskSourceVideoEmbed; },
+    get taskBuilderModal() { return taskBuilderModal; },
+    get taskRolloutPayload() { return taskRolloutPayload; },
+    get date() { return date; },
+    get normalizeTaskKind() { return normalizeTaskKind; },
+    get choiceGroupIdFor() { return choiceGroupIdFor; },
   };
   const persisted = JSON.parse(localStorage.getItem('ipu-v3-state') || '{}');
   // Production IPU is deliberately server-first.  Bundled sample records may
@@ -292,7 +320,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   window.addEventListener('blur',()=>{for(const button of activeHoldButtons)cancelHold(button);});
   const openHoldDeleteDialog=(title,description,label,action,extra='')=>modal(`<section class="hold-delete-dialog"><p class="eyebrow">XÁC NHẬN XÓA</p><h2>${escape(title)}</h2><p>${escape(description)}</p><div class="modal-actions"><button type="button" class="btn outline" data-action="close-modal">Quay lại</button>${holdConfirmButton(label,action,extra)}</div></section>`);
   window.addEventListener('click',event=>{const trigger=event.target.closest?.('[data-action="delete-comment"]');if(!trigger||trigger.dataset.holdExecuted==='true')return;event.preventDefault();event.stopImmediatePropagation();const id=trigger.dataset.commentId,comment=document.querySelector(`#comment-list [data-comment-id="${CSS.escape(id)}"]`),summary=comment?.querySelector('.inline-comment')?.textContent?.trim();openHoldDeleteDialog('Xóa comment?',summary?`Comment “${summary.slice(0,100)}” sẽ bị xóa.`:'Comment này sẽ bị xóa.','Xóa comment','delete-comment',`data-comment-id="${escape(id)}"`);},true);
-  advisorModule?.installCrmTaskDeleteGuard(advisorScope);
+  advisorModule?.installCrmTaskDeleteGuard(sharedScope);
   window.addEventListener('click',async event=>{const trigger=event.target.closest?.('[data-action="delete-feedback-template"]');if(!trigger||trigger.dataset.holdExecuted==='true')return;event.preventDefault();event.stopImmediatePropagation();const template=feedbackTemplatesForCurrentTeacher().find(item=>item.id===trigger.dataset.templateId);if(template)openHoldDeleteDialog('Xóa mẫu feedback?',`Mẫu “${template.name}” sẽ bị xóa khỏi thư viện của bạn.`,'Xóa mẫu','confirm-delete-feedback-template',`data-template-id="${escape(template.id)}"`);},true);
   window.addEventListener('click',async event=>{const trigger=event.target.closest?.('[data-action="confirm-delete-feedback-template"]');if(!trigger)return;event.preventDefault();event.stopImmediatePropagation();const template=feedbackTemplatesForCurrentTeacher().find(item=>item.id===trigger.dataset.templateId);if(!template)return;try{if(state.authenticated&&authBridge?.enabled)await authBridge.deleteFeedbackTemplate({templateId:template.id});database.feedbackTemplates=database.feedbackTemplates.filter(item=>item.id!==template.id);save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã xóa mẫu phản hồi.');}catch(error){notify(error.message||'Không thể xóa mẫu phản hồi.');}},true);
   window.addEventListener('click',async event=>{const trigger=event.target.closest?.('[data-action="mark-class-cared"]');if(!trigger)return;event.preventDefault();event.stopImmediatePropagation();if(trigger.disabled)return;const record=database.classes.find(item=>item.id===trigger.dataset.classId);if(!record)return;if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập để ghi nhận trạng thái chăm sóc trên IPU.');return;}trigger.disabled=true;try{const at=new Date().toISOString();await authBridge.updateClass({classId:record.id,upsellCaredAt:at,upsellCaredBy:state.accountId||null});record.upsellCaredAt=at;record.upsellCaredBy=state.accountId||null;render();notify(`Đã ghi nhận chăm sóc lớp ${record.name}; lớp này sẽ không còn hiện trong nhắc kết khóa.`);}catch(error){trigger.disabled=false;notify(error.message||'Không thể ghi nhận chăm sóc lớp. Nếu Supabase báo thiếu cột, hãy chạy SQL migration được cung cấp.');}},true);
@@ -1627,7 +1655,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // CRM writes are also intercepted before the former demo-only handlers.
   // A browser refresh therefore never loses a created learner, a fee update or
   // an archived CRM record.
-  advisorModule?.installCrmPersonActions(advisorScope);
+  advisorModule?.installCrmPersonActions(sharedScope);
   // CRM money fields accept plain digits but always present VND in the familiar
   // Vietnamese thousands format while the advisor types.
   document.addEventListener('input', event => {
@@ -1636,7 +1664,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const digits=String(input.value||'').replace(/\D/g,'');
     input.value=digits?Number(digits).toLocaleString('vi-VN'):'';
   },true);
-  advisorModule?.installAdvisorSearchAndCrmFields(advisorScope);
+  advisorModule?.installAdvisorSearchAndCrmFields(sharedScope);
   // Teacher documents, shared resource folders and certificate PDFs are all
   // stored remotely.  These intercept the earlier prototype handlers.
   document.addEventListener('click', async event => {
@@ -2026,21 +2054,9 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   function studentDetail(){const people=teacherVisibleStudents(),s=people.find(item=>item.id===state.params.id);if(!s)return `<section class="card"><h2>Chưa tìm thấy học viên</h2><p class="muted">Học viên này không thuộc lớp bạn đang dạy hoặc chưa có dữ liệu trên IPU.</p></section>`;const classId=s.classId,classRecord=database.classes.find(item=>item.id===classId),tasks=classCurriculumTasks(classId).filter(task=>!task.pathwayOnly||enrollmentCategory(s.id,classId)==='learning_path').sort((a,b)=>a.session-b.session||a.title.localeCompare(b.title)),sessions=[...new Set(tasks.map(task=>Number(task.session)))],openSessions=state.studentProgressOpenSessions||(state.studentProgressOpenSessions=[s.currentSession||sessions.at(-1)]);const statusInfo=(task)=>{const status=submissionStatusFor(s.id,task,classId),marked=markingStatusFor(s.id,task.id,classId),published=Boolean(marked?.publishedAt||feedbackFor(s.id,task.id,classId));return {status,label:status==='submitted'?'Đã nộp đúng hạn':status==='late'?'Đã nộp trễ':status==='not_applicable'?'Không áp dụng':'Chưa nộp',marking:needsTeacherMarking(task)?published?'Đã có nhận xét':status==='submitted'||status==='late'?'Chờ chấm':'Chưa nộp':'Không cần chấm'};};return `<div class="heading"><div><p class="eyebrow">HỌC VIÊN / TIẾN ĐỘ THEO BUỔI</p><h1>${escape(s.name)}</h1><p>${escape(s.id)} · ${escape(s.className)} · Buổi ${s.currentSession}/${s.sessionTotal}</p></div>${button('Về danh sách học viên','nav','outline','data-route="students"')}</div><div class="metrics teacher-student-progress-metrics"><div><b>${s.completed}/${s.total}</b><span>Đã nộp</span></div><div><b>${s.onTime}</b><span>Đúng hạn</span></div><div><b>${s.late}</b><span>Nộp trễ</span></div><div><b>${s.missing}</b><span>Chưa nộp</span></div></div><div class="teacher-student-session-list">${sessions.map(session=>{const sessionTasks=tasks.filter(task=>Number(task.session)===session),open=openSessions.includes(session);return `<section class="teacher-student-session ${open?'is-open':''}"><button class="teacher-student-session__head" data-action="toggle-student-progress-session" data-session="${session}" aria-expanded="${open}"><span><b>Buổi ${session} · ${escape(sessionName(session))}</b><small>${sessionTasks.length} bài</small></span><i>${open?'−':'＋'}</i></button>${open?`<div class="teacher-student-session__tasks">${sessionTasks.map(task=>{const info=statusInfo(task),due=dueFor(task,classId);return `<article class="teacher-student-task"><div><b>${escape(compactProgressTaskName(task))}</b><small>${escape(task.title)}${due?` · Hạn ${escape(date(due))}`:''}</small></div><span class="cell-status ${info.status==='submitted'?'on':info.status==='late'?'late':info.status==='missing'?'missing':''}">${info.label}</span><small class="teacher-student-task__marking">${info.marking}</small></article>`;}).join('')}</div>`:''}</section>`;}).join('')||'<section class="card"><p>Chưa có task trong giáo án lớp này.</p></section>'}</div>`;}
   function marking(task){ const type=task.type==='speaking'?'speaking':task.type,student=roster.find(item=>item.id===state.params.studentId)||roster[0],marked=Boolean(markingStatusFor(student.id,task.id)); return `<div class="heading"><div><p class="eyebrow">CHẤM ${skill[type].label.toUpperCase()} / WS K12</p><h1>${student.name}</h1><p>${statusLabel(task.status)} · ${marked?'Đã chấm':'Chưa chấm'} · Hạn chấm: hôm nay</p></div>${button('Xuất bản feedback','publish-feedback')}</div><div class="marking-grid"><aside class="mark-context">${badge(type)}<h3>${task.title}</h3>${type!=='speaking'?'<button class="prompt-image mini" data-action="zoom-prompt"><span>ĐỀ TASK 1</span><i></i><i></i><i></i><i></i></button>':'<div class="video-placeholder">Video Speaking</div>'}<p>Word count: 186</p><hr><b>Tiêu chí cần tập trung</b><small>Chọn tối đa 2 tiêu chí</small><div class="criteria">${criteria[type].map(c=>`<button class="${state.selectedCriteria.includes(c)?'selected':''}" data-action="criterion" data-criterion="${escape(c)}">${c}</button>`).join('')}</div></aside><section class="teacher-editor"><div class="toolbar"><button data-teacher-format="bold"><b>B</b></button><button data-teacher-format="italic"><i>I</i></button><button data-teacher-format="underline"><u>U</u></button><button data-teacher-format="insertUnorderedList">• List</button><button data-action="add-comment"><i class=ic-comment></i> Comment</button><span>Bản bài nộp gốc · Nội dung giáo viên thêm vào có màu navy</span></div><article id="teacher-essay" contenteditable="true">The bar chart illustrates the percentage of residents who used four different kinds of transport in a city from 2000 to 2020.<br><br>Overall, car usage declined substantially, while the proportion of people <mark>travelling by bicycle</mark> rose steadily. Bus and train use experienced smaller changes over the period.</article></section><aside class="comments"><h3>Comments</h3><div id="comment-list"><article><b>Cô Lan</b><p>Hãy nêu số liệu cụ thể hơn ở đoạn Overview.</p></article><article><b>Cô Lan</b><p>“accounting for” phù hợp hơn ở đây.</p></article></div></aside></div>`;}
   function curriculumLevelLogo(curriculum){const key=`${curriculum?.id||''} ${curriculum?.name||''}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[–—]/g,'-');if(/pre[\s_-]*read[\s_-]*(lis|listening)/.test(key))return 'Pre A';if(/pre[\s_-]*write[\s_-]*speak/.test(key))return 'Pre B';if(/advanced|(^|[^a-z])ad([^a-z]|$)/.test(key))return 'AD';if(/pre[\s_-]*a([^a-z]|$)/.test(key))return 'Pre A';if(/pre[\s_-]*b([^a-z]|$)/.test(key))return 'Pre B';if(/read[\s_-]*(lis|listening)|(^|[^a-z])rl([^a-z]|$)/.test(key))return 'RL';if(/write[\s_-]*speak|(^|[^a-z])ws([^a-z]|$)/.test(key))return 'WS';const words=String(curriculum?.name||'').trim().split(/\s+/).filter(Boolean);return words.slice(0,2).map(word=>word[0]).join('').toUpperCase()||'?';}
-  function curricula(){const isGrid=state.curriculumView==='grid',items=Object.values(database.curricula);return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT</p><h1>Giáo án</h1><p>Giáo án hiện hành của IPU. Có thể đổi giữa lưới và danh sách.</p></div></div><div class="class-toolbar"><div class="tabs"><button class="${isGrid?'active':''}" data-action="curriculum-view" data-view="grid">Lưới</button><button class="${!isGrid?'active':''}" data-action="curriculum-view" data-view="list">Danh sách</button></div>${button('↑ Import Excel','choose-import','outline')}</div><div class="curricula ${isGrid?'class-grid':''}" ${isGrid?'style="--class-columns:3"':''}>${items.map(curriculum=>{const logo=curriculumLevelLogo(curriculum);return `<article class="card curriculum-card"><b class="book curriculum-card__logo ${logo.length>3?'curriculum-card__logo--wide':''}" aria-label="${escape(logo)}">${escape(logo)}</b><div class="curriculum-card__identity"><h2>${escape(curriculum.name)}</h2><p><strong>${curriculum.sessions||42} buổi</strong><span>${curriculum.id==='write-speak-60'?'Giáo án hiện hành':'Bản sao đang chỉnh sửa'}</span></p><small class="curriculum-card__source">${curriculum.id==='write-speak-60'?'Workbook nguồn':'Được sao chép từ giáo án IPU'}</small></div><div class="card-actions curriculum-card__actions">${button('Mở giáo án','curriculum-edit','outline',`data-curriculum-id="${curriculum.id}"`)}${button('Duplicate giáo án','duplicate-curriculum','outline',`data-curriculum-id="${curriculum.id}"`)}${button('Xóa giáo án · giữ 1 giây','confirm-delete-curriculum','outline',`data-curriculum-id="${curriculum.id}"`)}</div></article>`;}).join('')}</div>`;}
-  function curriculumEdit(){return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT / GIÁO ÁN</p><h1>Write–Speak Foundation</h1><p>Đây là giáo án gốc. Các lớp sẽ nhận một bản sao riêng.</p></div>${button('+ Thêm task','academic-add-task')}</div><div class="session-list">${[1,2,3,4,5,6,7,13].map(n=>`<article class="session open"><div class="session-head static"><b><i class=ic-down></i></b><span><strong>Buổi ${n}</strong><small>${tasks().filter(t=>t.session===n).length} task</small></span></div><div class="session-body">${tasks().filter(t=>t.session===n).map(t=>`<div class="task-row">${badge(t.type)}<div><b>${t.title}</b><small>Draft / Published · ${t.video?'Video nguồn':''}</small></div>${button('Chỉnh sửa','edit-task','outline',`data-id="${t.id}"`)}</div>`).join('')||'<p class="empty">Chưa cập nhật nội dung.</p>'}</div></article>`).join('')}</div>`;}
-  function academicProgress(){return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT / THEO DÕI LỚP</p><h1>Tiến độ các lớp</h1><p>Team học thuật có quyền xem tiến độ nhưng không tự sửa bài giao thêm của giáo viên.</p></div></div>${progressTable(false)}`;}
-  function academicResourceLibrary(){
-    const rows=Object.values(database.curricula).flatMap(curriculum=>(curriculum.tasks||[]).flatMap(task=>{
-      const assets=[];
-      if(task.resource?.url)assets.push({label:task.resource.label||'Tài nguyên bài học',url:task.resource.url,kind:/quizlet/i.test(task.resource.url)?'QUIZLET':'LINK'});
-      if(task.video)assets.push({label:'Video câu hỏi',url:task.video,kind:'VIDEO'});
-      if(typeof task.promptImage==='string'&&task.promptImage&&!task.promptImage.startsWith('data:'))assets.push({label:'Ảnh đề bài',url:task.promptImage,kind:'ẢNH'});
-      return assets.map(asset=>({curriculum,task,...asset}));
-    })).sort((a,b)=>a.curriculum.name.localeCompare(b.curriculum.name)||a.task.session-b.task.session||a.label.localeCompare(b.label));
-    const curriculumCount=new Set(rows.map(row=>row.curriculum.id)).size;
-    return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT / THƯ VIỆN TÀI NGUYÊN</p><h1>Tài liệu học thuật</h1><p>Tập hợp link, video và ảnh đề đang được gắn trong các task của giáo án. Mở tài nguyên hoặc vào đúng giáo án để cập nhật.</p></div>${button('Mở giáo án','nav','primary','data-route="curricula"')}</div><section class="academic-resource-summary"><article><b>${rows.length}</b><span>Tài nguyên trong giáo án</span></article><article><b>${curriculumCount}</b><span>Giáo án có tài nguyên</span></article><article><b>${new Set(rows.map(row=>`${row.curriculum.id}:${row.task.session}`)).size}</b><span>Buổi có tài nguyên</span></article></section><section class="academic-resource-library card"><div class="academic-resource-toolbar"><div><h2>Kho tài nguyên theo giáo án</h2><p>Danh sách được tổng hợp trực tiếp từ nội dung giáo án hiện có.</p></div><label class="academic-resource-search"><span aria-hidden="true"><i class=ic-search></i></span><input id="academic-resource-search" type="search" placeholder="Tìm tài liệu, task, buổi hoặc giáo án" aria-label="Tìm tài nguyên học thuật"></label></div><div class="academic-resource-list">${rows.map(row=>`<article class="academic-resource-row" data-academic-resource data-search-text="${escape(`${row.curriculum.name} ${row.task.title} buổi ${row.task.session} ${row.label} ${row.kind}`).toLowerCase()}"><span class="academic-resource-kind">${escape(row.kind)}</span><div class="academic-resource-copy"><b>${escape(row.label)} · ${escape(row.task.title)}</b><small>${escape(row.curriculum.name)} · Buổi ${row.task.session} · ${escape(row.curriculum.sessionNames?.[row.task.session]||sessionNames[row.task.session]||'')}</small></div><div class="academic-resource-actions"><a class="btn outline" href="${escape(row.url)}" target="_blank" rel="noopener noreferrer">Mở tài nguyên <i class=ic-ext></i></a>${button('Mở giáo án','curriculum-edit','outline',`data-curriculum-id="${escape(row.curriculum.id)}"`)}</div></article>`).join('')||`<div class="academic-resource-empty"><span aria-hidden="true"><i class=ic-doc></i></span><b>Chưa có tài nguyên gắn trong giáo án</b><p>Thêm link, video hoặc ảnh đề ở task trong mục Giáo án; tài nguyên sẽ tự xuất hiện tại đây.</p>${button('Đi tới Giáo án','nav','outline','data-route="curricula"')}</div>`}<p class="academic-resource-no-results" hidden>Không tìm thấy tài nguyên phù hợp.</p></div></section>`;
-  }
-  document.addEventListener('input',event=>{if(event.target.id!=='academic-resource-search')return;const query=event.target.value.trim().toLowerCase();let visible=0;document.querySelectorAll('[data-academic-resource]').forEach(row=>{const show=!query||row.dataset.searchText.includes(query);row.hidden=!show;if(show)visible++;});const empty=document.querySelector('.academic-resource-no-results');if(empty)empty.hidden=visible>0;},true);
+  function curricula(...args){return academicModule.curricula(...args);}
+  function academicResourceLibrary(...args){return academicModule.academicResourceLibrary(...args);}
+  academicModule?.installResourceLibraryFilter(sharedScope);
   function advisorDashboard(...args){return advisorModule.advisorDashboard(...args);}
   const leaveTodayISO=()=>{const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;};
   const leaveDateLabel=value=>value?new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(`${value}T12:00:00`)):'Chưa chọn';
@@ -2102,7 +2118,6 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   function progressTable(summary){return `${summary?'<div class="metrics compact"><div><b>32</b><span>Đã nộp</span></div><div><b>27</b><span>Đúng hạn</span></div><div><b>5</b><span>Nộp muộn</span></div><div><b>8</b><span>Chưa nộp</span></div></div>':''}<div class="table-wrap"><table><thead><tr><th>Bài tập</th><th>Deadline</th>${roster.map(s=>`<th>${s.name}</th>`).join('')}</tr></thead><tbody>${tasks().filter(t=>[3,4,7,12,13].includes(t.session)).map((t,i)=>`<tr><td>${badge(t.type)}<br><b>${t.title}</b></td><td>${date(t.deadline).slice(0,10)}</td>${roster.map((_,j)=>`<td><span class="cell-status ${['on','late','missing'][(i+j)%3]}">${['Đúng hạn','Nộp muộn','Chưa nộp'][(i+j)%3]}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
   function importView(){return `<div class="heading"><div><p class="eyebrow">TƯ VẤN VIÊN / IMPORT</p><h1>Thêm học viên từ file</h1><p>Tải mẫu, điền dữ liệu rồi kiểm tra trước khi thêm vào lớp.</p></div></div><div class="two"><section class="card"><span class="eyebrow">BƯỚC 1 · TẢI FILE MẪU</span><h2>Mẫu Excel / CSV</h2><p>Các cột bắt buộc: Họ tên, email, mã học viên, mã lớp.</p>${button('↓ Tải mẫu Excel','download-template')}${button('↓ Tải mẫu CSV','download-template','outline')}</section><section class="card"><span class="eyebrow">BƯỚC 2 · IMPORT</span><div class="dropzone"><b>↑ Kéo thả file tại đây</b><p>hoặc</p>${button('Chọn file','choose-import','outline')}<small>Hỗ trợ .xlsx, .csv</small></div></section></div><section class="card instructions"><h2>Lưu ý trước khi import</h2><ol><li>Mỗi email chỉ thuộc về một hồ sơ học viên.</li><li>Không tạo hồ sơ trùng khi học viên quay lại học.</li><li>Dòng có lỗi sẽ được hiển thị để bạn sửa trước khi xác nhận.</li></ol></section>`;}
   function speakingMarking(task){return `<div class="heading"><div><p class="eyebrow">CHẤM SPEAKING / WS K12</p><h1>Minh Anh · ${task.title}</h1><p>Video YouTube Unlisted của học viên · Nộp đúng hạn</p></div>${button('Xuất bản feedback','publish-feedback')}</div><div class="speaking-marking"><section class="teacher-speaking-workspace"><div class="student-video"><iframe src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ" title="Video Speaking của Minh Anh" allow="autoplay; fullscreen" allowfullscreen></iframe></div><h3>Nhận xét của giáo viên</h3><div class="toolbar speaking-toolbar"><button data-teacher-format="bold"><b>B</b></button><button data-teacher-format="italic"><i>I</i></button><button data-teacher-format="underline"><u>U</u></button><button data-teacher-format="insertUnorderedList">• List</button><button data-action="add-comment"><i class=ic-comment></i> Comment</button></div><article id="teacher-essay" contenteditable="true" data-placeholder="Gõ nhận xét tổng quan về phần Speaking..."></article><div class="audio-feedback"><button id="record-audio" class="btn outline">● Ghi âm feedback phát âm</button><span id="audio-status">Chưa có audio feedback</span><audio id="audio-preview" controls hidden></audio></div></section><aside class="comments"><h3>Comments</h3><div id="comment-list"><article><b>Cô Lan</b><p>Phần mở đầu rõ ràng; hãy nối ý giữa các câu mượt hơn.</p></article></div></aside></div>`;}
-  function curriculumEdit(){return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT / GIÁO ÁN</p><h1>Write Speak 6.0</h1><p>42 Buổi · Nội dung bên dưới là thông tin hiển thị cho học viên khi làm bài.</p></div>${button('↑ Import Excel','choose-import','outline')}${button('+ Thêm task','academic-add-task')}</div><div class="session-list">${Array.from({length:42},(_,index)=>index+1).map(session=>{const list=tasks().filter(task=>task.session===session&&!task.pathwayOnly);const extra=session===41?Object.entries(examPapers).map(([code,paper])=>`<div class="task-row">${badge('wt2')}<div><b>${paper.title}</b><small>${paper.prompt}</small></div>${button('Chỉnh sửa','edit-exam-paper','outline',`data-code="${code}"`)}</div>`).join(''):'';return `<article class="session"><div class="session-head static"><b>›</b><span><strong>Buổi ${session} · ${sessionName(session)}</strong><small>${session===41?'3 mã đề Writing có thể chỉnh sửa':`${list.length} task · Prompt / link / hướng dẫn`}</small></span></div><div class="session-body">${list.map(task=>`<div class="task-row">${badge(task.type)}<div><b>${task.title}</b><small>${task.type==='wt1'?'Đề bài · ảnh Task 1 · gợi ý · từ vựng':task.type==='wt2'?'Đề Task 2 · gợi ý · tài liệu':task.type==='speaking'?'Video nguồn · hướng dẫn nộp bài':'Bài theo lộ trình'}</small></div>${button('Chỉnh sửa','edit-task','outline',`data-id="${task.id}"`)}</div>`).join('')}${extra}</div></article>`}).join('')}</div>`;}
   function sharedClassGrid(canEditCategory){const label=canEditCategory?'Bạn có thể mở tiến độ và chỉnh category học viên trong lớp.':'Bạn có thể xem tiến độ lớp; category học viên do Tư vấn quản lý.',classList=database.classes.filter(item=>demoClassRosters[item.id]);return `<div class="heading"><div><p class="eyebrow">${current().label.toUpperCase()} / QUẢN LÝ LỚP</p><h1>${current().role==='teacher'?'Lớp tôi đang dạy':'Các lớp đang triển khai'}</h1><p>${label}</p></div></div><div class="class-toolbar"><input class="search" id="class-search" placeholder="Tên lớp, tên học viên hoặc mã học viên"/><select id="class-sort"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select><select id="class-grid"><option value="3">Lưới 3 cột</option><option value="4">Lưới 4 cột</option></select></div><div class="class-grid" id="class-grid-list" style="--class-columns:3">${classList.map((item,index)=>{const classId=item.id;return `<article class="card" data-class="${item.name} ${rosterForClass(classId).map(student=>`${student.name} ${student.id}`).join(' ')}"><h2>${item.name}</h2><p>${rosterForClass(classId).length} học viên · Buổi ${13-index*2}/42</p><p>${current().label}</p><div class="card-actions">${button('Thông tin lớp','open-class-info','outline',`data-class-id="${classId}"`)}${button('Tiến độ bài tập','open-class-progress','outline',`data-class-id="${classId}"`)}${current().role==='teacher'?`${button('Giáo án lớp','open-class-curriculum','outline',`data-class-id="${classId}"`)}${button('Nhập điểm','open-score-class','outline',`data-class-id="${classId}"`)}`:''}</div></article>`}).join('')}</div>`;}
   function staffAlerts(){const risk=roster.filter(student=>commitment(student.id).status==='Nguy cơ mất cam kết'),exams=roster.filter(student=>studentProfile(student.id).plannedExam).sort((a,b)=>studentProfile(a.id).plannedExam.localeCompare(studentProfile(b.id).plannedExam));return `<section class="staff-alerts"><div><b><i class=ic-alert></i> ${risk.length} học viên nguy cơ mất cam kết</b><span>${risk.map(student=>`${student.name} · ${student.id}`).join(' · ')||'Chưa có cảnh báo'}</span></div><div><b><i class=ic-clock></i> ${exams.length} học viên dự tính thi</b><span>${exams.map(student=>`${student.name} · ${studentProfile(student.id).plannedExam.split('-').reverse().join('/')}`).join(' · ')||'Chưa có lịch thi'}</span></div></section>`;}
   function classRosterTable(editable=false,classId=state.params.classId||defaultClassId){const classRoster=rosterForClass(classId);return `<div class="sheet-wrap"><table class="sheet roster-sheet ${editable?'roster-editable':''}"><thead><tr><th>Học viên</th><th>Mã HV</th><th>Category</th><th>Cam kết</th><th>Thi dự tính</th>${editable?'<th>Thông tin đáng chú ý</th>':''}<th>Trạng thái</th></tr></thead><tbody>${classRoster.map(student=>{const profile=studentProfile(student.id),category=enrollmentCategory(student.id,classId),commitmentText=profile.commitmentText||'',canEditExam=editable||state.role==='teacher',examEditor=canEditExam?`<input type="date" data-exam="${student.id}" value="${profile.plannedExam||''}"/><small class="exam-source">${profile.plannedExamUpdatedBy?`Cập nhật bởi ${profile.plannedExamUpdatedBy}`:'Chưa có dự tính'}</small>`:(profile.plannedExam?profile.plannedExam.split('-').reverse().join('/'):'—');return `<tr><td><button type="button" class="student-name ${profile.note?'has-note':''}" data-action="open-student-profile" data-student-id="${student.id}">${student.name}${profile.note?`<span class="student-note"><b>Thông tin đáng chú ý</b>${escape(profile.note)}</span>`:''}</button></td><td>${student.id}</td><td>${editable?`<select data-category="${student.id}"><option value="single_course" ${category==='single_course'?'selected':''}>Khoá lẻ</option><option value="learning_path" ${category==='learning_path'?'selected':''}>Theo lộ trình</option></select>`:(category==='learning_path'?'Theo lộ trình':'Khoá lẻ')}</td><td>${editable?`<textarea class="roster-commitment" data-commitment="${student.id}" placeholder="Ví dụ: Cam kết đạt IELTS 5.0 khi kết thúc khóa">${escape(commitmentText)}</textarea>`:`<span class="commitment-scope">${commitmentText?escape(commitmentText):'<small>Chưa cập nhật nội dung cam kết</small>'}</span>`}</td><td>${examEditor}</td>${editable?`<td><textarea class="roster-note" data-note="${student.id}" placeholder="Ghi chú nội bộ cho GV và Team Aca">${escape(profile.note||'')}</textarea></td>`:''}<td>${editable?`<select data-student-status="${student.id}"><option ${profile.status==='Đang học'?'selected':''}>Đang học</option><option ${profile.status==='Bảo lưu'?'selected':''}>Bảo lưu</option><option ${profile.status==='Hoàn thành'?'selected':''}>Hoàn thành</option></select>`:profile.status}</td></tr>`}).join('')||`<tr><td colspan="${editable?7:6}"><span class="muted">Lớp này chưa có học viên.</span></td></tr>`}</tbody></table></div>${editable?`<div class="sheet-actions">${button('Lưu thông tin học viên','request-save-student-profiles')}</div>`:state.role==='teacher'?`<div class="sheet-actions">${button('Lưu dự tính thi','request-save-exam-plans')}</div>`:''}`;}
@@ -2151,7 +2166,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   function scores(){if(!state.params.classId)return scoreClassGrid();const classId=state.params.classId,className=database.classes.find(item=>item.id===classId)?.name||classId.replace('class-ws-','Write–Speak ').toUpperCase(),advisor=state.role==='advisor',canEditCourse=!advisor,scoreInput=(student,key,editable)=>`<input ${editable?`data-score="${student.id}:${key}"`: 'readonly'} type="number" min="0" max="9" step="0.5" value="${studentScores(student.id)[key]??''}"/>`;return `<div class="heading"><div><p class="eyebrow">${advisor?'TƯ VẤN VIÊN / CẬP NHẬT ĐIỂM':'GIÁO VIÊN / NHẬP ĐIỂM'}</p><h1>Bảng điểm · ${className}</h1><p>${advisor?'Bạn chỉ được cập nhật điểm thi thật 4 kỹ năng.':'Bạn có thể nhập điểm giữa kỳ, cuối khoá và điểm thi thật.'} Overall Writing = (Task 1 + 2 × Task 2) / 3; Overall thi thật là trung bình 4 kỹ năng, làm tròn theo quy tắc toán học đến band .0/.5.</p></div></div><div class="sheet-wrap"><table class="sheet score-sheet"><thead><tr><th rowspan="2" class="score-student-column">Học viên</th><th rowspan="2">Mã HV</th><th colspan="1">Giữa kỳ</th><th colspan="4">Cuối khoá Write–Speak</th><th colspan="5">Điểm thi thật (4)</th></tr><tr><th>Speaking</th><th>Speaking</th><th>Writing Task 1</th><th>Writing Task 2</th><th>Overall Writing</th><th>Listening</th><th>Reading</th><th>Writing</th><th>Speaking</th><th>Overall</th></tr></thead><tbody>${roster.map(student=>{const overall=writingOverall(student.id),realOverall=realExamOverall(student.id);return `<tr><td class="score-student-column score-student-name">${student.name}</td><td>${student.id}</td><td>${scoreInput(student,'S2',canEditCourse)}</td><td>${scoreInput(student,'S3',canEditCourse)}</td><td>${scoreInput(student,'W31',canEditCourse)}</td><td>${scoreInput(student,'W32',canEditCourse)}</td><td><b class="calculated-score">${overall==null?'—':overall.toFixed(1)}</b></td><td>${scoreInput(student,'L4',true)}</td><td>${scoreInput(student,'R4',true)}</td><td>${scoreInput(student,'W4',true)}</td><td>${scoreInput(student,'S4',true)}</td><td><b class="calculated-score">${realOverall==null?'—':realOverall.toFixed(1)}</b></td></tr>`}).join('')}</tbody></table></div><div class="sheet-actions">${button(advisor?'Lưu điểm thi thật':'Lưu bảng điểm','save-scores')}</div>`;}
   function completionStats(){const applicable=tasks().filter(task=>task.session<=13&&!task.pathwayOnly),byType=['speaking','wt1','wt2','rl'].map(type=>{const list=applicable.filter(task=>task.type===type),total=list.length*roster.length,complete=Math.round(total*(type==='speaking'?.72:type==='wt1'||type==='wt2'?.66:.5));return `<tr><td>${skill[type].label}</td><td>${list.length}</td><td>${complete} / ${total}</td><td><b>${total?Math.round(complete/total*100):0}%</b></td></tr>`}).join('');return `<section class="card"><h2>Hoàn thành bài tập đến Buổi 13</h2><p class="muted">Tính trên các task giáo án đã giao tới thời điểm hiện tại; không tính bài Giáo viên giao thêm.</p><div class="sheet-wrap"><table class="sheet"><thead><tr><th>Dạng bài</th><th>Task đã giao</th><th>Lượng hoàn thành</th><th>Tỷ lệ</th></tr></thead><tbody>${byType}</tbody></table></div></section>`;}
   function advisorStats(){return `<div class="heading"><div><p class="eyebrow">TƯ VẤN VIÊN / THỐNG KÊ</p><h1>Hoàn thành bài tập</h1><p>So sánh lượng và tỷ lệ hoàn thành theo lớp, theo task và dạng bài tập.</p></div></div>${completionStats()}${staffAlerts()}`;}
-  function academicStats(){const scoreRows=roster.map(student=>{const points=studentScores(student.id),overall=writingOverall(student.id);return `<tr><td>${student.name}</td><td>${student.id}</td><td>${points.L1??'—'}</td><td>${points.R1??'—'}</td><td>${points.W31??'—'}</td><td>${points.S2??'—'}</td><td>${points.S3??'—'}</td><td>${overall?.toFixed(1)??'—'}</td><td>${points.L4??'—'}</td><td>${points.R4??'—'}</td><td>${points.W4??'—'}</td><td>${points.S4??'—'}</td></tr>`}).join('');return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT / THỐNG KÊ</p><h1>Tiến độ và điểm số</h1><p>Điểm trống là kỹ năng/mốc chưa có dữ liệu; không được tính là 0.</p></div></div>${completionStats()}<section class="card"><h2>Điểm theo học viên · Write–Speak K12</h2><div class="sheet-wrap"><table class="sheet"><thead><tr><th rowspan="2">Học viên</th><th rowspan="2">Mã HV</th><th colspan="2">Đầu vào (1)</th><th colspan="2">Giữa kỳ / Cuối khoá Write–Speak</th><th colspan="2">Cuối khoá (3)</th><th colspan="4">Thi thật (4)</th></tr><tr><th>L1</th><th>R1</th><th>W1</th><th>S2</th><th>S3</th><th>Overall W3</th><th>L4</th><th>R4</th><th>W4</th><th>S4</th></tr></thead><tbody>${scoreRows}</tbody></table></div></section>`;}
+  function academicStats(...args){return academicModule.academicStats(...args);}
   function certificate(){const studentId=currentStudentId(),curriculumId=database.classes.find(item=>item.id===currentStudentClassId())?.curriculumId||currentCurriculum()?.id||'write-speak-60',certificate=database.liveMode?(database.certificatePreferences?.[`${studentId}:${curriculumId}`]||{}):(database.certificates[studentId]||{}),nameSize=certificate.nameSize||74;return `<div class="heading"><div><p class="eyebrow">HỌC VIÊN / CHỨNG CHỈ</p><h1>Xuất chứng chỉ của bạn</h1><p>Điền họ tên và ngày kết khoá ở mặt 1. Bạn có thể xem trước và tải đầy đủ chứng chỉ 2 mặt.</p></div></div><section class="certificate-workspace"><div class="certificate-form card"><h2>Thông tin trên chứng chỉ</h2><label>Họ tên hiển thị<input id="certificate-name" value="${escape(certificate.name||'')}" placeholder="Ví dụ: Nguyễn Minh Anh" autocomplete="name"/></label><label>Ngày kết khoá<input id="certificate-completion-date" type="date" value="${escape(certificate.completionDate||'')}"/></label><label class="certificate-size-label">Cỡ chữ tên<span><input id="certificate-name-size" type="range" min="54" max="200" step="1" value="${nameSize}"/><output id="certificate-name-size-value">${nameSize}</output></span></label><p class="muted">Tên: Cormorant Garamond, italic, không in đậm. Ngày kết khoá: Arapey. Mặt 2 giữ nguyên theo template.</p>${button('↓ Tải chứng chỉ PDF 2 mặt','download-certificate')}</div><div class="certificate-preview card"><div class="certificate-preview-heading"><h2>Xem trước</h2><small>2 mặt chứng chỉ IPU</small></div><div class="certificate-pages"><figure><figcaption>Mặt 1 · Thông tin của bạn</figcaption><canvas id="certificate-canvas" aria-label="Xem trước mặt 1 chứng chỉ"></canvas></figure><figure><figcaption>Mặt 2 · Template gốc</figcaption><canvas id="certificate-canvas-page2" aria-label="Xem trước mặt 2 chứng chỉ"></canvas></figure></div></div></section>`;}
   function profile(){if(state.route==='certificate')return certificate();if(state.route==='speaking-marking')return speakingMarking(taskById(state.params.id)||taskById('s7-video4'));if(state.route==='exam-code')return `<div class="heading"><div><p class="eyebrow">BUỔI 41 / THI CUỐI KHÓA WRITING</p><h1>Nhập mã đề</h1><p>Nhập mã đề giáo viên đã phát để nhận đúng đề thi của bạn.</p></div></div><section class="card exam-code"><label>Mã đề<input id="exam-code" placeholder="Ví dụ: 01" maxlength="2"/></label><p>Hệ thống hiện có 3 mã đề: 01, 02 và 03.</p>${button('Nhận đề thi','start-exam')}</section>`;if(state.route==='teacher-class-grid')return sharedClassGrid(false);if(state.route==='academic-classes')return sharedClassGrid(false);return `<div class="heading"><div><p class="eyebrow">TÀI KHOẢN</p><h1>${current().name}</h1><p>${current().label} · Chế độ Master Builder (prototype local)</p></div></div><section class="card"><h2>Thông tin tài khoản</h2><p>Trong phiên bản triển khai chính thức, mỗi người dùng sẽ đăng nhập bằng email và mật khẩu theo vai trò của mình.</p>${button('Đổi chế độ xem','switch-role')}</section>`;}
   function teacherClassCurriculum(){const classId=state.params.classId||'class-ws-k12',className=`Write–Speak K${classId.slice(-2)}`,list=classCurriculumTasks(classId),copy=classCurriculum(classId);return `<div class="heading"><div><p class="eyebrow">GIÁO VIÊN / GIÁO ÁN LỚP</p><h1>${className}</h1><p>Bản sao giáo án riêng của lớp. Các thay đổi tại đây không ảnh hưởng giáo án gốc, lớp khác hoặc quy tắc cam kết.</p></div></div><div class="session-list academic-session-grid teacher-class-curriculum">${Array.from({length:42},(_,index)=>index+1).map(session=>{const sessionTasks=list.filter(task=>task.session===session&&!task.pathwayOnly),open=state.openSessions.includes(session);return `<article class="session ${open?'open':''}"><div class="session-title-row"><button class="session-head" data-action="toggle-session" data-session="${session}"><b>${open?'<i class=ic-down></i>':'›'}</b><span><strong>Buổi ${session} · ${sessionName(session)}</strong><small>${sessionTasks.length} task</small></span></button>${button('+ Thêm task','add-class-curriculum-task','outline',`data-session="${session}" data-class-id="${classId}"`)}</div>${open?`<div class="session-body">${sessionTasks.map(task=>`<div class="task-row"><div><b>${task.title}</b><small>${task.type==='speaking'?'Video câu hỏi / câu hỏi trực tiếp':task.type==='quizlet'?'Link Quizlet':'Ảnh đề / đề bài / gợi ý'}</small></div><div class="task-actions">${button('Chỉnh sửa','edit-class-curriculum-task','outline',`data-id="${task.id}" data-class-id="${classId}"`)}${(task.source==='teacher_extra'||copy.addedTasks.some(item=>item.id===task.id))?button('Xóa','delete-class-curriculum-task','outline',`data-id="${task.id}" data-class-id="${classId}"`):''}</div></div>`).join('')||'<p class="empty">Chưa có task cho Buổi này.</p>'}</div>`:''}</article>`}).join('')}</div>`;}
@@ -2436,7 +2451,6 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   function openSessionTaskModal(session){modal(`<h2>Thêm task · Buổi ${session}</h2><label>Loại task<select id="task-kind"><option value="speaking">Speaking</option><option value="quizlet">Học từ vựng Quizlet</option><option value="wt1">Writing Task 1</option><option value="wt2">Writing Task 2</option></select></label><label>Tên task<input id="task-title" placeholder="Ví dụ: Video Speaking Part 2"/></label><div id="task-type-fields">${taskFields('speaking')}</div><div class="modal-actions">${button('Thêm task','save-session-task','primary',`data-session="${session}"`)}</div>`);const modalRoot=document.querySelector('#modal-root');modalRoot.onchange=e=>{if(e.target.id==='task-kind')document.querySelector('#task-type-fields').innerHTML=taskFields(e.target.value)};modalRoot.onclick=async e=>{const el=e.target.closest('[data-action]');if(!el)return;if(el.dataset.action==='close-modal'&&(e.target===el||el.classList.contains('modal-close'))){modalRoot.innerHTML='';return;}if(el.dataset.action!=='save-session-task')return;const type=document.querySelector('#task-kind').value,title=document.querySelector('#task-title').value.trim(),instructions=document.querySelector('#task-instructions')?.innerText.trim()||'';if(!title){notify('Hãy nhập tên task.');return;}if(type==='quizlet'&&!document.querySelector('#task-quizlet').value.trim()){notify('Quizlet cần có link tương ứng.');return;}const image=document.querySelector('#task-image')?.files?.[0];const imageData=image?await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(image)}):'';state.customTasks.push({id:`curriculum-${Date.now()}`,session:Number(el.dataset.session),type,title,instructions:instructions||'Hướng dẫn từ Team học thuật.',hints:document.querySelector('#task-hints')?.value.trim()||'',video:document.querySelector('#task-video')?.value.trim()||'',resource:type==='quizlet'?{label:'Mở Quizlet',url:document.querySelector('#task-quizlet').value.trim()}:undefined,promptImage:imageData,status:'missing'});save();modalRoot.innerHTML='';render();notify(`Đã thêm ${skill[type].label} vào Buổi ${el.dataset.session}.`);};}
   function openClassCurriculumTaskModal(session,classId){modal(`<h2>Thêm task · Buổi ${session}</h2><p class="muted">Task này chỉ được giao cho lớp đang chọn.</p><label>Loại task<select id="class-task-kind"><option value="speaking">Speaking</option><option value="quizlet">Học từ vựng Quizlet</option><option value="wt1">Writing Task 1</option><option value="wt2">Writing Task 2</option></select></label><label>Tên task<input id="class-task-title" placeholder="Ví dụ: Video Speaking Part 2"/></label><div id="class-task-type-fields">${taskFields('speaking')}</div><div class="modal-actions">${button('Thêm task','save-class-curriculum-task','primary',`data-session="${session}" data-class-id="${classId}"`)}</div>`);const modalRoot=document.querySelector('#modal-root');modalRoot.onchange=e=>{if(e.target.id==='class-task-kind')document.querySelector('#class-task-type-fields').innerHTML=taskFields(e.target.value)};modalRoot.onclick=async e=>{const trigger=e.target.closest('[data-action]');if(!trigger)return;if(trigger.dataset.action==='close-modal'&&(e.target===trigger||trigger.classList.contains('modal-close'))){modalRoot.innerHTML='';return;}if(trigger.dataset.action!=='save-class-curriculum-task')return;const type=document.querySelector('#class-task-kind').value,title=document.querySelector('#class-task-title').value.trim(),instructions=document.querySelector('#task-instructions')?.innerText.trim()||'';if(!title){notify('Hãy nhập tên task.');return;}if(type==='quizlet'&&!document.querySelector('#task-quizlet').value.trim()){notify('Quizlet cần có link tương ứng.');return;}const image=document.querySelector('#task-image')?.files?.[0];const imageData=image?await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.readAsDataURL(image)}):'';classCurriculum(trigger.dataset.classId).addedTasks.push({id:`class-${trigger.dataset.classId}-${Date.now()}`,session:Number(trigger.dataset.session),type,title,instructions:instructions||'Hướng dẫn riêng của Giáo viên.',hints:document.querySelector('#task-hints')?.value.trim()||'',video:document.querySelector('#task-video')?.value.trim()||'',resource:type==='quizlet'?{label:'Mở Quizlet',url:document.querySelector('#task-quizlet').value.trim()}:undefined,promptImage:imageData,status:'missing',source:'teacher_extra'});save();modalRoot.innerHTML='';render();notify(`Đã thêm task riêng cho lớp vào Buổi ${trigger.dataset.session}.`);};}
   root.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger)return;const action=trigger.dataset.action,classId=trigger.dataset.classId||state.params.classId||'class-ws-k12',taskId=trigger.dataset.id;if(action==='open-class-curriculum'){event.stopImmediatePropagation();go('teacher-class-curriculum',{classId});return;}if(action==='add-class-curriculum-task'){event.stopImmediatePropagation();openClassCurriculumTaskModal(Number(trigger.dataset.session),classId);return;}if(action==='edit-class-curriculum-task'){event.stopImmediatePropagation();const task=classCurriculumTasks(classId).find(item=>item.id===taskId);if(!task)return;modal(`<h2>Chỉnh sửa task của lớp</h2><label>Tên task<input id="class-edit-title" value="${escape(task.title)}"/></label><label>Hướng dẫn / đề bài<textarea id="class-edit-instructions">${escape(task.instructions||'')}</textarea></label><label>Link tài liệu hoặc video nguồn<input id="class-edit-resource" value="${escape(task.resource?.url||task.video||'')}" placeholder="https://..."/></label>${button('Lưu thay đổi','save-class-curriculum-edit','primary',`data-id="${taskId}" data-class-id="${classId}"`)}`);return;}if(action==='save-class-curriculum-edit'){event.stopImmediatePropagation();const task=classCurriculumTasks(classId).find(item=>item.id===taskId),url=document.querySelector('#class-edit-resource').value.trim(),copy=classCurriculum(classId);copy.taskEdits[taskId]={title:document.querySelector('#class-edit-title').value.trim()||task.title,instructions:document.querySelector('#class-edit-instructions').value.trim()||task.instructions,...(url?(task.type==='speaking'?{video:url}:{resource:{label:'Mở tài liệu',url}}):{})};save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã lưu giáo án riêng của lớp.');return;}if(action==='delete-class-curriculum-task'){event.stopImmediatePropagation();const task=classCurriculumTasks(classId).find(item=>item.id===taskId);if(!task)return;modal(`<h2>Xóa task khỏi lớp?</h2><p><b>${escape(task.title)}</b> sẽ chỉ bị xóa khỏi giáo án của lớp này.</p><div class="modal-actions">${button('Giữ lại','close-modal','outline')}${button('Xóa task','confirm-delete-class-curriculum-task','primary',`data-id="${taskId}" data-class-id="${classId}"`)}</div>`);return;}if(action==='confirm-delete-class-curriculum-task'){event.stopImmediatePropagation();const copy=classCurriculum(classId),isAdded=copy.addedTasks.some(task=>task.id===taskId);if(isAdded)copy.addedTasks=copy.addedTasks.filter(task=>task.id!==taskId);else copy.hiddenTaskIds=[...new Set([...copy.hiddenTaskIds,taskId])];delete copy.taskEdits[taskId];save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã xóa task khỏi giáo án riêng của lớp.');}},true);
-  function curriculumEdit(){return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT / GIÁO ÁN</p><h1>Write Speak 6.0</h1><p>42 Buổi · Mỗi task hiển thị đúng nội dung Team học thuật đã thiết lập cho học viên.</p></div>${button('↑ Import Excel','choose-import','outline')}</div><div class="session-list">${Array.from({length:42},(_,index)=>index+1).map(session=>{const list=tasks().filter(task=>task.session===session&&!task.pathwayOnly);const exam=session===41?Object.entries(examPapers).map(([code,paper])=>`<div class="task-row">${badge('wt2')}<div><b>${paper.title}</b><small>${paper.prompt}</small></div>${button('Chỉnh sửa','edit-exam-paper','outline',`data-code="${code}"`)}</div>`).join(''):'';return `<article class="session open"><div class="session-head static"><b><i class=ic-down></i></b><span><strong>Buổi ${session} · ${sessionName(session)}</strong><small>${list.length} task${session===41?' · 3 mã đề Writing':''}</small></span>${button('+ Thêm task','add-session-task','outline',`data-session="${session}"`)}</div><div class="session-body">${list.map(task=>`<div class="task-row">${badge(task.type)}<div><b>${task.title}</b><small>${task.type==='speaking'?'Video câu hỏi / câu hỏi trực tiếp':task.type==='quizlet'?'Link Quizlet':task.type==='wt1'||task.type==='wt2'?'Ảnh đề / đề bài / gợi ý':'Bài theo lộ trình'}</small></div>${button('Chỉnh sửa','edit-task','outline',`data-id="${task.id}"`)}</div>`).join('')}${exam}</div></article>`}).join('')}</div>`;}
   root.addEventListener('click', event => {const el=event.target.closest('[data-action]');if(!el||el.dataset.action!=='add-session-task')return;event.stopImmediatePropagation();openSessionTaskModal(Number(el.dataset.session));},true);
   function writing(task){const classId=currentStudentClassId(),studentId=currentStudentId(),key=classTaskIdFor(classId,task),text=database.submissions?.[studentId]?.drafts?.[key]||database.submissions?.[studentId]?.drafts?.[task.id]||state.drafts[key]||state.drafts[task.id]||'',paper=task.exam?examPapers[state.params.examCode]||examPapers['01']:null,prompt=paper?.prompt||task.instructions,minimumWords=task.minWords??skill[task.type]?.min??0,visual=task.promptImage?`<button class="prompt-image uploaded" data-action="zoom-prompt" aria-label="Phóng to đề bài"><img src="${task.promptImage}" alt="Ảnh đề Writing"/></button>`:`<button class="prompt-image" data-action="zoom-prompt" aria-label="Phóng to đề bài"><span>${paper?'WRITING EXAM':'WRITING'}</span><i></i><i></i><i></i><i></i><small>Bấm để phóng to</small></button>`;return `<div class="heading task-title"><div><p class="eyebrow">BUỔI ${task.session} / ${(skill[task.type]?.label||'Writing').toUpperCase()}</p><h1>${paper?.title||task.title}</h1><p>Hạn nộp: ${date(dueFor(task,classId))}</p></div><span class="timer" id="timer"><i class=ic-clock></i> 00:00</span></div><div class="work-grid"><aside class="prompt"><b>Đề bài</b>${visual}<p>${escape(prompt)}</p><hr><h3>Gợi ý từ giáo viên</h3><p>${escape(task.hints||'Đọc kỹ yêu cầu và lập dàn ý trước khi viết.')}</p></aside><section class="editor"><div class="toolbar"><button data-format="bold"><b>B</b></button><button data-format="italic"><i>I</i></button><button data-format="underline"><u>U</u></button><button data-format="insertUnorderedList">• Danh sách</button><button data-format="undo"><i class=ic-undo></i></button><button data-format="redo"><i class=ic-redo></i></button><span>Bài viết của bạn</span></div><div contenteditable="true" id="essay" class="essay" lang="en" spellcheck="true" data-placeholder="Bắt đầu bài viết của bạn tại đây...">${text}</div><footer><span id="saved">● Đã tự lưu</span><div><b id="word-count">0 / tối thiểu ${minimumWords} từ</b><small id="word-hint"></small></div>${button('Lưu ngay','save-draft','outline',`data-id="${task.id}"`)}${button('Nộp bài','submit-writing','primary',`data-id="${task.id}"`)}</footer></section></div>`;}
   function taskFields(type){const editor=placeholder=>`<div class="compose-toolbar"><button type="button" data-compose-format="bold"><b>B</b></button><button type="button" data-compose-format="italic"><i>I</i></button><button type="button" data-compose-format="underline"><u>U</u></button><button type="button" data-compose-format="insertUnorderedList">• List</button></div><div id="task-instructions" class="rich-compose" contenteditable="true" data-placeholder="${placeholder}"></div>`;if(type==='speaking')return `<label>Link video câu hỏi (Google Drive / YouTube)<input id="task-video" placeholder="https://..."/></label><label>Câu hỏi hiển thị cho học viên</label>${editor('Nhập câu hỏi hoặc hướng dẫn Speaking...')}`;if(type==='quizlet')return `<label>Link Quizlet<input id="task-quizlet" type="url" placeholder="https://quizlet.com/..." required/></label><label>Hướng dẫn học</label>${editor('Ví dụ: Hoàn thành học phần và kiểm tra lại từ vựng.')}`;return `<label>Ảnh đề Writing<input id="task-image" type="file" accept="image/*"/></label><label>Đề bài / hướng dẫn</label>${editor('Nhập đề bài, hướng dẫn và lưu ý cho học viên...')}<label>Gợi ý từ giáo viên<input id="task-hints" placeholder="Gợi ý sẽ hiện ở cột bên trái của học viên"/></label>`;}
@@ -2447,7 +2461,6 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   root.addEventListener('click', event=>{if(event.target.closest('[data-action="submit-writing"]'))return;},true);
   document.addEventListener('click', event=>{const button=event.target.closest('[data-action="open-role-class"]');if(!button||state.role!=='teacher')return;event.stopImmediatePropagation();go('classes');},true);
   function commitmentToggle(task){const eligible=task.source!=='teacher_extra',checked=eligible&&task.commitmentEligible!==false,label=eligible?'Tính cam kết':'Không tính cam kết',marking=Boolean(task.requiresTeacherMarking);return `<label class="commitment-control ${eligible?'':'is-locked'}" title="${eligible?'Bật để tính task này vào cam kết học tập.':'Bài Giáo viên giao thêm không tính vào cam kết học tập.'}"><span>${label}</span><span class="commitment-switch"><input type="checkbox" data-commitment-task="${task.id}" ${checked?'checked':''} ${eligible?'':'disabled'} aria-label="${label}: ${task.title}"><span class="commitment-track" aria-hidden="true"></span></span></label><label class="commitment-control teacher-marking-control" title="Bật để task này xuất hiện trong luồng Chấm bài của Giáo viên."><span>GV chấm</span><span class="commitment-switch"><input type="checkbox" data-teacher-marking-task="${task.id}" ${marking?'checked':''} aria-label="Giáo viên chấm: ${task.title}"><span class="commitment-track" aria-hidden="true"></span></span></label>`;}
-  function curriculumEdit(){return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT / GIÁO ÁN</p><h1>Write Speak 6.0</h1><p>42 Buổi · Mỗi task hiển thị đúng nội dung Team học thuật đã thiết lập cho học viên.</p></div>${button('↑ Import Excel','choose-import','outline')}</div><div class="session-list academic-session-grid">${Array.from({length:42},(_,index)=>index+1).map(session=>{const list=tasks().filter(task=>task.session===session&&!task.pathwayOnly),open=state.openSessions.includes(session),exam=session===41?Object.entries(examPapers).map(([code,paper])=>`<div class="task-row"><div><b>${paper.title}</b><small>${paper.prompt}</small></div>${button('Chỉnh sửa','edit-exam-paper','outline',`data-code="${code}"`)}</div>`).join(''):'';return `<article class="session ${open?'open':''}"><div class="session-title-row"><button class="session-head" data-action="toggle-session" data-session="${session}"><b>${open?'<i class=ic-down></i>':'›'}</b><span><strong>Buổi ${session} · ${sessionName(session)}</strong><small>${list.length} task${session===41?' · 3 mã đề Writing':''}</small></span></button>${button('+ Thêm task','add-session-task','outline',`data-session="${session}"`)}</div>${open?`<div class="session-body">${list.map(task=>`<div class="task-row"><div><b>${task.title}</b><small>${task.type==='speaking'?'Video câu hỏi / câu hỏi trực tiếp':task.type==='quizlet'?'Link Quizlet':task.type==='wt1'||task.type==='wt2'?'Ảnh đề / đề bài / gợi ý':'Bài theo lộ trình'}</small></div><div class="task-actions">${commitmentToggle(task)}${button('Chỉnh sửa','edit-task','outline',`data-id="${task.id}"`)}${button('Xóa','delete-task','outline',`data-id="${task.id}"`)}</div></div>`).join('')}${exam}</div>`:''}</article>`}).join('')}</div>`;}
   root.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger||!['delete-task','confirm-delete-task'].includes(trigger.dataset.action))return;event.stopImmediatePropagation();const taskId=trigger.dataset.id;if(trigger.dataset.action==='delete-task'){const task=taskById(taskId);if(!task)return;modal(`<h2>Xóa task?</h2><p>Task <b>${escape(task.title)}</b> sẽ không còn hiển thị cho học viên trong giáo án này.</p><p class="muted">Bạn có thể khôi phục từ dữ liệu nguồn khi triển khai hệ thống chính thức.</p><div class="modal-actions">${button('Giữ lại','close-modal','outline')}${button('Xóa task','confirm-delete-task','primary',`data-id="${taskId}"`)}</div>`);return;}const isMasterTask=(currentCurriculum()?.tasks||[]).some(task=>task.id===taskId);if(isMasterTask)state.hiddenTaskIds=[...new Set([...state.hiddenTaskIds,taskId])];else state.customTasks=state.customTasks.filter(task=>task.id!==taskId);delete state.taskEdits[taskId];save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã xóa task khỏi giáo án.');},true);
   function dashboard(){const urgent=taskById('wt1-city')||tasks().find(task=>task.type==='wt1')||tasks()[0],feedback=feedbackFor('HV-001','wt2-tech')||{score:'—',criteria:[]};return `${welcome()}<section><h2>Tiến độ của bạn</h2><div class="three">${[['wt1',12,20],['wt2',8,15],['speaking',6,10]].map(([type,done,total])=>`<article class="progress-card"><div>${badge(type)}<strong>${done} / ${total} bài</strong></div><div class="progress"><i class="${skill[type].color}" style="width:${done/total*100}%"></i></div></article>`).join('')}</div></section><div class="two"><article class="card priority"><span class="eyebrow">VIỆC QUAN TRỌNG NHẤT HÔM NAY</span>${badge(urgent.type)}<h3>${urgent.title}</h3><p>Hạn nộp: <b>${date(dueFor(urgent))}</b></p>${button(urgent.type==='quizlet'?'Mở Quizlet':'Làm bài ngay','open-task','primary',`data-id="${urgent.id}"`)}</article><article class="card feedback"><span class="eyebrow">GIÁO VIÊN VỪA NHẮN BẠN</span><h3><b class="score">${feedback.score}</b> Writing Task 2</h3><p>${feedback.comment||'Chưa có feedback mới.'}</p><div>${feedback.criteria.map(item=>`<span class="chip">${item}</span>`).join('')}</div>${button('Xem toàn bộ nhận xét','open-result','outline')}</article></div>`;}
   function speaking(task){const classId=currentStudentClassId(),studentId=currentStudentId(),key=classTaskIdFor(classId,task),saved=database.submissions?.[studentId]?.videos?.[key]||database.submissions?.[studentId]?.videos?.[task.id]||state.videos[key]||state.videos[task.id];return `<div class="heading"><div><p class="eyebrow">BUỔI ${task.session} / SPEAKING</p><h1>${task.title}</h1><p>Hạn nộp: ${date(dueFor(task,classId))}</p></div></div><section class="speaking"><div class="source-video">${taskSourceVideoEmbed(task.video,'Video câu hỏi')}</div><h2>Nộp link video YouTube</h2><p>Đăng video ở chế độ <b>Unlisted</b>, sau đó dán link tại đây để giáo viên có thể xem trực tiếp.</p><div class="link-form"><input id="youtube-link" value="${escape(saved||'')}" placeholder="https://www.youtube.com/watch?v=..." />${button('Kiểm tra & lưu link','save-video')}</div><div id="video-preview">${saved?youtubePreview(saved):''}</div></section>`;}
@@ -2488,9 +2501,8 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if(!name||!completionDate){notify('Hãy nhập họ tên và ngày kết khoá trước khi tải chứng chỉ.');return;}
     certificateTools.downloadCertificate?.({name,completionDate,nameSize}).then(()=>notify('Đã tạo chứng chỉ PDF. File đang được tải xuống.')).catch(()=>notify('Không thể tạo file chứng chỉ. Vui lòng thử lại.'));
   },true);
-  function curriculumEdit(){const curriculum=currentCurriculum(),list=(curriculum.tasks||[]).filter(task=>!task.archived);return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT / GIÁO ÁN</p><h1>${escape(curriculum.name)}</h1><p>${curriculum.sessions||42} Buổi · ${curriculum.id==='write-speak-60'?'Giáo án hiện hành của IPU.':'Bản sao độc lập — các thay đổi không ảnh hưởng Write Speak 6.0.'}</p></div>${button('Duplicate giáo án','duplicate-curriculum','outline',`data-curriculum-id="${curriculum.id}"`)}</div><div class="session-list academic-session-grid">${Array.from({length:curriculum.sessions||42},(_,index)=>index+1).map(session=>{const sessionTasks=list.filter(task=>task.session===session),open=state.openSessions.includes(session);return `<article class="session ${open?'open':''}"><div class="session-title-row"><button class="session-head" data-action="toggle-session" data-session="${session}"><b>${open?'<i class=ic-down></i>':'›'}</b><span><strong>Buổi ${session} · ${sessionName(session)}</strong><small>${sessionTasks.length} task</small></span></button>${button('+ Thêm task','add-duplicate-task','outline',`data-session="${session}"`)}</div>${open?`<div class="session-body">${sessionTasks.map(task=>`<div class="task-row"><div><b>${escape(task.title)}</b><small>${task.type==='speaking'?'Video câu hỏi / câu hỏi trực tiếp':task.type==='quizlet'?'Link Quizlet':'Ảnh đề / đề bài / gợi ý'}</small></div><div class="task-actions task-actions-optimised"><div class="task-toggles">${commitmentToggle(task)}</div><div class="task-action-buttons">${button('Chỉnh sửa','edit-live-master-task','outline',`data-id="${task.id}"`)}${button('Xem','preview-student-task','outline',`data-id="${task.id}"`)}${button('<i class=ic-trash></i>','delete-master-task','outline icon-button danger-action',`data-id="${task.id}" title="Xóa task" aria-label="Xóa task"`)}</div></div></div>`).join('')||'<p class="empty">Chưa có task cho Buổi này.</p>'}</div>`:''}</article>`}).join('')}</div>`;}
-  document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger)return;const action=trigger.dataset.action;if(!['curriculum-edit','duplicate-curriculum','confirm-duplicate-curriculum','add-duplicate-task','save-duplicate-task','edit-duplicate-task','save-duplicate-task-edit'].includes(action))return;event.stopImmediatePropagation();const curriculumId=trigger.dataset.curriculumId||state.params.curriculumId||'write-speak-60',curriculum=database.curricula[curriculumId];if(action==='curriculum-edit'){go('curriculum-edit',{curriculumId:trigger.dataset.curriculumId});return;}if(action==='duplicate-curriculum'){modal(`<h2>Duplicate giáo án</h2><p>Tạo một bản sao độc lập để chỉnh sửa Version 2 mà không ảnh hưởng giáo án hiện tại.</p><label>Tên giáo án mới<input id="duplicate-curriculum-name" value="${escape(curriculum.name)} – Version 2"/></label>${button('Tạo bản sao','confirm-duplicate-curriculum','primary',`data-curriculum-id="${curriculumId}"`)}`);return;}if(action==='confirm-duplicate-curriculum'){const name=document.querySelector('#duplicate-curriculum-name').value.trim();if(!name){notify('Hãy nhập tên giáo án mới.');return;}const newId=`curriculum-${Date.now()}`;database.curricula[newId]=JSON.parse(JSON.stringify({...curriculum,id:newId,name}));save();document.querySelector('#modal-root').innerHTML='';go('curriculum-edit',{curriculumId:newId});notify('Đã tạo bản sao giáo án.');return;}if(action==='add-duplicate-task'){modal(`<h2>Thêm task · Buổi ${trigger.dataset.session}</h2><label>Tên task<input id="duplicate-task-title" placeholder="Ví dụ: Luyện Overview"/></label><label>Loại task<select id="duplicate-task-type"><option value="speaking">Speaking</option><option value="wt1">Writing Task 1</option><option value="wt2">Writing Task 2</option><option value="quizlet">Quizlet</option></select></label>${button('Thêm task','save-duplicate-task','primary',`data-session="${trigger.dataset.session}"`)}`);return;}if(action==='save-duplicate-task'){const title=document.querySelector('#duplicate-task-title').value.trim(),type=document.querySelector('#duplicate-task-type').value;if(!title){notify('Hãy nhập tên task.');return;}currentCurriculum().tasks.push({id:`${currentCurriculum().id}-task-${Date.now()}`,session:Number(trigger.dataset.session),type,title,instructions:'Hướng dẫn từ Team học thuật.',status:'missing',commitmentEligible:true});save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã thêm task vào giáo án này.');return;}if(action==='edit-duplicate-task'){const task=currentCurriculum().tasks.find(item=>item.id===trigger.dataset.id);if(!task)return;modal(`<h2>Chỉnh sửa task</h2><label>Tên task<input id="duplicate-edit-title" value="${escape(task.title)}"/></label><label>Hướng dẫn / đề bài<textarea id="duplicate-edit-instructions">${escape(task.instructions||'')}</textarea></label>${button('Lưu thay đổi','save-duplicate-task-edit','primary',`data-id="${task.id}"`)}`);return;}if(action==='save-duplicate-task-edit'){const task=currentCurriculum().tasks.find(item=>item.id===trigger.dataset.id);task.title=document.querySelector('#duplicate-edit-title').value.trim()||task.title;task.instructions=document.querySelector('#duplicate-edit-instructions').value.trim()||task.instructions;save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã lưu task trong giáo án này.');}},true);
-  document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger||!['delete-duplicate-task','confirm-delete-duplicate-task'].includes(trigger.dataset.action))return;event.stopImmediatePropagation();const task=currentCurriculum().tasks.find(item=>item.id===trigger.dataset.id);if(!task)return;if(trigger.dataset.action==='delete-duplicate-task'){modal(`<h2>Xóa task?</h2><p><b>${escape(task.title)}</b> sẽ bị xóa khỏi giáo án này.</p><div class="modal-actions">${button('Giữ lại','close-modal','outline')}${button('Xóa task','confirm-delete-duplicate-task','primary',`data-id="${task.id}"`)}</div>`);return;}currentCurriculum().tasks=currentCurriculum().tasks.filter(item=>item.id!==task.id);save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã xóa task khỏi giáo án.');},true);
+  function curriculumEdit(...args){return academicModule.curriculumEdit(...args);}
+  academicModule?.installCurriculumDuplicate(sharedScope);
   document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action="confirm-delete-class-curriculum-task"]');if(!trigger)return;event.stopImmediatePropagation();const classId=trigger.dataset.classId||state.params.classId||'class-ws-k12',taskId=trigger.dataset.id,copy=classCurriculum(classId),isAdded=copy.addedTasks.some(task=>task.id===taskId);if(isAdded)copy.addedTasks=copy.addedTasks.filter(task=>task.id!==taskId);else if(database.classTasks.some(task=>task.id===taskId)){state.customTasks=state.customTasks.filter(task=>task.id!==taskId);database.classTasks=state.customTasks;}else copy.hiddenTaskIds=[...new Set([...copy.hiddenTaskIds,taskId])];delete copy.taskEdits[taskId];save();document.querySelector('#modal-root').innerHTML='';render();notify('Đã xóa task khỏi giáo án riêng của lớp.');},true);
   document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action="open-class-submission"]');if(!trigger)return;event.stopImmediatePropagation();const task=taskById(trigger.dataset.id);if(!task)return;go(task.type==='speaking'?'speaking-marking':'marking',{id:task.id,studentId:trigger.dataset.studentId,classId:trigger.dataset.classId||defaultClassId});},true);
   if(authBridge?.publishFeedback){const publishFeedback=authBridge.publishFeedback.bind(authBridge);authBridge.publishFeedback=async options=>{await window.ipuCommitFeedbackDraft?.();const result=await publishFeedback(options);if(result?.version?.id)delete database.feedbackDrafts[`${state.accountId}:${result.version.id}`];return result;};}
@@ -2671,7 +2683,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   };
   // Team Aca controls the rollout scope after editing the master curriculum.
   // Existing classes do not receive a master change until selected here.
-  const curriculumEditWithRollout = curriculumEdit;
+  academicModule?.installCurriculumRolloutView(sharedScope);
   const studyStatusLabel = status => ({in_progress:'Đang học',upcoming:'Sắp khai giảng',completed:'Đã hoàn thành',cancelled:'Đã hủy'}[status]||'Chưa xác định');
   // `classes.status` is the canonical lifecycle enum stored by Supabase.
   // `learningStatus` is a human-readable compatibility label which may be
@@ -2687,75 +2699,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   const isCurrentClass = record => ['in_progress', 'đang học', 'dang hoc', 'active'].includes(classLifecycle(record));
   const isUpcomingClass = record => ['upcoming', 'sắp khai giảng', 'sap khai giang'].includes(classLifecycle(record));
   const isCurriculumDeployment = record => Boolean(record?.curriculumId) && !['completed', 'cancelled', 'đã kết thúc', 'da ket thuc', 'đã hủy', 'da huy'].includes(classLifecycle(record));
-  curriculumEdit = function(){
-    const curriculum=currentCurriculum();
-    const active=database.classes.filter(item=>classUsesCurriculum(item,curriculum.id)&&isCurriculumDeployment(item));
-    const rollout=`<section class="card curriculum-rollout"><div><p class="eyebrow">MÃ GIÁO ÁN: ${escape(curriculum.id)}</p></div></section>`;
-    return curriculumEditWithRollout().replace('<div class="session-list academic-session-grid">',rollout+'<div class="session-list academic-session-grid">');
-  };
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action]');
-    if(!trigger||!['open-curriculum-rollout','apply-curriculum-rollout','open-curriculum-save-as','confirm-curriculum-save-as'].includes(trigger.dataset.action))return;
-    event.stopImmediatePropagation();
-    const curriculumId=trigger.dataset.curriculumId||state.params.curriculumId||'write-speak-60';
-    const curriculum=database.curricula[curriculumId];
-    if(!curriculum)return;
-    const active=database.classes.filter(item=>classUsesCurriculum(item,curriculumId)&&isCurrentClass(item));
-    if(trigger.dataset.action==='open-curriculum-rollout'){
-      const totalSessions=Number(curriculum.sessions)||42;
-      const classRow=item=>{
-        const cur=Math.max(0,Number(classProgressSession(item))||0);
-        const nothingLeft=cur>=totalSessions;
-        const same=item.revisionId&&item.revisionId===curriculum.revisionId;
-        const note=nothingLeft?'Đã học hết các Buổi, không còn gì để đổi':same?'Đã dùng Version này':`Đổi từ Buổi ${cur+1}; Buổi 1–${cur} giữ nguyên`;
-        return `<label class="rollout-class-option ${nothingLeft||same?'is-disabled':''}"><span><b>${escape(item.name||item.id)}</b><small> · Buổi ${cur}/${totalSessions} · đang dùng ${escape(revisionLabelForClass(item))}</small><small class="rollout-from">${escape(note)}</small></span><input type="checkbox" name="rollout-class" value="${escape(item.id)}" ${nothingLeft||same?'disabled':'checked'}/></label>`;
-      };
-      modal(`<h2>Áp dụng Version cho lớp</h2><p><b>${escape(curriculum.name)}</b> · Version <b>${escape(curriculum.version||'mới nhất')}</b>. Buổi đã học không bao giờ bị đổi; lớp chỉ nhận nội dung từ buổi tiếp theo.</p><div class="rollout-scope-options"><label class="rollout-choice"><input type="radio" name="rollout-scope" value="local" checked/> <span><b>Chỉ các lớp tôi chọn bên dưới</b><small>Lớp không chọn giữ Version cũ. Lớp mở sau dùng Version này.</small></span></label><label class="rollout-choice"><input type="radio" name="rollout-scope" value="comprehensive"/> <span><b>Tất cả ${active.length} lớp đang học</b><small>Các lớp đang học đều nhận Version này; lớp mở sau cũng dùng Version này.</small></span></label></div><label>Ghi chú thay đổi<input id="curriculum-update-note" placeholder="Ví dụ: Sửa đề Writing Buổi 25"/></label><div class="rollout-class-list">${active.length?active.map(classRow).join(''):'<p class="muted">Chưa có lớp nào đang học theo giáo án này.</p>'}</div><div class="modal-actions">${button('Áp dụng','apply-curriculum-rollout','primary',`data-curriculum-id="${curriculumId}"`)}${button('Lưu thành giáo án mới','open-curriculum-save-as','outline',`data-curriculum-id="${curriculumId}"`)}${button('Hủy','close-modal','outline')}</div>`);
-      return;
-    }
-    if(trigger.dataset.action==='open-curriculum-save-as'){
-      modal(`<h2>Lưu thành giáo án mới</h2><p>Giáo án mới hoàn toàn độc lập với <b>${escape(curriculum.name)}</b>. Lớp đang học và các Version cũ không bị thay đổi.</p><label>Tên giáo án mới<input id="save-as-curriculum-name" placeholder="Ví dụ: Write-Speak 6.1"/></label><label>Mã giáo án mới<input id="save-as-curriculum-id" placeholder="Ví dụ: write-speak-61"/></label><label>Tên level (không bắt buộc)<input id="save-as-level-name" placeholder="Ví dụ: Write-Speak"/></label><div class="modal-actions">${button('Lưu giáo án mới','confirm-curriculum-save-as','primary',`data-curriculum-id="${curriculumId}"`)}${button('Hủy','close-modal','outline')}</div>`);return;
-    }
-    if(trigger.dataset.action==='confirm-curriculum-save-as'){
-      const newName=document.querySelector('#save-as-curriculum-name')?.value.trim();
-      const newId=document.querySelector('#save-as-curriculum-id')?.value.trim().toLowerCase();
-      const levelName=document.querySelector('#save-as-level-name')?.value.trim()||'';
-      if(!newName||!newId){notify('Hãy nhập tên và mã giáo án mới.');return;}
-      if(!state.authenticated||!authBridge?.enabled||!curriculum.revisionId){notify('Hãy đăng nhập Team học thuật và chọn Version hợp lệ.');return;}
-      try{await authBridge.saveCurriculumAs({sourceCurriculumId:curriculum.id,sourceRevisionId:curriculum.revisionId,curriculumId:newId,name:newName,levelName});document.querySelector('#modal-root').innerHTML='';await refreshLiveDomain();go('curriculum-edit',{curriculumId:newId});notify('Đã lưu thành giáo án mới độc lập.');}catch(error){notify(error instanceof Error?error.message:'Không thể lưu thành giáo án mới.');}return;
-    }
-    const scope=document.querySelector('input[name="rollout-scope"]:checked')?.value||'comprehensive';
-    const selectedActiveIds=[...document.querySelectorAll('input[name="rollout-class"]:checked')].map(input=>input.value);
-    if(scope==='local'&&!selectedActiveIds.length){notify('Hãy chọn ít nhất một lớp đang học để phát hành cục bộ.');return;}
-    const note=document.querySelector('#curriculum-update-note')?.value.trim()||'Cập nhật giáo án';
-    if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập để áp dụng giáo án trực tiếp trên IPU.');return;}
-    // The rollout only distributes a revision that has already been saved by
-    // the task editor.  It must never fabricate an empty revision here, as
-    // that could replace a class's usable curriculum with an incomplete one.
-    if(!curriculum.revisionId){notify('Chưa có thay đổi giáo án nào được lưu trên IPU. Hãy mở task cần sửa và bấm “Lưu thay đổi” trước, rồi quay lại chọn phạm vi cập nhật.');return;}
-    try{
-      const appliedCount=await authBridge.publishCurriculumVersion({curriculumId,revisionId:curriculum.revisionId,mode:scope,selectedClassIds:selectedActiveIds,note});
-      // Re-read the class copies that the rollout RPC just materialised.  This
-      // is the same data a learner receives after a fresh login, and avoids a
-      // misleading browser-only view after Academic applies an update.
-      await refreshLiveDomain();
-    }catch(error){notify(error instanceof Error?error.message:'Không thể áp dụng giáo án cho các lớp đã chọn.');return;}
-    const classIds=scope==='comprehensive'?active.map(item=>item.id):selectedActiveIds;
-    classIds.forEach(classId=>{
-      const copy=classCurriculum(classId);
-      copy.baseTasks=JSON.parse(JSON.stringify(curriculum.tasks||[]));
-      copy.baseRevisionId=curriculum.revisionId;
-      const record=database.classes.find(item=>item.id===classId);
-      if(record){record.curriculumRevisionId=curriculum.revisionId;record.revisionId=curriculum.revisionId;}
-    });
-    database.curriculumUpdates.push({id:curriculum.revisionId,curriculumId,note,scope,appliedClassIds:classIds,updatedAt:new Date().toISOString(),updatedBy:state.accountId});
-    document.querySelector('#modal-root').innerHTML='';
-    render();
-    const message=scope==='local'
-      ?`Đã phát hành Version mới cho ${classIds.length} lớp được chọn; lớp khai giảng sau cũng dùng Version này.`
-      :`Đã phát hành toàn diện: ${classIds.length} lớp đang học và các lớp khai giảng sau dùng Version mới.`;
-    notify(message);
-  },true);
+  academicModule?.installCurriculumRollout(sharedScope);
   // One shared relationship pool supplies the visible history for both learners
   // and teachers. A completed class is never deleted from that history.
   // `learning_status` existed before the English lifecycle values were
@@ -4547,89 +4491,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     seeded.W31 ??= Math.max(0,final-.5);
     seeded.W32 ??= final;
   });
-  state.academicStatMetrics ||= ['entry','final','improvement'];
-  state.academicStatLevel ||= '*';
-  state.academicStatFrom ||= '2026-01-01';
-  state.academicStatTo ||= '2026-12-31';
-  const academicMetricLabels={entry:'Điểm đầu khóa',mid:'Điểm giữa kỳ',final:'Điểm cuối khóa',real:'Điểm thi thật',improvement:'Cải thiện sau khóa'};
-  const academicSkillLabels={L:'Listening',R:'Reading',S:'Speaking',W1:'Writing Task 1',W2:'Writing Task 2',WO:'Overall Writing'};
-  const levelCatalog=[
-    ['pre-reading-listening','Pre Reading Listening'],['pre-writing-speaking','Pre Writing Speaking'],
-    ['read-lis-60','Read-Lis 6.0'],['write-speak-60','Write-Speak 6.0'],['advanced','Advanced']
-  ];
-  const academicAvailableClasses=()=>database.classes.filter(record=>{
-    const started=String(record.startDate||'');
-    return (state.academicStatLevel==='*'||record.curriculumId===state.academicStatLevel)&&started>=state.academicStatFrom&&started<=state.academicStatTo;
-  });
-  const academicClasses=()=>{const available=academicAvailableClasses(),selection=state.academicStatClassSelection;return Array.isArray(selection)?available.filter(record=>selection.includes(record.id)):available;};
-  const scoreForAcademicMetric=(studentId,skill,metric)=>{
-    const point=studentScores(studentId),latest=latestRealExam(studentId);
-    const writingAt=(taskOne,taskTwo)=>{
-      if(!Number.isFinite(point[taskOne])||!Number.isFinite(point[taskTwo]))return null;
-      return roundWriting((Number(point[taskOne])+Number(point[taskTwo])*2)/3);
-    };
-    const values={
-      entry:{L:point.L1,R:point.R1,S:point.S1,W1:point.W11,W2:point.W12,WO:writingAt('W11','W12')},
-      mid:{S:point.S2},
-      final:{L:point.L3,R:point.R3,S:point.S3,W1:point.W31,W2:point.W32,WO:writingOverall(studentId)},
-      real:{L:latest?.scores?.L,R:latest?.scores?.R,S:latest?.scores?.S,WO:latest?.scores?.W},
-    };
-    if(metric==='improvement'){
-      const end=scoreForAcademicMetric(studentId,skill,'final');
-      const start=scoreForAcademicMetric(studentId,skill,'entry');
-      return Number.isFinite(end)&&Number.isFinite(start)?Number((end-start).toFixed(1)):null;
-    }
-    return values[metric]?.[skill] ?? null;
-  };
-  const bandLabel=value=>`${Number(value)>0?'+':''}${Number(value).toFixed(1)}`;
-  const academicChart=(metric,skill,students)=>{
-    const values=students.map(student=>scoreForAcademicMetric(student.id,skill,metric)).filter(Number.isFinite);
-    if(!values.length)return `<article class="academic-chart academic-chart-empty"><h3>${academicSkillLabels[skill]}</h3><p>Chưa có dữ liệu ${academicMetricLabels[metric].toLowerCase()} cho kỹ năng này.</p></article>`;
-    const bins=new Map();
-    values.forEach(value=>{const band=Math.round(value*2)/2;bins.set(band,(bins.get(band)||0)+1);});
-    const ordered=[...bins.entries()].sort((a,b)=>a[0]-b[0]);
-    const maximum=Math.max(...ordered.map(([,count])=>count));
-    return `<article class="academic-chart"><div class="academic-chart-title"><h3>${academicSkillLabels[skill]}</h3><span>${values.length} học viên có điểm</span></div><div class="band-chart" aria-label="Phân bố ${academicSkillLabels[skill]} ${academicMetricLabels[metric]}">${ordered.map(([band,count])=>`<div class="band-column"><b>${count}</b><i style="height:${Math.max(14,Math.round(count/maximum*118))}px"></i><small>${bandLabel(band)}</small></div>`).join('')}</div></article>`;
-  };
-  academicStats = function(){
-    const availableClasses=academicAvailableClasses(),classList=academicClasses(),selection=state.academicStatClassSelection,selectedIds=new Set(Array.isArray(selection)?selection:availableClasses.map(record=>record.id));
-    const learners=classList.flatMap(record=>rosterForClass(record.id));
-    const metrics=state.academicStatMetrics;
-    return `<div class="heading"><div><p class="eyebrow">TEAM HỌC THUẬT / THỐNG KÊ</p><h1>Phân bố điểm theo level</h1><p>Mỗi cột là số học viên tại một band điểm. Dữ liệu lấy trực tiếp từ điểm từng học viên của các lớp được chọn; không có điểm trung bình.</p></div></div>
-      <section class="academic-stat-controls card"><div class="academic-filter-main-row"><div class="academic-filter-row"><label>Từ ngày khai giảng<input type="date" value="${state.academicStatFrom}" data-action="academic-stat-date" data-date-key="from"/></label><label>Đến ngày khai giảng<input type="date" value="${state.academicStatTo}" data-action="academic-stat-date" data-date-key="to"/></label></div><div class="academic-level-toggles"><b>Level lớp</b><div><button class="academic-filter-chip ${state.academicStatLevel==='*'?'active':''}" data-action="select-academic-stat-level" data-level="*" aria-pressed="${state.academicStatLevel==='*'}">Mọi level</button>${levelCatalog.map(([id,label])=>`<button class="academic-filter-chip ${id===state.academicStatLevel?'active':''}" data-action="select-academic-stat-level" data-level="${id}" aria-pressed="${id===state.academicStatLevel}">${label}</button>`).join('')}</div></div></div><div class="academic-metric-toggles"><b>Hiển thị loại điểm</b>${Object.entries(academicMetricLabels).map(([id,label])=>`<button class="metric-toggle ${metrics.includes(id)?'active':''}" data-action="toggle-academic-metric" data-metric="${id}" aria-pressed="${metrics.includes(id)}">${label}</button>`).join('')}</div><div class="academic-class-picker"><div class="academic-section-heading"><h2>Chọn lớp được thống kê</h2><span>${classList.length}/${availableClasses.length} lớp đang chọn</span></div><div class="academic-class-buttons"><button class="academic-class-chip ${Array.isArray(selection)?'':'active'}" data-action="toggle-academic-stat-classes-all" aria-pressed="${!Array.isArray(selection)}">Mọi lớp</button>${availableClasses.map(record=>`<button class="academic-class-chip ${selectedIds.has(record.id)?'active':''}" data-action="toggle-academic-stat-class" data-class-id="${escape(record.id)}" aria-pressed="${selectedIds.has(record.id)}">${escape(record.name)} · ${escape(record.teacherName||'Chưa gán GV')}</button>`).join('')||'<span class="muted">Không có lớp nào trong bộ lọc hiện tại.</span>'}</div></div></section>
-      <section class="academic-stat-summary"><b>${learners.length} học viên</b><span>${classList.length} lớp được chọn trong vùng thời gian</span></section>
-      ${metrics.length?metrics.map(metric=>`<section class="academic-metric-section"><div class="academic-section-heading"><h2>${academicMetricLabels[metric]}</h2><span>${metric==='improvement'?'Điểm cuối khóa trừ điểm đầu khóa':'Phân bố band theo dữ liệu đã nhập'}</span></div><div class="academic-chart-grid">${['L','R','S','W1','W2','WO'].map(skill=>academicChart(metric,skill,learners)).join('')}</div></section>`).join(''):'<section class="card"><p>Chọn ít nhất một loại điểm để xem biểu đồ.</p></section>'}
-      `;
-  };
-  document.addEventListener('click',event=>{
-    const level=event.target.closest('[data-action="select-academic-stat-level"]');
-    const all=event.target.closest('[data-action="toggle-academic-stat-classes-all"]');
-    const classButton=event.target.closest('[data-action="toggle-academic-stat-class"]');
-    if(!level&&!all&&!classButton)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    if(level){state.academicStatLevel=level.dataset.level;state.academicStatClassSelection=null;}
-    else if(all)state.academicStatClassSelection=null;
-    else{
-      const candidates=academicAvailableClasses(),currentSelection=Array.isArray(state.academicStatClassSelection)?state.academicStatClassSelection:candidates.map(record=>record.id),classId=classButton.dataset.classId;
-      state.academicStatClassSelection=currentSelection.includes(classId)?currentSelection.filter(id=>id!==classId):[...currentSelection,classId];
-    }
-    save();render();
-  },true);
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="toggle-academic-metric"]');
-    if(!trigger)return;
-    event.stopImmediatePropagation();
-    const metric=trigger.dataset.metric;
-    state.academicStatMetrics=state.academicStatMetrics.includes(metric)?state.academicStatMetrics.filter(item=>item!==metric):[...state.academicStatMetrics,metric];
-    save();render();
-  },true);
-  document.addEventListener('change',event=>{
-    const input=event.target.closest('[data-action]');
-    if(!input)return;
-    if(input.dataset.action==='academic-stat-date'){
-      state[input.dataset.dateKey==='from'?'academicStatFrom':'academicStatTo']=input.value;save();render();
-    }
-  },true);
+  academicModule?.installAcademicStats(sharedScope);
   // Task authoring is shared by Team Aca (master curriculum) and Teachers
   // (their class-local copy). The same task type is what drives the learner
   // submission surface and whether that submission enters Teacher marking.
@@ -4881,111 +4743,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const html=courseWithConfiguredTasks();
     return html.replace(/data-action="open-task"/g,'data-action="open-configured-task"');
   };
-  const curriculaWithTaskBuilder=curricula;
-  curricula=function(){
-    const items=Object.values(database.curricula||{});
-    const base=curriculaWithTaskBuilder().replace('</div></div><div class="class-toolbar">','</div>'+button('+ Tạo giáo án','create-curriculum','outline')+'</div><div class="class-toolbar">');
-    return items.length?base:base.replace('<div class="curricula', '<section class="card empty-live-dashboard"><h2>Chưa tải được danh sách giáo án</h2><p>Kiểm tra kết nối dữ liệu IPU rồi thử tải lại. Khi dữ liệu chưa sẵn sàng, trang sẽ không tự thay bằng giáo án mẫu.</p>'+button('Tải lại dữ liệu','reload-academic-curriculum','outline')+'</section><div class="curricula');
-  };
-  // Nút dọn ảnh base64 còn sót trong đề cũ (Thầy duyệt 2026-12-05).
-  const curriculaWithImageCleanup=curricula;
-  curricula=function(){const html=curriculaWithImageCleanup(),count=state.authenticated&&authBridge?.enabled&&typeof authBridge.countInlineTaskImages==='function'?authBridge.countInlineTaskImages():0;if(!count)return html;const banner=`<section class="card inline-image-cleanup" role="status"><div><b>${count} đề còn ảnh dán thẳng trong nội dung</b><p>Các ảnh này làm mỗi lần HV mở web phải tải nặng hơn. Bấm “Dọn ảnh” để chuyển ảnh ra kho tệp, nội dung đề giữ nguyên.</p></div><button type="button" class="btn" data-action="clean-inline-task-images">Dọn ảnh</button></section>`;return html.includes('<div class="class-toolbar">')?html.replace('<div class="class-toolbar">',banner+'<div class="class-toolbar">'):banner+html;};
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action="clean-inline-task-images"]');if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    if(!state.authenticated||!authBridge?.moveInlineTaskImagesToStorage){notify('Đăng nhập Team Học thuật để dọn ảnh.');return;}
-    trigger.disabled=true;
-    try{
-      const result=await authBridge.moveInlineTaskImagesToStorage((done,total)=>{trigger.textContent=`Đang dọn ${done}/${total}…`;});
-      await window.ipuReloadLiveData?.({renderView:false});render();
-      notify(result.failed.length?`Đã dọn ${result.tasks} đề (${result.images} ảnh). Chưa dọn được ${result.failed.length} đề: ${result.failed.join('; ')}`:`Đã dọn ${result.tasks} đề, chuyển ${result.images} ảnh ra kho tệp.`);
-    }catch(error){trigger.disabled=false;trigger.textContent='Dọn ảnh';notify(error instanceof Error?error.message:'Không thể dọn ảnh.');}
-  },true);
-
-  const curriculumEditWithTaskBuilder=curriculumEdit;
-  curriculumEdit=function(){
-    const base=curriculumEditWithTaskBuilder();
-    const curriculum=currentCurriculum();
-    return base.replace('<div class="session-list',`${button('↓ Xuất Excel','export-curriculum-excel','outline',`data-curriculum-id="${curriculum.id}"`)}${button('Set deadline','configure-deadlines','outline')}<div class="session-list`)
-      .replace(/data-action="add-duplicate-task"/g,'data-action="open-configured-academic-task"');
-  };
-  // The Academic preview reuses the learner course layout but never creates a
-  // draft, submission or local learner state. It is purely a read-only check
-  // of the currently selected master-curriculum revision.
-  const academicStudentPreview=()=>{
-    const curriculum=currentCurriculum(), sessions=Array.from({length:curriculum?.sessions||0},(_,index)=>index+1);
-    const visibleTasks=(curriculum?.tasks||[]).filter(task=>!task.archived);
-    const taskCard=task=>`<article class="student-task-card student-preview-task"><div><b title="${escape(task.title)}">${escape(shortTaskTitle(task))}</b><small>${task.requiresTeacherMarking?'Giáo viên sẽ chấm':'Học viên tự đánh dấu hoàn thành'}</small></div><span class="compact-deadline">Deadline <strong>Theo lịch lớp</strong></span>${button('Xem trước','preview-student-task','outline',`data-id="${task.id}"`)}</article>`;
-    return `<div class="heading course-heading academic-student-preview-heading"><div><p class="eyebrow">TEAM HỌC THUẬT / XEM NHƯ HỌC VIÊN</p><h1>${escape(curriculum?.name||'Giáo án')}</h1><p>Đây là giao diện học viên sẽ thấy sau khi lớp được áp dụng giáo án này. Chế độ xem trước chỉ đọc, không tạo bài nộp hay thay đổi dữ liệu.</p></div>${button('← Quay lại giáo án','nav','outline','data-route="curriculum-edit"')}</div><section class="card preview-notice"><i class=ic-eye></i> Đang xem giao diện Học viên · Nội dung hiển thị theo giáo án hiện hành</section><div class="session-list course-session-grid compact-course-grid">${sessions.map(session=>{const list=visibleTasks.filter(task=>task.session===session),open=state.openSessions.includes(session);return `<article class="session student-session session-status-upcoming ${open?'open':''}"><button class="session-head" data-action="toggle-session" data-session="${session}"><b>${open?'<i class=ic-down></i>':'›'}</b><span><strong>Buổi ${session} · ${escape(curriculum.sessionNames?.[session]||`Buổi ${session}`)}</strong><small>${list.length?`${list.length} task được giao`:'Chưa cập nhật nội dung'}</small></span></button>${open?`<div class="session-body compact-task-grid">${list.length?list.map(taskCard).join(''):'<p class="empty">Nội dung đang được Team học thuật cập nhật.</p>'}</div>`:''}</article>`;}).join('')}</div>`;
-  };
-  // Aca checks each task on the same full-page surface a learner receives.
-  // It intentionally has no submission or persistence actions.
-  const academicTaskPreview=task=>{
-    const curriculum=currentCurriculum();
-    if(!task)return `<section class="card"><h2>Không tìm thấy bài tập</h2>${button('← Quay lại giáo án','nav','outline','data-route="curriculum-edit"')}</section>`;
-    const mode=submissionModeFor(task);
-    const authored=task.templateHtml||task.promptHtml||task.questionHtml||escape(task.instructions||'Nội dung đang được cập nhật.');
-    const kind=taskKinds[task.taskKind]?.label||skill[task.type]?.label||'Bài tập';
-    const writing=mode==='writing_task_1'||mode==='writing_task_2'||['wt1','wt2','writingPractice','finalWriting'].includes(task.type)||['wt1','wt2','writingPractice','finalWriting'].includes(task.taskKind);
-    const sourceVideo=task.video
-      ? `<div class="source-video academic-source-video">${taskSourceVideoEmbed(task.video,'Video câu hỏi')}</div>`
-      : '<div class="academic-preview-empty">Chưa có video câu hỏi.</div>';
-    let workspace='';
-    if(mode==='document'){
-      workspace=task.taskKind==='slides'
-        ? `<section class="academic-task-preview-document academic-task-preview-document--slide"><div class="slide-answer-prompt" aria-readonly="true"><small>ĐỀ BÀI · DO GIÁO VIÊN SOẠN · CHỈ XEM</small><div>${authored}</div></div><section class="academic-preview-editor">Học viên sẽ nhập câu trả lời ngay bên dưới đề bài…</section></section>`
-        : `<div class="academic-task-preview-document"><section class="document-template"><small>TEMPLATE / HƯỚNG DẪN TỪ GIÁO VIÊN</small><div>${authored}</div></section><section class="academic-preview-editor" aria-readonly="true">Học viên sẽ soạn bài trực tiếp trên mẫu này…</section></div>`;
-    }else if(mode==='speaking_video'){
-      workspace=`<div class="academic-task-preview-workspace speaking"><section class="academic-preview-panel"><h3>Video câu hỏi</h3>${sourceVideo}</section><section class="academic-preview-panel"><h3>Bài nộp của học viên</h3><p class="muted">${escape(task.instructions||'Học viên xem video rồi dán link YouTube unlisted của mình.')}</p><label>Link video YouTube<input disabled placeholder="Học viên sẽ dán link video tại đây"></label><button class="btn primary" disabled>Nộp bài</button></section></div>`;
-    }else if(mode==='folder_link'){
-      workspace=`<section class="academic-preview-form"><div class="preview-task-instructions">${authored}</div><label>Link folder Google Drive<input disabled placeholder="Học viên sẽ dán link folder tại đây"></label><button class="btn primary" disabled>Nộp link folder</button></section>`;
-    }else if(mode==='quizlet_completion'){
-      workspace=`<section class="academic-preview-form"><div class="preview-task-instructions">${authored}</div>${task.resource?`<a class="btn outline" href="${escape(task.resource)}" target="_blank" rel="noreferrer">Mở Quizlet <i class=ic-ext></i></a>`:'<button class="btn outline" disabled>Mở Quizlet</button>'}<button class="btn primary" disabled>Đánh dấu hoàn thành</button></section>`;
-    }else if(mode==='self_completion'){
-      workspace=`<section class="academic-preview-form"><div class="preview-task-instructions">${authored}</div><button class="btn primary" disabled>Đánh dấu là đã hoàn thành</button></section>`;
-    }else if(mode==='rl_score'){
-      workspace=`<section class="academic-preview-form"><div class="preview-task-instructions">${authored}</div><div class="rl-score-fields"><label>Reading · số câu đúng<input disabled type="number" min="0" max="40" placeholder="0–40"></label><label>Listening · số câu đúng<input disabled type="number" min="0" max="40" placeholder="0–40"></label></div><p class="muted">Học viên có thể nhập từng điểm riêng; cần đủ cả hai để task được tính hoàn thành.</p><button class="btn primary" disabled>Lưu điểm</button></section>`;
-    }else if(writing){
-      const prompt=mode==='writing_task_1'||task.type==='wt1'
-        ? `${task.promptImage?`<img class="academic-preview-prompt-image" src="${escape(task.promptImage)}" alt="Ảnh đề Task 1">`:'<div class="academic-preview-empty">Ảnh đề Task 1 sẽ hiển thị ở đây.</div>'}<div class="preview-task-instructions">${authored}</div>`
-        : `<div class="preview-task-instructions"><h3>Writing prompt</h3>${authored}</div>`;
-      workspace=`<div class="academic-task-preview-workspace writing"><section class="academic-preview-panel academic-preview-prompt">${prompt}</section><section class="academic-preview-panel academic-preview-writing"><div class="academic-preview-editor" aria-readonly="true">Bài làm của học viên sẽ hiển thị và được soạn tại đây…</div><div class="academic-preview-writing-meta"><span>${task.minWords?`Tối thiểu ${task.minWords} từ`:'Yêu cầu số từ theo Task'}</span><button class="btn primary" disabled>Nộp bài</button></div></section></div>`;
-    }else{
-      workspace=`<section class="academic-preview-form"><div class="preview-task-instructions">${authored}</div><button class="btn primary" disabled>Đánh dấu hoàn thành</button></section>`;
-    }
-    return `<div class="heading academic-task-preview-heading"><div><p class="eyebrow">TEAM HỌC THUẬT / XEM GIAO DIỆN HỌC VIÊN</p><h1>${escape(task.title)}</h1><p>Buổi ${task.session} · ${escape(kind)}</p></div>${button('← Quay lại giáo án','nav','outline','data-route="curriculum-edit"')}</div><section class="academic-task-preview-notice"><i class=ic-eye></i> Chế độ xem trước: đây là giao diện làm bài của học viên. Toàn bộ thao tác trong trang này chỉ để xem, không tạo bài nộp.</section><main class="academic-task-preview-surface">${workspace}</main>`;
-  };
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action]');
-    if(!trigger)return;
-    if(trigger.dataset.action==='preview-student-curriculum'){
-      event.preventDefault();event.stopImmediatePropagation();
-      go('academic-student-preview',{curriculumId:trigger.dataset.curriculumId||currentCurriculum()?.id});
-    }
-    if(trigger.dataset.action==='preview-student-task'){
-      event.preventDefault();event.stopImmediatePropagation();
-      const task=currentCurriculum()?.tasks?.find(item=>item.id===trigger.dataset.id);
-      if(task)go('academic-task-preview',{curriculumId:currentCurriculum()?.id,id:task.id});
-    }
-  },true);
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action]');if(!trigger)return;
-    const action=trigger.dataset.action;
-    if(!['open-next-curriculum-revision','confirm-next-curriculum-revision'].includes(action))return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const curriculum=database.curricula[trigger.dataset.curriculumId||state.params.curriculumId];
-    if(!curriculum)return;
-    if(action==='open-next-curriculum-revision'){
-      modal(`<h2>Tạo Version mới</h2><p>Version mới sẽ sao chép toàn bộ nội dung của <b>${escape(curriculum.name)}</b>. Các lớp đang học vẫn giữ Version cũ cho đến khi bạn chọn áp dụng cập nhật.</p><label>Ghi chú Version<textarea id="revision-change-note" placeholder="Ví dụ: Bổ sung đề Speaking Buổi 13"></textarea></label><div class="modal-actions">${button('Tạo Version mới','confirm-next-curriculum-revision','primary',`data-curriculum-id="${curriculum.id}"`)}${button('Hủy','close-modal','outline')}</div>`);return;
-    }
-    if(!state.authenticated||!authBridge?.enabled||!curriculum.revisionId){notify('Hãy đăng nhập và mở giáo án có Version hợp lệ trên IPU.');return;}
-    const note=document.querySelector('#revision-change-note')?.value.trim()||'Cập nhật giáo án';
-    try{
-      await authBridge.createNextCurriculumRevision({curriculumId:curriculum.id,sourceRevisionId:curriculum.revisionId,changeNote:note});
-      hydrateLiveDomain(await authBridge.getDomainSnapshot());
-      document.querySelector('#modal-root').innerHTML='';render();notify('Đã tạo Version mới trên Supabase. Bạn đang chỉnh sửa bản cập nhật; các lớp cũ chưa bị thay đổi.');
-    }catch(error){notify(error instanceof Error?error.message:'Không thể tạo Version mới.');}
-  },true);
+  academicModule?.installCurriculumListAndPreview(sharedScope);
   const teacherCurriculumWithTaskBuilder=teacherClassCurriculum;
   teacherClassCurriculum=function(){return teacherCurriculumWithTaskBuilder().replace(/data-action="add-class-curriculum-task"/g,'data-action="open-configured-class-task"');};
   document.addEventListener('click',async event=>{
@@ -5455,18 +5213,9 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   };
   // Excel is the shared curriculum contract: exports can be safely backed up,
   // edited, and imported again for a new or an existing curriculum.
-  const curriculumSheetColumns=['Mã giáo án','Tên giáo án','Số buổi','Phiên bản','Ngày xuất'];
-  const curriculumTaskColumns=['Mã giáo án','Tên giáo án','Buổi','Tên buổi học','Mã task','Loại task','Tên task','Tên ngắn hiển thị','Nội dung / hướng dẫn','Gợi ý GV','Link tài nguyên','Link video','Link ảnh Task 1','Nội dung tài liệu (HTML)','Prompt Writing (HTML)','Câu hỏi Speaking (HTML)','GV chấm','Tính cam kết'];
-  const curriculumRuleColumns=['Mã giáo án','Loại task','Deadline nộp sau ngày giao','Deadline chấm sau ngày giao'];
-  const truthy=value=>['true','1','yes','có','x'].includes(String(value||'').trim().toLowerCase());
+  academicModule?.installCurriculumExcelColumns(sharedScope);
   const normalized=value=>String(value||'').trim().toLowerCase().replace(/[đ]/g,'d').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'');
-  const taskKindFromExcel=value=>{
-    const key=normalized(value);
-    const direct=Object.keys(taskKinds).find(id=>normalized(id)===key||normalized(taskKinds[id].label)===key);
-    if(direct)return direct;
-    return ({taofolder:'folder',folder:'folder',quizlet:'quizlet',personalportrait:'personal',ksmm:'ksmm',khacsaumaimai:'ksmm',slide:'slides',baitaptrongslide:'slides',speaking:'speaking',quayvideospeaking:'speaking',writingtask1:'wt1',task1:'wt1',wt1:'wt1',writingtask2:'wt2',task2:'wt2',wt2:'wt2',readinglistening:'rl',readlis:'rl',rl:'rl',thicuoikhoawriting:'finalWriting',thicuoikhoaspeaking:'finalSpeaking'})[key]||'';
-  };
-  const ruleValue=value=>String(value||'').trim().toLowerCase().replaceAll(' ','')==='course_end'?'course_end':Math.max(0,Number(value)||0);
+  academicModule?.installCurriculumExcelValues(sharedScope);
   const xmlEscape=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   const columnLetter=index=>{let value=index+1,output='';while(value){const remainder=(value-1)%26;output=String.fromCharCode(65+remainder)+output;value=Math.floor((value-1)/26);}return output;};
   const crc32=value=>{let crc=-1;for(let index=0;index<value.length;index+=1){crc^=value[index];for(let bit=0;bit<8;bit+=1)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^-1)>>>0;};
@@ -5488,57 +5237,14 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     const styles=`<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="@"/></numFmts><fonts count="1"><font><sz val="11"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF4FF"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"><color rgb="FF9CC7F5"/></left><right style="thin"><color rgb="FF9CC7F5"/></right><top style="thin"><color rgb="FF9CC7F5"/></top><bottom style="thin"><color rgb="FF9CC7F5"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf xfId="0"/><xf xfId="0" fillId="1" borderId="1" applyFill="1" applyBorder="1"/><xf xfId="0" numFmtId="164" applyNumberFormat="1"/></cellXfs></styleSheet>`;
     return zipStore([{name:'[Content_Types].xml',data:contentTypes},{name:'_rels/.rels',data:relationships},{name:'xl/workbook.xml',data:workbook},{name:'xl/_rels/workbook.xml.rels',data:workbookRels},{name:'xl/styles.xml',data:styles},...sheets.map((sheet,index)=>({name:`xl/worksheets/sheet${index+1}.xml`,data:worksheetXml(sheet.rows,sheet.headers,sheet.validations,sheet.blankRows||0,sheet.textColumns||[])}))]);
   };
-  const exportCurriculumWorkbook=curriculum=>{
-    const info=[{'Mã giáo án':curriculum.id,'Tên giáo án':curriculum.name,'Số buổi':curriculum.sessions||42,'Phiên bản':curriculum.version||'1.0','Ngày xuất':new Date().toISOString().slice(0,10)}];
-    const taskRows=(curriculum.tasks||[]).map(task=>({'Mã giáo án':curriculum.id,'Tên giáo án':curriculum.name,'Buổi':task.session,'Tên buổi học':curriculum.sessionNames?.[task.session]||sessionNames[task.session]||`Buổi ${task.session}`,'Mã task':task.id,'Loại task':task.taskKind||task.type,'Tên task':task.title,'Tên ngắn hiển thị':task.shortTitle||'','Nội dung / hướng dẫn':task.instructions||'','Gợi ý GV':task.hints||'','Link tài nguyên':task.resource?.url||'','Link video':task.video||'','Link ảnh Task 1':typeof task.promptImage==='string'&&!task.promptImage.startsWith('data:')?task.promptImage:'','Nội dung tài liệu (HTML)':task.templateHtml||'','Prompt Writing (HTML)':task.promptHtml||'','Câu hỏi Speaking (HTML)':task.questionHtml||'','GV chấm':task.requiresTeacherMarking?'Có':'Không','Tính cam kết':task.commitmentEligible===false?'Không':'Có'}));
-    const rules=database.curriculumDeadlineRules[curriculum.id]||{};
-    const ruleRows=Object.keys(taskKinds).map(kind=>({'Mã giáo án':curriculum.id,'Loại task':kind,'Deadline nộp sau ngày giao':rules[kind]?.submitDays??4,'Deadline chấm sau ngày giao':rules[kind]?.markDays??11}));
-    const guide=[
-      {'Sheet':'Thông tin giáo án','Mục đích':'Một dòng mô tả giáo án. Giữ Mã giáo án để cập nhật giáo án cũ; để trống mã để tạo giáo án mới.'},
-      {'Sheet':'Bài tập','Mục đích':'Mỗi dòng là một task. Bắt buộc: Buổi, Loại task, Tên task. Dùng mã loại: folder, quizlet, selfStudy, personal, ksmm, slides, speaking, wt1, wt2, rl, finalWriting, finalSpeaking.'},
-      {'Sheet':'Quy tắc deadline','Mục đích':'Nhập số ngày sau ngày giao hoặc course_end để tính đến cuối khóa.'}
-    ];
-    return [{name:'Thông tin giáo án',rows:info,headers:curriculumSheetColumns},{name:'Bài tập',rows:taskRows,headers:curriculumTaskColumns},{name:'Quy tắc deadline',rows:ruleRows,headers:curriculumRuleColumns},{name:'Hướng dẫn',rows:guide,headers:['Sheet','Mục đích']}];
-  };
-  const downloadCurriculumWorkbook=curriculum=>{
-    const url=URL.createObjectURL(buildWorkbookBlob(exportCurriculumWorkbook(curriculum))),link=document.createElement('a');link.href=url;link.download=`IPU_${curriculum.id||'curriculum'}_curriculum-template.xlsx`;link.click();setTimeout(()=>URL.revokeObjectURL(url),500);
-  };
+  academicModule?.installCurriculumExcelExport(sharedScope);
   const unzipStore=async file=>{
     const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer),files={};let end=bytes.length-22;while(end>=Math.max(0,bytes.length-65558)&&view.getUint32(end,true)!==0x06054b50)end-=1;if(end<0||view.getUint32(end,true)!==0x06054b50)throw new Error('Không tìm thấy cấu trúc file Excel hợp lệ.');
     const total=view.getUint16(end+10,true);let offset=view.getUint32(end+16,true);for(let index=0;index<total;index+=1){if(view.getUint32(offset,true)!==0x02014b50)throw new Error('Danh sách file trong Excel không hợp lệ.');const method=view.getUint16(offset+10,true),compressed=view.getUint32(offset+20,true),nameLength=view.getUint16(offset+28,true),extraLength=view.getUint16(offset+30,true),commentLength=view.getUint16(offset+32,true),localOffset=view.getUint32(offset+42,true),name=new TextDecoder().decode(bytes.slice(offset+46,offset+46+nameLength));if(view.getUint32(localOffset,true)!==0x04034b50)throw new Error(`Không thể đọc mục ${name} trong file Excel.`);const localNameLength=view.getUint16(localOffset+26,true),localExtraLength=view.getUint16(localOffset+28,true),start=localOffset+30+localNameLength+localExtraLength,part=bytes.slice(start,start+compressed);if(method===0)files[name]=new TextDecoder().decode(part);else if(method===8)files[name]=await new Response(new Blob([part]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();else files[name]='';offset+=46+nameLength+extraLength+commentLength;}return files;
   };
-  const xmlRows=xml=>{const documentXml=new DOMParser().parseFromString(xml||'','application/xml'),rows=[...documentXml.querySelectorAll('row')];if(!rows.length)return [];const values=rows.map(row=>[...row.querySelectorAll('c')].map(cell=>cell.querySelector('t')?.textContent||''));const headers=values.shift()||[];return values.map(values=>Object.fromEntries(headers.map((header,index)=>[header,values[index]||''])));};
-  const parseCurriculumWorkbook=async file=>{
-    const files=await unzipStore(file),info=xmlRows(files['xl/worksheets/sheet1.xml'])[0]||{},rows=xmlRows(files['xl/worksheets/sheet2.xml']),rules=xmlRows(files['xl/worksheets/sheet3.xml']);
-    const missing=curriculumTaskColumns.filter(column=>['Buổi','Loại task','Tên task'].includes(column)&&!Object.prototype.hasOwnProperty.call(rows[0]||{},column));
-    if(!rows.length||missing.length)throw new Error(`Thiếu sheet Bài tập hoặc cột bắt buộc: ${missing.join(', ')||'Buổi, Loại task, Tên task'}.`);
-    const importedId=String(info['Mã giáo án']||rows[0]['Mã giáo án']||'').trim().toLowerCase().replace(/[^a-z0-9-]/g,'-');
-    const id=importedId||`curriculum-${Date.now()}`;
-    const name=String(info['Tên giáo án']||rows[0]['Tên giáo án']||'Giáo án mới').trim();
-    const sessionNames={};
-    const tasks=rows.map((row,index)=>{
-      const kind=taskKindFromExcel(row['Loại task']);
-      if(!kind)throw new Error(`Dòng ${index+2}: Loại task “${row['Loại task']}” chưa hợp lệ.`);
-      const session=Number(row['Buổi']);
-      if(!session||session<1)throw new Error(`Dòng ${index+2}: Buổi phải là số lớn hơn 0.`);
-      if(row['Tên buổi học'])sessionNames[session]=String(row['Tên buổi học']).trim();
-      const meta=taskKinds[kind];
-      return {id:String(row['Mã task']||`${id}-s${session}-${index+1}`),session,taskKind:kind,type:meta.type,title:String(row['Tên task']||'').trim(),shortTitle:String(row['Tên ngắn hiển thị']||'').trim(),instructions:String(row['Nội dung / hướng dẫn']||''),hints:String(row['Gợi ý GV']||''),resource:row['Link tài nguyên']?{label:'Mở tài nguyên',url:String(row['Link tài nguyên'])}:undefined,video:String(row['Link video']||''),promptImage:String(row['Link ảnh Task 1']||''),templateHtml:String(row['Nội dung tài liệu (HTML)']||''),promptHtml:String(row['Prompt Writing (HTML)']||''),questionHtml:String(row['Câu hỏi Speaking (HTML)']||''),requiresTeacherMarking:truthy(row['GV chấm']),commitmentEligible:!['không','no','false','0'].includes(String(row['Tính cam kết']||'Có').trim().toLowerCase()),status:'missing',source:'master'};
-    });
-    const deadlineRules={};rules.forEach(row=>{const kind=taskKindFromExcel(row['Loại task']);if(kind)deadlineRules[kind]={submitDays:ruleValue(row['Deadline nộp sau ngày giao']),markDays:ruleValue(row['Deadline chấm sau ngày giao'])};});
-    return {id,name,sessions:Number(info['Số buổi'])||Math.max(...tasks.map(task=>task.session)),version:String(info['Phiên bản']||'1.0'),tasks,sessionNames,deadlineRules};
-  };
-  advisorModule?.installCrmImport(advisorScope);
-  let pendingCurriculumImport=null;
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action]');if(!trigger)return;
-    const action=trigger.dataset.action;
-    if(action==='choose-import'){event.stopImmediatePropagation();modal(`<h2>Import giáo án từ Excel</h2><p>Chọn file <b>.xlsx</b> được xuất từ IPU. Hệ thống sẽ kiểm tra trước khi tạo mới hoặc cập nhật giáo án theo Mã giáo án.</p><label>File giáo án<input id="curriculum-import-file" type="file" accept=".xlsx,.xls"/></label><p class="muted">Bắt buộc trong sheet Bài tập: Buổi, Loại task, Tên task.</p><div class="modal-actions">${button('↓ Tải template trống','download-curriculum-template','outline')}${button('Kiểm tra file','preview-curriculum-import','primary')}</div>`);return;}
-    if(action==='download-curriculum-template'){event.stopImmediatePropagation();await downloadCurriculumWorkbook({id:'',name:'Giáo án mới',sessions:42,version:'1.0',tasks:[],sessionNames:{}});notify('Đã tải template Excel chuẩn của IPU.');return;}
-    if(action==='export-curriculum-excel'){event.stopImmediatePropagation();const curriculum=database.curricula[trigger.dataset.curriculumId]||currentCurriculum();await downloadCurriculumWorkbook(curriculum);notify('Đã xuất file Excel backup và template giáo án.');return;}
-    if(action==='preview-curriculum-import'){event.stopImmediatePropagation();const file=document.querySelector('#curriculum-import-file')?.files?.[0];if(!file){notify('Hãy chọn file Excel trước.');return;}try{pendingCurriculumImport=await parseCurriculumWorkbook(file);const exists=Boolean(database.curricula[pendingCurriculumImport.id]);modal(`<h2>${exists?'Cập nhật giáo án':'Tạo giáo án mới'}?</h2><p><b>${escape(pendingCurriculumImport.name)}</b> · ${pendingCurriculumImport.sessions} buổi · ${pendingCurriculumImport.tasks.length} task</p><p>${exists?`Mã <b>${escape(pendingCurriculumImport.id)}</b> đã tồn tại. Import sẽ thay nội dung giáo án gốc và deadline theo file này; các lớp chỉ nhận thay đổi khi Team Aca chọn rollout.`:'Mã giáo án mới sẽ được tạo từ file.'}</p><div class="modal-actions">${button('Hủy','close-modal','outline')}${button(exists?'Cập nhật giáo án':'Tạo giáo án','confirm-curriculum-import','primary')}</div>`);}catch(error){notify(error.message||'Không thể đọc file Excel.');}return;}
-    if(action==='confirm-curriculum-import'){event.stopImmediatePropagation();if(!pendingCurriculumImport)return;const imported=pendingCurriculumImport;database.curricula[imported.id]={...(database.curricula[imported.id]||{}),id:imported.id,name:imported.name,sessions:imported.sessions,version:imported.version,tasks:imported.tasks,sessionNames:imported.sessionNames};database.curriculumDeadlineRules[imported.id]={...JSON.parse(JSON.stringify(database.curriculumDeadlineRules['write-speak-60']||{})),...imported.deadlineRules};pendingCurriculumImport=null;save();document.querySelector('#modal-root').innerHTML='';go('curriculum-edit',{curriculumId:imported.id});notify('Đã import giáo án. Bạn có thể tiếp tục chỉnh trực tiếp trên web.');return;}
-  },true);
+  academicModule?.installCurriculumExcelParser(sharedScope);
+  advisorModule?.installCrmImport(sharedScope);
+  academicModule?.installCurriculumExcelImport(sharedScope);
   // CRM is intentionally a separate advisor workspace.  Academic records keep
   // using the learner ID; CRM only adds admission, payment and follow-up data.
   database.crm ||= {people:{}};
@@ -5567,12 +5273,12 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   const classById=id=>database.classes.find(item=>item.id===id);
   const parseMoney=value=>Number(String(value||'').replace(/[^\d]/g,''))||0;
   const money=value=>`${Number(value||0).toLocaleString('vi-VN')} đồng`;
-  advisorModule?.installCrmWorkspace(advisorScope);
+  advisorModule?.installCrmWorkspace(sharedScope);
   const shellWithVisibleSidebarHandle=shell;
   shell=function(view){const label=state.sidebar?'Mở rộng menu bên trái':'Thu gọn menu bên trái';return shellWithVisibleSidebarHandle(view).replace('aria-label="Thu gọn thanh điều hướng">',`aria-label="${label}" title="${label}">`);};
-  advisorModule?.installCrmProfilePanel(advisorScope);
+  advisorModule?.installCrmProfilePanel(sharedScope);
   document.head.insertAdjacentHTML('beforeend','<style id="compact-page-headings-style">.heading:not(.task-title){min-height:0;margin-bottom:12px}.heading:not(.task-title)>div>h1,.heading:not(.task-title)>div>p:not(.eyebrow){display:none}.heading:not(.task-title)>div>.eyebrow,.crm-heading-compact .eyebrow{margin:0}</style>');
-  advisorModule?.installCrmTableBehaviour(advisorScope);
+  advisorModule?.installCrmTableBehaviour(sharedScope);
   // Tổng tài: a compact local-only staff directory.  The plain password field
   // is deliberately demo-only; production must store password hashes instead.
   database.staffAccounts ||= {};
@@ -5649,7 +5355,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   profile=function(){if(state.route==='profile'&&['teacher','academic','advisor','superintendent'].includes(state.role))return staffProfile();return profileBeforeStaffAccount();};
   document.addEventListener('change',event=>{const input=event.target.closest('[data-staff-field]');if(!input)return;const account=database.staffAccounts[input.dataset.staffId];if(!account)return;account[input.dataset.staffField]=input.value.trim();account.updatedAt='Vừa cập nhật';save();notify(`Đã cập nhật ${account.name}.`);},true);
   document.addEventListener('click',event=>{const trigger=event.target.closest('[data-action]');if(!trigger)return;const action=trigger.dataset.action;if(action==='new-staff-account'){modal(`<h2>Thêm nhân viên</h2><label>Họ và tên<input id="staff-create-name" autofocus></label><label>Email<input id="staff-create-email" type="email" placeholder="email@ipu.vn"></label><label>Role<select id="staff-create-role">${Object.entries(staffRoles).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</select></label><label>Mật khẩu khởi tạo<input id="staff-create-password" value="123456" minlength="6"></label>${button('Tạo tài khoản','save-staff-account','primary')}`);return;}if(action==='save-staff-account'){const name=document.querySelector('#staff-create-name').value.trim(),email=document.querySelector('#staff-create-email').value.trim(),role=document.querySelector('#staff-create-role').value,password=document.querySelector('#staff-create-password').value;if(!name||!email||password.length<6){notify('Hãy nhập đủ tên, email và mật khẩu tối thiểu 6 ký tự.');return;}if(staffList().some(account=>account.email.toLowerCase()===email.toLowerCase())){notify('Email này đã tồn tại.');return;}const id=`staff-${Date.now()}`;database.staffAccounts[id]={id,name,email,role,password,updatedAt:'Vừa tạo'};save();document.querySelector('#modal-root').innerHTML='';render();notify(`Đã tạo tài khoản cho ${name}.`);return;}if(action==='reset-staff-password'){const account=database.staffAccounts[trigger.dataset.staffId];if(!account)return;modal(`<h2>Reset mật khẩu</h2><p>Đặt lại mật khẩu cho <b>${escape(account.name)}</b>.</p><label>Mật khẩu mới<input id="staff-reset-password" value="123456" minlength="6"></label>${button('Xác nhận reset','confirm-reset-staff-password','primary',`data-staff-id="${account.id}"`)}`);return;}if(action==='confirm-reset-staff-password'){const account=database.staffAccounts[trigger.dataset.staffId],password=document.querySelector('#staff-reset-password').value;if(!password||password.length<6){notify('Mật khẩu cần tối thiểu 6 ký tự.');return;}account.password=password;account.updatedAt='Tổng tài reset mật khẩu';save();document.querySelector('#modal-root').innerHTML='';render();notify(`Đã reset mật khẩu cho ${account.name}.`);return;}if(action==='save-own-password'){const account=currentStaffAccount(),password=document.querySelector('#staff-new-password').value,confirm=document.querySelector('#staff-confirm-password').value;if(!password||password.length<6){notify('Mật khẩu mới cần tối thiểu 6 ký tự.');return;}if(password!==confirm){notify('Xác nhận mật khẩu chưa khớp.');return;}account.password=password;account.updatedAt='Nhân viên tự đổi mật khẩu';save();document.querySelector('#staff-new-password').value='';document.querySelector('#staff-confirm-password').value='';notify('Đã cập nhật mật khẩu. Tổng tài sẽ thấy giá trị mới trong bảng nhân viên demo.');return;}},true);
-  advisorModule?.installStudentLogins(advisorScope);
+  advisorModule?.installStudentLogins(sharedScope);
   function loginStyle(){if(document.querySelector('#ipu-login-style'))return;document.head.insertAdjacentHTML('beforeend',`<style id="ipu-login-style">
     .ipu-login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(390px,.95fr);background:#f7f9fc;color:#14213d}.login-story{position:relative;overflow:hidden;padding:clamp(42px,7vw,110px);background:linear-gradient(145deg,#fff8ec 0%,#ffefd5 55%,#e4f3ff 100%)}.login-brand{width:170px;max-width:48%;height:auto}.login-story h1{font-size:clamp(42px,5vw,72px);line-height:1.04;max-width:620px;margin:82px 0 22px}.login-story p{font-size:20px;line-height:1.55;max-width:560px;color:#435774}.login-path{position:absolute;bottom:-10px;left:0;right:0;height:44%;background:linear-gradient(135deg,transparent 0 24%,#9ecae4 24% 48%,transparent 48% 53%,#6da9d2 53% 76%,#0c4f95 76%);opacity:.8;clip-path:polygon(0 100%,0 75%,22% 52%,34% 67%,51% 34%,66% 61%,83% 13%,100% 74%,100% 100%)}.login-sun{position:absolute;top:11%;right:16%;width:78px;height:78px;background:#ffc955;border-radius:50%;box-shadow:0 0 0 16px #ffe7a3aa}.login-cloud{position:absolute;width:135px;height:40px;border-radius:32px;background:#fff;opacity:.88}.login-cloud:before,.login-cloud:after{content:'';position:absolute;border-radius:50%;background:#fff}.login-cloud:before{width:52px;height:52px;left:22px;bottom:0}.login-cloud:after{width:66px;height:66px;right:13px;bottom:0}.login-cloud.one{top:23%;right:35%}.login-cloud.two{top:46%;left:17%;transform:scale(.68)}.login-form-panel{display:flex;justify-content:center;align-items:center;padding:40px;background:#fff}.login-form{width:min(100%,430px)}.login-form h2{font-size:34px;margin:12px 0}.login-form>p{color:#697b95;line-height:1.5;margin-bottom:28px}.login-form label{display:block;font-weight:800;margin:15px 0 7px}.login-form input{width:100%;padding:14px 15px;border:1px solid #cfdaea;border-radius:12px;font:inherit;color:#14213d}.login-form input:focus{outline:3px solid #d4ebff;border-color:#1c76ba}.login-identity-help{display:block;margin-top:7px;color:#72849a;font-size:12px;line-height:1.4}.login-identity-help b{color:#195695}.login-submit{width:100%;margin:24px 0 14px;font-size:17px;padding:14px}.login-links{display:flex;justify-content:space-between;gap:10px;align-items:center}.login-links button{background:none;border:0;color:#0758aa;font:inherit;font-weight:800;cursor:pointer;padding:5px 0}.login-demo{margin-top:34px;padding-top:24px;border-top:1px solid #e6edf5}.login-demo p{font-size:13px;margin:0 0 10px;color:#718099}.demo-role-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:14px}.demo-role-grid button{padding:11px;border:1px solid #cddbea;background:#f7fbff;border-radius:11px;font:inherit;font-weight:800;color:#064b9b;cursor:pointer}.demo-role-grid button:hover{background:#eaf5ff}.login-demo-toggle{font-size:14px!important}.login-footer{margin-top:25px;color:#8b98aa;font-size:12px}@media(max-width:850px){.ipu-login{grid-template-columns:1fr}.login-story{min-height:280px;padding:36px}.login-story h1{font-size:40px;margin:36px 0 10px}.login-story p{font-size:16px}.login-form-panel{padding:42px 26px}.login-path{height:32%}}
   </style>`);}
@@ -6168,43 +5874,18 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   };
   const renderWithClassLifecycle=render;
   render=function(){refreshClassLifecycle();renderWithClassLifecycle();};
-  const renderWithAcademicStudentPreview=render;
+  academicModule?.installStudentPreviewBase(sharedScope);
   // Collapse is a layout transition, so no account popover should survive it.
   // Capture the intent before the normal shell handler redraws the sidebar.
   document.addEventListener('click',event=>{
     if(event.target.closest('[data-action="toggle-sidebar"]')) state.accountMenu=false;
   },true);
-  render=function(){
-    if(state.route==='academic-student-preview'){
-      root.innerHTML=shell(academicStudentPreview());
-      bind();
-      return;
-    }
-    renderWithAcademicStudentPreview();
-  };
-  const renderWithAcademicTaskPreview=render;
-  render=function(){
-    if(state.route==='academic-task-preview'){
-      const task=currentCurriculum()?.tasks?.find(item=>item.id===state.params.id);
-      root.innerHTML=shell(academicTaskPreview(task));
-      bind();
-      return;
-    }
-    renderWithAcademicTaskPreview();
-  };
+  academicModule?.installPreviewRoutes(sharedScope);
   document.addEventListener('change',event=>{const toggle=event.target.closest('[data-rule-end]');if(!toggle)return;const [kind,type]=toggle.dataset.ruleEnd.split(':'),field=document.querySelector(kind==='submit'?`[data-rule-submit="${type}"]`:`[data-rule-mark="${type}"]`);if(field)field.disabled=toggle.checked;},true);
   // This distinct action deliberately bypasses legacy demo-only edit handlers.
   // It opens the same full authoring surface used to create a task, including
   // rich content, video/link fields and a Task 1 image upload.
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="edit-live-master-task"]');
-    if(!trigger)return;
-    event.stopImmediatePropagation();
-    const task=currentCurriculum().tasks.find(item=>item.id===trigger.dataset.id);
-    if(!task)return;
-    state.academicSelectedSession=Number(trigger.dataset.session||task.session)||state.academicSelectedSession||1;
-    taskBuilderModal('academic',task.session,'',task);
-  },true);
+  academicModule?.installLiveTaskEdit(sharedScope);
   // A curriculum task is saved once, then rolled out to classes explicitly.
   // The rollout RPC updates class_tasks in place, never replacing its UUID.
   const taskRolloutPayload = task => ({
@@ -6215,69 +5896,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     commitment_eligible:Boolean(task.commitmentEligible), archived_at:task.archivedAt||null,
     task_data:{...(task.taskData||{}),instructions:task.instructions||'',hints:task.hints||'',video:task.video||null,templateHtml:task.templateHtml||'',promptHtml:task.promptHtml||'',questionHtml:task.questionHtml||'',taskKind:task.taskKind||task.type}
   });
-  const persistAcademicTaskData = async (task,taskData) => {
-    const curriculum=currentCurriculum();
-    const saved=await authBridge.saveMasterTask({
-      curriculumId:curriculum.id,revisionId:curriculum.revisionId,taskCode:task.id,
-      session:task.session,taskKind:task.taskKind||task.type||'resource',title:task.title,
-      shortTitle:task.shortTitle||task.title,instructionsHtml:task.instructions||'',
-      resourceUrl:task.resource?.url||null,promptImagePath:task.promptImagePath||task.promptImage||null,
-      minimumWords:task.minWords??null,requiresTeacherMarking:Boolean(task.requiresTeacherMarking),
-      commitmentEligible:task.commitmentEligible!==false,submitDeadlineDays:task.submitDeadlineDays??null,
-      markDeadlineDays:task.markDeadlineDays??null,submitDueAtCourseEnd:Boolean(task.submitDueAtCourseEnd),
-      markDueAtCourseEnd:Boolean(task.markDueAtCourseEnd),isExam:Boolean(task.exam),
-      archivedAt:task.archivedAt||null,taskData
-    });
-    task.taskData=taskData;task.remoteTaskId=saved.id;
-    return saved;
-  };
-  const rolloutChoiceGroupChanges = async (tasks,note) => {
-    const curriculum=currentCurriculum();
-    const activeClasses=database.classes.filter(item=>item.curriculumId===curriculum.id&&!['completed','cancelled','Đã hoàn thành','Đã hủy'].includes(item.learningStatus||item.status));
-    if(!activeClasses.length)return {classCount:0,updates:0};
-    if(tasks.some(task=>!task.remoteTaskId))throw new Error('Một task chưa được đồng bộ lên IPU nên chưa thể cập nhật các lớp.');
-    const effectiveAt=new Date().toISOString();
-    const results=await Promise.all(tasks.map(task=>authBridge.createCurriculumTaskUpdate({
-      curriculumId:curriculum.id,curriculumTaskId:task.remoteTaskId,taskCode:task.id,
-      payload:taskRolloutPayload(task),scope:'all_active',classIds:[],includePastSessions:true,
-      effectiveAt,note
-    })));
-    await authBridge.applyDueCurriculumTaskUpdates();
-    const perTask=results.map(result=>Number(result?.affected_classes)||0);
-    return {classCount:perTask.length?Math.min(...perTask):0,updates:results.length};
-  };
-  const openCurriculumTaskRollout = task => {
-    const curriculum=currentCurriculum(); if(!task||!curriculum)return;
-    const classes=database.classes.filter(item=>item.curriculumId===curriculum.id&&!['completed','cancelled','Đã hoàn thành','Đã hủy'].includes(item.learningStatus||item.status));
-    const classChoices=classes.length?classes.map(record=>`<label class="task-rollout-class"><input type="checkbox" data-rollout-class="${escape(record.id)}"><span><b>${escape(record.name)}</b><small>Đang ở Buổi ${classProgressSession(record)}${classProgressSession(record)>=Number(task.session)?' · đã/đang qua Buổi này':''}</small></span></label>`).join(''):'<p class="muted">Chưa có lớp đang học sử dụng giáo án này.</p>';
-    const localNow=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
-    modal(`<section class="task-rollout-modal"><p class="eyebrow">CẬP NHẬT GIÁO ÁN</p><h2>Áp dụng thay đổi cho lớp</h2><p><b>${escape(task.title)}</b> đã được lưu vào giáo án gốc. Chọn lớp nào sẽ nhận nội dung mới; các bài đã nộp vẫn giữ nguyên mã bài, version và feedback.</p><div class="task-rollout-summary"><span>Buổi ${task.session}</span><span>${escape(taskKinds[task.taskKind||task.type]?.label||task.taskKind||task.type)}</span></div><label>Phạm vi áp dụng<select id="task-rollout-scope"><option value="eligible">Các lớp chưa học tới Buổi này</option><option value="all_active">Tất cả lớp đang học, kể cả Buổi đã qua</option><option value="selected">Chọn từng lớp</option></select></label><div class="task-rollout-selected" hidden><b>Chọn lớp</b><div>${classChoices}</div></div><label class="task-rollout-past"><input id="task-rollout-include-past" type="checkbox"> Với lớp được chọn, vẫn áp dụng nếu đã học qua Buổi ${task.session}</label><label>Thời điểm áp dụng<input id="task-rollout-at" type="datetime-local" value="${localNow}"></label><label>Ghi chú nội bộ (không bắt buộc)<textarea id="task-rollout-note" placeholder="Ví dụ: sửa đề gấp theo tài liệu Cambridge mới"></textarea></label><p class="muted">“Áp dụng ngay” khi chọn thời điểm hiện tại hoặc quá khứ. Thời điểm tương lai được lưu thành lịch cập nhật.</p><div class="modal-actions">${button('Lưu & áp dụng','save-task-rollout','primary',`data-id="${task.id}"`)}${button('Hủy','close-modal','outline')}</div></section>`);
-    document.querySelector('#task-rollout-scope')?.addEventListener('change',event=>{const panel=document.querySelector('.task-rollout-selected');if(panel)panel.hidden=event.target.value!=='selected';});
-  };
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action="open-task-rollout"],[data-action="save-task-rollout"]');
-    if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const task=currentCurriculum()?.tasks?.find(item=>item.id===trigger.dataset.id);
-    if(!task)return;
-    if(trigger.dataset.action==='open-task-rollout'){openCurriculumTaskRollout(task);return;}
-    if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập Team học thuật để áp dụng cập nhật giáo án.');return;}
-    if(!task.remoteTaskId){notify('Task này chưa có mã trên IPU. Hãy lưu task trước khi áp dụng cho lớp.');return;}
-    const scope=document.querySelector('#task-rollout-scope')?.value||'eligible';
-    const selectedClassIds=[...document.querySelectorAll('[data-rollout-class]:checked')].map(input=>input.dataset.rolloutClass);
-    if(scope==='selected'&&!selectedClassIds.length){notify('Hãy chọn ít nhất một lớp.');return;}
-    const datetime=document.querySelector('#task-rollout-at')?.value;
-    if(!datetime){notify('Hãy chọn thời điểm áp dụng.');return;}
-    trigger.disabled=true;
-    try{
-      const effectiveAt=new Date(datetime).toISOString();
-      const result=await authBridge.createCurriculumTaskUpdate({curriculumId:currentCurriculum().id,curriculumTaskId:task.remoteTaskId,taskCode:task.id,payload:taskRolloutPayload(task),scope,classIds:selectedClassIds,includePastSessions:Boolean(document.querySelector('#task-rollout-include-past')?.checked),effectiveAt,note:document.querySelector('#task-rollout-note')?.value.trim()||''});
-      await authBridge.applyDueCurriculumTaskUpdates();
-      document.querySelector('#modal-root').innerHTML='';await refreshLiveDomain();render();
-      notify(new Date(effectiveAt)<=new Date()?`Đã áp dụng cập nhật cho ${Number(result?.affected_classes||0)} lớp, không thay mã bài.`:'Đã lưu lịch cập nhật giáo án.');
-    }catch(error){notify(error instanceof Error?error.message:'Không thể lưu cập nhật giáo án.');}
-    finally{trigger.disabled=false;}
-  },true);
+  academicModule?.installTaskRollout(sharedScope);
   // Class progress is deliberately student-first: advisors can scan the
   // commitment workload at a glance, then open one learner without losing
   // their place in a very wide spreadsheet.
@@ -6481,211 +6100,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // A curriculum-level switch is faster than repeating the per-task switch
   // across dozens of sessions.  Individual task switches remain available as
   // the exception mechanism.
-  const curriculumEditWithCommitmentSetup=curriculumEdit;
-  curriculumEdit=function(){
-    const view=curriculumEditWithCommitmentSetup();
-    return view.replace('<div class="session-list academic-session-grid">',`<div class="curriculum-bulk-tools">${button('Thiết lập cam kết','open-curriculum-commitment-setup','outline small-action')}</div><div class="session-list academic-session-grid">`);
-  };
-  const commitmentTaskGroup=task=>task.taskKind||task.type||'other';
-  const commitmentTaskGroupLabel=group=>({folder:'Tạo folder',quizlet:'Quizlet',personal:'Personal Portrait',ksmm:'Khắc sâu mãi mãi',slides:'Hoàn thành bài trong slide',speaking:'Speaking',finalSpeaking:'Thi Speaking',wt1:'Writing Task 1',wt2:'Writing Task 2',writingPractice:'Writing',finalWriting:'Thi Writing',rl:'Reading – Listening',resource:'Tài nguyên'}[group]||group);
-  const curriculumTaskExternalLinks=task=>{
-    const links=[];
-    const resourceUrl=String(task.resource?.url||'').trim();
-    const videoUrl=String(task.video||task.taskData?.video||'').trim();
-    if(resourceUrl)links.push({field:'resource',url:resourceUrl,label:task.type==='quizlet'?'Quizlet':'Tài nguyên'});
-    if(videoUrl&&videoUrl!==resourceUrl)links.push({field:'video',url:videoUrl,label:'Video'});
-    return links;
-  };
-  const inlineAcademicName=(type,key,value,tag='h2')=>{
-    const edit=state.academicInlineEdit;
-    const isEditing=edit?.type===type&&String(edit.key)===String(key);
-    if(isEditing)return `<div class="academic-inline-editor"><input data-academic-inline-input data-edit-type="${type}" data-edit-key="${escape(key)}" value="${escape(value)}" aria-label="Tên mới" maxlength="160">${button('<i class=ic-check></i>','save-academic-inline-name','primary small-action',`data-edit-type="${type}" data-edit-key="${escape(key)}" title="Lưu tên" aria-label="Lưu tên"`)}${button('×','cancel-academic-inline-name','outline small-action',`title="Hủy chỉnh sửa" aria-label="Hủy chỉnh sửa"`)}</div>`;
-    return `<div class="academic-inline-title"><${tag}>${escape(value)}</${tag}>${button('<i class=ic-pen></i>','begin-academic-inline-name','plain academic-inline-pen',`data-edit-type="${type}" data-edit-key="${escape(key)}" title="Đổi tên tại chỗ" aria-label="Đổi tên tại chỗ"`)}</div>`;
-  };
-  root.addEventListener('keydown',event=>{
-    if(!event.target.matches('[data-academic-inline-input]'))return;
-    if(event.key==='Enter'){event.preventDefault();root.querySelector('[data-action="save-academic-inline-name"]')?.click();}
-    if(event.key==='Escape'){event.preventDefault();root.querySelector('[data-action="cancel-academic-inline-name"]')?.click();}
-  });
-  let draggedAcademicTask=null;
-  root.addEventListener('dragstart',event=>{
-    const row=event.target.closest('[data-academic-task-row]');
-    if(!row)return;
-    draggedAcademicTask=row;
-    row.classList.add('is-dragging');
-    event.dataTransfer.effectAllowed='move';
-    event.dataTransfer.setData('text/plain',row.dataset.taskId||'');
-  });
-  root.addEventListener('dragend',()=>{
-    root.querySelectorAll('.academic-task-row.is-dragging').forEach(row=>row.classList.remove('is-dragging'));
-    draggedAcademicTask=null;
-  });
-  root.addEventListener('dragover',event=>{
-    const target=event.target.closest('[data-academic-task-row]');
-    if(!draggedAcademicTask||!target||target===draggedAcademicTask||target.parentElement!==draggedAcademicTask.parentElement||target.dataset.session!==draggedAcademicTask.dataset.session)return;
-    event.preventDefault();
-    const after=event.clientY>target.getBoundingClientRect().top+target.getBoundingClientRect().height/2;
-    target.parentElement.insertBefore(draggedAcademicTask,after?target.nextSibling:target);
-  });
-  root.addEventListener('drop',async event=>{
-    const list=event.target.closest('.academic-task-list');
-    if(!draggedAcademicTask||!list||!list.contains(draggedAcademicTask))return;
-    event.preventDefault();
-    const curriculum=currentCurriculum();
-    const ordered=[...list.querySelectorAll('[data-academic-task-row]')].map(row=>curriculum?.tasks?.find(task=>task.id===row.dataset.taskId)).filter(Boolean);
-    if(!ordered.length)return;
-    if(!state.authenticated||!authBridge.enabled){notify('Hãy đăng nhập Team Học thuật để lưu thứ tự task.');render();return;}
-    try{
-      for(const [academicOrder,task] of ordered.entries()){
-        const taskData={...(task.taskData||{}),academicOrder,video:task.video||task.taskData?.video||null,hints:task.hints||task.taskData?.hints||'',templateHtml:task.templateHtml||task.taskData?.templateHtml||'',promptHtml:task.promptHtml||task.taskData?.promptHtml||'',questionHtml:task.questionHtml||task.taskData?.questionHtml||'',pathwayOnly:Boolean(task.pathwayOnly),examCodes:task.examCodes||task.taskData?.examCodes||null};
-        const saved=await authBridge.saveMasterTask({curriculumId:curriculum.id,revisionId:curriculum.revisionId,taskCode:task.id,session:task.session,taskKind:task.taskKind||task.type||'resource',title:task.title,shortTitle:task.shortTitle||task.title,instructionsHtml:task.instructions||'',resourceUrl:task.resource?.url||null,promptImagePath:task.promptImagePath||task.promptImage||null,minimumWords:task.minWords??null,requiresTeacherMarking:Boolean(task.requiresTeacherMarking),commitmentEligible:task.commitmentEligible!==false,submitDeadlineDays:task.submitDeadlineDays??null,markDeadlineDays:task.markDeadlineDays??null,submitDueAtCourseEnd:Boolean(task.submitDueAtCourseEnd),markDueAtCourseEnd:Boolean(task.markDueAtCourseEnd),isExam:Boolean(task.exam),archivedAt:task.archivedAt||null,taskData});
-        task.remoteTaskId=saved.id;
-        task.taskData=taskData;
-      }
-      notify('Đã lưu thứ tự task mới vào giáo án.');
-      render();
-    }catch(error){notify(error instanceof Error?error.message:'Không thể lưu thứ tự task.');render();}
-  });
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action]');
-    if(!trigger)return;
-    if(trigger.dataset.action==='open-curriculum-links'){
-      event.preventDefault();event.stopImmediatePropagation();
-      const curriculum=currentCurriculum();
-      const linkedTasks=(curriculum?.tasks||[]).filter(task=>!task.archived).flatMap(task=>curriculumTaskExternalLinks(task).map(link=>({task,link})));
-      const sessions=[...new Set(linkedTasks.map(({task})=>Number(task.session)))].sort((a,b)=>a-b);
-      const rows=sessions.map(session=>{
-        const sessionLinks=linkedTasks.filter(({task})=>Number(task.session)===session);
-        return sessionLinks.map(({task,link},index)=>`<tr>${index===0?`<th class="curriculum-link-session" scope="rowgroup" rowspan="${sessionLinks.length}"><b>Buổi ${session}</b></th>`:''}<td class="curriculum-link-task" title="${escape(task.title)}"><b>${escape(task.title)}</b></td><td class="curriculum-link-type"><span class="curriculum-link-kind">${escape(link.label)}</span></td><td><div class="curriculum-link-editor"><input type="url" inputmode="url" autocomplete="url" data-curriculum-link data-task-id="${escape(task.id)}" data-link-field="${link.field}" value="${escape(link.url)}" aria-label="Link ${escape(link.label)} của ${escape(task.title)}"><a class="curriculum-link-open" href="${escape(link.url)}" target="_blank" rel="noopener" aria-label="Mở link hiện tại của ${escape(task.title)}" title="Mở link hiện tại"><i class=ic-ext></i> Mở</a></div></td></tr>`).join('');
-      }).join('');
-      modal(`<section class="curriculum-commitment-modal curriculum-links-modal"><p class="eyebrow">THIẾT LẬP NHANH</p><h2>Chỉnh sửa link giáo án</h2><p>Sửa link truy cập ngoài ngay tại đây; nội dung khác của task được giữ nguyên.</p><div class="curriculum-commitment-options curriculum-links-scroll">${rows?`<table class="curriculum-commitment-table curriculum-links-table"><colgroup><col><col><col><col></colgroup><thead><tr><th>Buổi</th><th>Tên task</th><th>Loại link</th><th>Link và thao tác</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="muted curriculum-links-empty">Giáo án chưa có task nào gắn link truy cập ngoài.</p>'}</div><div class="modal-actions">${button('Lưu link','save-curriculum-links','primary')}${button('Đóng','close-modal','outline')}</div></section>`);
-      return;
-    }
-    if(trigger.dataset.action==='save-curriculum-links'){
-      event.preventDefault();event.stopImmediatePropagation();
-      const curriculum=currentCurriculum();
-      if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập Team Học thuật để lưu link lên IPU.');return;}
-      const changes=new Map();
-      for(const input of document.querySelectorAll('[data-curriculum-link]')){
-        const task=curriculum?.tasks?.find(item=>item.id===input.dataset.taskId);
-        if(!task)continue;
-        let url=input.value.trim();
-        if(url&&!/^https?:\/\//i.test(url))url=`https://${url}`;
-        if(url){try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw new Error();}catch{notify(`Link của “${task.title}” chưa hợp lệ.`);input.focus();return;}}
-        const oldUrl=input.dataset.linkField==='video'?String(task.video||task.taskData?.video||'').trim():String(task.resource?.url||'').trim();
-        if(url===oldUrl)continue;
-        const change=changes.get(task.id)||{task,resourceUrl:task.resource?.url||null,videoUrl:task.video||task.taskData?.video||null};
-        if(input.dataset.linkField==='video')change.videoUrl=url||null;else change.resourceUrl=url||null;
-        changes.set(task.id,change);
-      }
-      if(!changes.size){notify('Không có link nào thay đổi.');return;}
-      trigger.disabled=true;
-      try{
-        for(const {task,resourceUrl,videoUrl} of changes.values()){
-          const taskData={...(task.taskData||{}),video:videoUrl,hints:task.hints||task.taskData?.hints||'',templateHtml:task.templateHtml||task.taskData?.templateHtml||'',promptHtml:task.promptHtml||task.taskData?.promptHtml||'',questionHtml:task.questionHtml||task.taskData?.questionHtml||'',pathwayOnly:Boolean(task.pathwayOnly),examCodes:task.examCodes||task.taskData?.examCodes||null};
-          const saved=await authBridge.saveMasterTask({curriculumId:curriculum.id,revisionId:curriculum.revisionId,taskCode:task.id,session:task.session,taskKind:task.taskKind||task.type||'resource',title:task.title,shortTitle:task.shortTitle||task.title,instructionsHtml:task.instructions||'',resourceUrl,promptImagePath:task.promptImagePath||task.promptImage||null,minimumWords:task.minWords??null,requiresTeacherMarking:Boolean(task.requiresTeacherMarking),commitmentEligible:task.commitmentEligible!==false,submitDeadlineDays:task.submitDeadlineDays??null,markDeadlineDays:task.markDeadlineDays??null,submitDueAtCourseEnd:Boolean(task.submitDueAtCourseEnd),markDueAtCourseEnd:Boolean(task.markDueAtCourseEnd),isExam:Boolean(task.exam),archivedAt:task.archivedAt||null,taskData});
-          task.resource=resourceUrl?{...(task.resource||{}),label:task.resource?.label||'Mở tài liệu',url:resourceUrl}:null;
-          task.video=videoUrl;task.taskData=taskData;task.remoteTaskId=saved.id;task.updatedAt=saved.updated_at||new Date().toISOString();
-        }
-        document.querySelector('#modal-root').innerHTML='';render();notify(`Đã lưu ${changes.size} task có link vào giáo án IPU.`);
-      }catch(error){notify(error instanceof Error?error.message:'Không thể lưu link giáo án. Vui lòng kiểm tra lại.');trigger.disabled=false;}
-      return;
-    }
-    if(trigger.dataset.action==='begin-academic-inline-name'){
-      event.preventDefault();event.stopImmediatePropagation();
-      state.academicInlineEdit={type:trigger.dataset.editType,key:trigger.dataset.editKey};
-      render();
-      requestAnimationFrame(()=>{const input=root.querySelector('[data-academic-inline-input]');input?.focus();input?.select();});
-      return;
-    }
-    if(trigger.dataset.action==='cancel-academic-inline-name'){
-      event.preventDefault();event.stopImmediatePropagation();state.academicInlineEdit=null;render();return;
-    }
-    if(trigger.dataset.action==='save-academic-inline-name'){
-      event.preventDefault();event.stopImmediatePropagation();
-      const edit=state.academicInlineEdit,input=root.querySelector('[data-academic-inline-input]'),name=input?.value.trim()||'';
-      if(!edit||!name){notify('Tên không được để trống.');input?.focus();return;}
-      if(!state.authenticated||!authBridge.enabled){notify('Hãy đăng nhập Team Học thuật để lưu thay đổi.');return;}
-      const curriculum=currentCurriculum();trigger.disabled=true;
-      try{
-        if(edit.type==='curriculum'){
-          await authBridge.updateMasterCurriculumName({curriculumId:curriculum.id,name});
-          curriculum.name=name;
-        }else if(edit.type==='session'){
-          await authBridge.saveMasterSessionTitle({revisionId:curriculum.revisionId,session:Number(edit.key),title:name});
-          curriculum.sessionNames={...(curriculum.sessionNames||{}),[Number(edit.key)]:name};
-        }else if(edit.type==='task'){
-          const task=curriculum.tasks.find(item=>item.id===edit.key);
-          if(!task)throw new Error('Không tìm thấy task để đổi tên.');
-          const saved=await authBridge.saveMasterTask({curriculumId:curriculum.id,revisionId:curriculum.revisionId,taskCode:task.id,session:task.session,taskKind:task.taskKind||task.type||'resource',title:name,shortTitle:task.shortTitle||name,instructionsHtml:task.instructions||'',resourceUrl:task.resource?.url||null,promptImagePath:task.promptImagePath||task.promptImage||null,minimumWords:task.minWords??null,requiresTeacherMarking:Boolean(task.requiresTeacherMarking),commitmentEligible:task.commitmentEligible!==false,submitDeadlineDays:task.submitDeadlineDays??null,markDeadlineDays:task.markDeadlineDays??null,submitDueAtCourseEnd:Boolean(task.submitDueAtCourseEnd),markDueAtCourseEnd:Boolean(task.markDueAtCourseEnd),isExam:Boolean(task.exam),archivedAt:task.archivedAt||null,taskData:task.taskData||{}});
-          task.title=name;task.remoteTaskId=saved.id;
-        }
-        state.academicInlineEdit=null;render();notify('Đã lưu tên mới vào giáo án.');
-      }catch(error){notify(error instanceof Error?error.message:'Không thể lưu tên mới.');trigger.disabled=false;}
-      return;
-    }
-    if(trigger.dataset.action==='open-curriculum-commitment-setup'||trigger.dataset.action==='configure-deadlines'){
-      event.preventDefault();event.stopImmediatePropagation();
-      const curriculum=currentCurriculum();
-      const groups=[...new Set((curriculum?.tasks||[]).filter(task=>!task.archived).map(commitmentTaskGroup))].sort((left,right)=>{
-        const tasksForGroup=group=>(curriculum?.tasks||[]).filter(task=>!task.archived&&commitmentTaskGroup(task)===group);
-        const priority=group=>{const items=tasksForGroup(group);return items.every(task=>task.commitmentEligible!==false)?0:items.some(task=>task.commitmentEligible!==false)?1:2;};
-        return priority(left)-priority(right)||commitmentTaskGroupLabel(left).localeCompare(commitmentTaskGroupLabel(right),'vi',{sensitivity:'base'});
-      });
-      const lines=groups.map(group=>{
-        const groupTasks=curriculum.tasks.filter(task=>!task.archived&&commitmentTaskGroup(task)===group);
-        const allOn=groupTasks.every(task=>task.commitmentEligible!==false);
-        const someOn=groupTasks.some(task=>task.commitmentEligible!==false);
-        const allMarked=groupTasks.every(task=>Boolean(task.requiresTeacherMarking));
-        const someMarked=groupTasks.some(task=>Boolean(task.requiresTeacherMarking));
-        const rule=database.curriculumDeadlineRules?.[curriculum.id]?.[group]||{submitDays:4,markDays:11};
-        const submitEnd=rule.submitDays==='course_end',markEnd=rule.markDays==='course_end';
-        const daysField=(kind,value,isEnd)=>`<span class="curriculum-deadline-cell"><input aria-label="${kind==='submit'?'Hạn nộp':'Hạn chấm'} sau ngày giao cho ${escape(commitmentTaskGroupLabel(group))}" type="number" min="0" step="1" data-rule-${kind}="${escape(group)}" value="${isEnd?'':Number(value??(kind==='submit'?4:11))}" ${isEnd?'disabled':''}><label><input type="checkbox" data-rule-end="${kind}:${escape(group)}" ${isEnd?'checked':''}> Cuối khóa</label></span>`;
-        return `<tr><th scope="row"><b>${escape(commitmentTaskGroupLabel(group))}</b></th><td>${groupTasks.length} task</td><td><label class="curriculum-commitment-switch" aria-label="Tính cam kết cho ${escape(commitmentTaskGroupLabel(group))}"><input type="checkbox" data-commitment-type="${escape(group)}" ${allOn?'checked':''} ${!allOn&&someOn?'data-mixed="true"':''}/><span class="curriculum-commitment-switch-track" aria-hidden="true"></span></label></td><td><label class="curriculum-commitment-switch" aria-label="Giáo viên chấm ${escape(commitmentTaskGroupLabel(group))}"><input type="checkbox" data-marking-type="${escape(group)}" ${allMarked?'checked':''} ${!allMarked&&someMarked?'data-mixed="true"':''}/><span class="curriculum-commitment-switch-track" aria-hidden="true"></span></label></td><td>${daysField('submit',rule.submitDays,submitEnd)}</td><td>${daysField('mark',rule.markDays,markEnd)}</td></tr>`;
-      }).join('');
-      modal(`<section class="curriculum-commitment-modal"><p class="eyebrow">THIẾT LẬP NHANH</p><h2>Thiết lập dạng bài</h2><div class="curriculum-commitment-options">${lines?`<table class="curriculum-commitment-table"><thead><tr><th>Dạng bài</th><th>Số lượng</th><th>Cam kết</th><th>GV chấm</th><th>Hạn nộp · ngày</th><th>Hạn chấm · ngày</th></tr></thead><tbody>${lines}</tbody></table>`:'<p class="muted">Giáo án chưa có task.</p>'}</div><div class="modal-actions">${button('Lưu thiết lập','save-curriculum-commitment-setup','primary')}${button('Hủy','close-modal','outline')}</div></section>`);
-      document.querySelectorAll('[data-mixed="true"]').forEach(input=>input.indeterminate=true);
-      document.querySelectorAll('[data-rule-end]').forEach(input=>input.addEventListener('change',()=>{const [kind,group]=input.dataset.ruleEnd.split(':');const days=document.querySelector(`[data-rule-${kind}="${CSS.escape(group)}"]`);if(days)days.disabled=input.checked;}));
-      return;
-    }
-    if(trigger.dataset.action!=='save-curriculum-commitment-setup')return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const curriculum=currentCurriculum();
-    if(!state.authenticated||!authBridge.enabled){notify('Hãy đăng nhập để lưu thiết lập cam kết trên IPU.');return;}
-    const desiredCommitment=Object.fromEntries([...document.querySelectorAll('[data-commitment-type]')].filter(input=>!input.indeterminate).map(input=>[input.dataset.commitmentType,input.checked]));
-    const desiredMarking=Object.fromEntries([...document.querySelectorAll('[data-marking-type]')].filter(input=>!input.indeterminate).map(input=>[input.dataset.markingType,input.checked]));
-    const desiredRules=[...document.querySelectorAll('[data-rule-submit]')].map(input=>{
-      const taskKind=input.dataset.ruleSubmit;
-      const submitDays=document.querySelector(`[data-rule-end="submit:${CSS.escape(taskKind)}"]`)?.checked?'course_end':Math.max(0,Number(input.value)||0);
-      const markInput=document.querySelector(`[data-rule-mark="${CSS.escape(taskKind)}"]`);
-      const markDays=document.querySelector(`[data-rule-end="mark:${CSS.escape(taskKind)}"]`)?.checked?'course_end':Math.max(0,Number(markInput?.value)||0);
-      return {taskKind,submitDays,markDays};
-    });
-    const selected=(curriculum?.tasks||[]).filter(task=>!task.archived&&(
-      (Object.hasOwn(desiredCommitment,commitmentTaskGroup(task))&&Boolean(task.commitmentEligible!==false)!==desiredCommitment[commitmentTaskGroup(task)])||
-      (Object.hasOwn(desiredMarking,commitmentTaskGroup(task))&&Boolean(task.requiresTeacherMarking)!==desiredMarking[commitmentTaskGroup(task)])
-    ));
-    trigger.disabled=true;
-    try{
-      const rules=database.curriculumDeadlineRules[curriculum.id] ||= {};
-      for(const rule of desiredRules){
-        await authBridge.saveCurriculumDeadlineRule({curriculumId:curriculum.id,...rule});
-        rules[rule.taskKind]={submitDays:rule.submitDays,markDays:rule.markDays};
-      }
-      for(const task of selected){
-        const group=commitmentTaskGroup(task);
-        const commitmentEligible=Object.hasOwn(desiredCommitment,group)?desiredCommitment[group]:Boolean(task.commitmentEligible!==false);
-        const requiresTeacherMarking=Object.hasOwn(desiredMarking,group)?desiredMarking[group]:Boolean(task.requiresTeacherMarking);
-        const saved=await authBridge.saveMasterTask({curriculumId:curriculum.id,revisionId:curriculum.revisionId,taskCode:task.id,session:task.session,taskKind:task.taskKind||task.type||'resource',title:task.title,shortTitle:task.shortTitle||task.title,instructionsHtml:task.instructions||'',resourceUrl:task.resource?.url||null,promptImagePath:task.promptImagePath||task.promptImage||null,minimumWords:task.minWords??null,requiresTeacherMarking,commitmentEligible,submitDeadlineDays:task.submitDeadlineDays??null,markDeadlineDays:task.markDeadlineDays??null,submitDueAtCourseEnd:Boolean(task.submitDueAtCourseEnd),markDueAtCourseEnd:Boolean(task.markDueAtCourseEnd),isExam:Boolean(task.exam),archivedAt:task.archivedAt||null,taskData:{...(task.taskData||{}),video:task.video||null,hints:task.hints||'',templateHtml:task.templateHtml||'',promptHtml:task.promptHtml||'',questionHtml:task.questionHtml||'',pathwayOnly:Boolean(task.pathwayOnly),examCodes:task.examCodes||null}});
-        task.remoteTaskId=saved.id;
-        await authBridge.setMasterTaskLifecycle({masterTaskId:task.remoteTaskId,archivedAt:task.archivedAt||null,commitmentEligible,submitDueAt:task.manualSubmitDeadline||null,markDueAt:task.manualMarkDeadline||null});
-        task.commitmentEligible=commitmentEligible;
-        task.requiresTeacherMarking=requiresTeacherMarking;
-      }
-      document.querySelector('#modal-root').innerHTML='';render();notify('Đã lưu cam kết, GV chấm và deadline cho giáo án.');
-    }catch(error){notify(error instanceof Error?error.message:'Không thể lưu thiết lập bài tập.');}
-    finally{trigger.disabled=false;}
-  },true);
+  academicModule?.installCurriculumEditor(sharedScope);
   // The learner dashboard must always be scoped to the authenticated student.
   // Older prototype screens were intentionally rich for review, but a real
   // learner with no work yet must never inherit Minh Anh's greeting, progress
@@ -6764,196 +6179,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   // as the learner's Course screen: choose one session on the left, then work
   // with that session's tasks on the right. This avoids a 42-session grid
   // expanding in several places at once while retaining every Aca action.
-  curriculumEdit = function(){
-    const curriculum=currentCurriculum();
-    if(!curriculum)return `<section class="card empty-live-dashboard"><p class="eyebrow">TEAM HỌC THUẬT / GIÁO ÁN</p><h2>Không mở được giáo án</h2><p>Giáo án chưa có trong dữ liệu đã tải hoặc kết nối dữ liệu đang gián đoạn. Nội dung không bị thay thế bằng dữ liệu mẫu.</p>${button('Thử tải lại dữ liệu','reload-academic-curriculum','outline')} ${button('Về danh sách giáo án','nav','outline','data-route="curricula"')}</section>`;
-    if(state.academicChoiceCurriculumId!==curriculum.id){state.academicChoiceCurriculumId=curriculum.id;state.academicChoiceSelectMode=false;state.academicChoiceSelection=[];}
-    const allTasks=(curriculum.tasks||[]);
-    const activeTasks=allTasks.filter(task=>!task.archived);
-    // A class is attached by its stable curriculum ID, regardless of the
-    // human-readable lifecycle label stored on older records.  Its exact
-    // revision is shown separately in the rollout/class views.
-    const activeClasses=database.classes.filter(item=>classUsesCurriculum(item,curriculum.id)&&isCurriculumDeployment(item));
-    const revisionLabel=curriculum.version||'Chưa có Version';
-    const latestPersistedTaskUpdate=activeTasks
-      .map(task=>task.updatedAt)
-      .filter(Boolean)
-      .sort((left,right)=>String(right).localeCompare(String(left)))[0]||null;
-    const revisionRecord=(database.curriculumRevisions||[]).find(item=>item.id===curriculum.revisionId);
-    const saveTimestamp=latestPersistedTaskUpdate||revisionRecord?.publishedAt||revisionRecord?.createdAt||null;
-    const sessionTotal=Number(curriculum.sessions)||42;
-    const requestedSession=Number(state.academicSelectedSession)||1;
-    const selectedSession=requestedSession>=1&&requestedSession<=sessionTotal?requestedSession:1;
-    const selectedTasks=activeTasks.filter(task=>Number(task.session)===selectedSession).sort((left,right)=>{
-      const leftOrder=Number(left.taskData?.academicOrder),rightOrder=Number(right.taskData?.academicOrder);
-      const leftHasOrder=Number.isFinite(leftOrder),rightHasOrder=Number.isFinite(rightOrder);
-      if(leftHasOrder&&rightHasOrder)return leftOrder-rightOrder;
-      if(leftHasOrder!==rightHasOrder)return leftHasOrder?-1:1;
-      return 0;
-    });
-    const archived=allTasks.filter(task=>task.archived);
-    const taskMeta=task=>taskKinds[normalizeTaskKind(task.taskKind||task.type,task)]||taskKinds.resource;
-    const taskDescription=task=>{
-      const kind=normalizeTaskKind(task.taskKind||task.type,task);
-      if(kind==='speaking'||kind==='finalSpeaking')return 'Video câu hỏi / câu hỏi trực tiếp';
-      if(kind==='quizlet')return 'Link Quizlet';
-      if(['wt1','wt2','finalWriting','writingPractice'].includes(kind))return 'Đề bài / ảnh / gợi ý';
-      if(['personal','ksmm','slides'].includes(kind))return 'Nội dung tài liệu học viên sẽ làm trực tiếp';
-      return 'Nội dung và cài đặt bài tập';
-    };
-    const editableSessionTitle=session=>{
-      const name=curriculum.sessionNames?.[session]||sessionName(session),edit=state.academicInlineEdit;
-      if(edit?.type==='session'&&String(edit.key)===String(session))return inlineAcademicName('session',session,name,'b');
-      return `<button type="button" class="plain academic-list-session-edit" data-action="begin-academic-inline-name" data-edit-type="session" data-edit-key="${session}" title="Bấm để sửa tên buổi">${escape(name)} <span aria-hidden="true"><i class=ic-pen></i></span></button>`;
-    };
-    const taskContentSummary=task=>{
-      const candidates=[task.instructions,task.taskData?.instructions,task.taskData?.promptHtml,task.promptHtml,task.taskData?.questionHtml,task.questionHtml,task.taskData?.templateHtml,task.templateHtml,task.hints];
-      const raw=candidates.find(value=>typeof value==='string'&&value.trim())||'';
-      const plain=String(raw).replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<script[\s\S]*?<\/script>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/\s+/g,' ').trim();
-      return plain?`${plain.slice(0,190)}${plain.length>190?'…':''}`:'Chưa có nội dung tóm tắt';
-    };
-    const choiceGroupSize=task=>activeTasks.filter(item=>choiceGroupIdFor(item)===choiceGroupIdFor(task)&&Number(item.session)===Number(task.session)).length;
-    const choiceSelection=Array.isArray(state.academicChoiceSelection)?state.academicChoiceSelection:[];
-    const choiceSelectControl=task=>{
-      if(!state.academicChoiceSelectMode)return '';
-      const first=activeTasks.find(item=>choiceSelection.includes(item.id));
-      const locked=Boolean(choiceGroupIdFor(task))||Boolean(first&&(Number(first.session)!==Number(task.session)||first.type!==task.type||first.taskKind!==task.taskKind||Boolean(first.requiresTeacherMarking)!==Boolean(task.requiresTeacherMarking)));
-      return `<label class="academic-choice-select ${locked?'is-locked':''}"><input type="checkbox" data-choice-task-select="${escape(task.id)}" ${choiceSelection.includes(task.id)?'checked':''} ${locked?'disabled':''}><span>Chọn</span></label>`;
-    };
-    const choiceGroupBadge=task=>choiceGroupIdFor(task)&&choiceGroupSize(task)>1
-      ? `<span class="academic-choice-group-badge">Chọn 1 trong ${choiceGroupSize(task)}${task.taskData?.choiceGroupLabel?` · ${escape(task.taskData.choiceGroupLabel)}`:''}</span>${button('Tách nhóm','open-dissolve-choice-group','outline small-action',`data-id="${escape(task.id)}"`)}`
-      : '';
-    const choiceGroupToolbar=state.academicChoiceSelectMode
-      ? `<div class="academic-choice-toolbar"><div><b>Chọn các task cùng Buổi, cùng dạng bài và cùng hình thức chấm.</b><small>Đã chọn ${choiceSelection.length}. Học viên chỉ cần hoàn thành một task trong nhóm.</small></div><label>Tên nhóm (không bắt buộc)<input id="academic-choice-group-label" maxlength="80" placeholder="Ví dụ: Chọn 1 đề Writing"></label>${button('Tạo nhóm chọn 1','create-choice-group','primary',choiceSelection.length<2?'disabled':'')}${button('Hủy','cancel-choice-group-selection','outline')}</div>`
-      : button('Gộp task · Học viên chọn 1','start-choice-group-selection','outline');
-    const taskRow=task=>{
-      const meta=taskMeta(task);
-      return `<article class="academic-task-row ${choiceGroupIdFor(task)?'has-choice-group':''}" draggable="true" data-academic-task-row data-task-id="${escape(task.id)}" data-session="${Number(task.session)}">${choiceSelectControl(task)}<span class="academic-task-drag-handle" aria-label="Kéo để sắp xếp task" title="Kéo để sắp xếp task">⠿</span><div class="academic-task-copy"><span class="academic-task-kind">${escape(meta.label||task.taskKind||task.type)}</span>${choiceGroupBadge(task)}${inlineAcademicName('task',task.id,task.title,'b')}<small>${escape(taskDescription(task))}</small></div><div class="academic-task-actions"><div class="task-toggles">${commitmentToggle(task)}</div><div class="task-action-buttons">${button('Chỉnh sửa','edit-live-master-task','outline',`data-id="${task.id}" data-session="${Number(task.session)}"`)}${button('Xem','preview-student-task','outline',`data-id="${task.id}" data-session="${Number(task.session)}"`)}${button('<i class=ic-trash></i>','delete-master-task','outline icon-button danger-action',`data-id="${task.id}" data-session="${Number(task.session)}" title="Xóa task" aria-label="Xóa task"`)}</div></div></article>`;
-    };
-    const syncStatus=state.authenticated&&authBridge?.enabled&&curriculum.revisionId
-      ? `<span class="curriculum-sync-state saved">● Đã đồng bộ IPU${saveTimestamp?` · cập nhật nội dung: ${escape(date(saveTimestamp))}`:''}</span>`
-      : `<span class="curriculum-sync-state pending">● Chưa có xác nhận đồng bộ IPU</span>`;
-    const versionUsers=database.classes.filter(item=>item.revisionId===curriculum.revisionId&&classUsesCurriculum(item,curriculum.id)&&isCurrentClass(item));
-    const versionStatus=revisionRecord?.status||'draft';
-    const versionChip=versionStatus==='published'
-      ? `<span class="avb-chip live"><i class=ic-check></i> Version ${escape(revisionLabel)} · đang phát hành</span>`
-      : versionStatus==='archived'
-        ? `<span class="avb-chip old"><i class=ic-lock></i> Version ${escape(revisionLabel)} · đã lưu trữ</span>`
-        : `<span class="avb-chip draft"><i class=ic-pen></i> ${curriculum.revisionId?`Đang sửa Version ${escape(revisionLabel)} · bản nháp`:'Chưa có Version nào'}</span>`;
-    const versionUsage=versionUsers.length
-      ? `${versionUsers.length} lớp đang dùng Version này: ${escape(versionUsers.map(item=>item.name||item.id).join(', '))}`
-      : 'Chưa có lớp nào đang dùng Version này';
-    const versionActions=`${button('Các Version','open-revision-manager','outline',`data-curriculum-id="${escape(curriculum.id)}"`)}${versionStatus==='published'||!curriculum.revisionId?'':button('Đặt làm mặc định','set-default-curriculum-revision','outline',`data-curriculum-id="${escape(curriculum.id)}" data-revision-id="${escape(curriculum.revisionId)}"`)}${button('Áp dụng cho lớp…','open-curriculum-rollout','primary',`data-curriculum-id="${escape(curriculum.id)}"`)}`;
-    const rollout=`<section class="card curriculum-rollout academic-version-bar"><div class="avb-info"><p class="eyebrow">MÃ GIÁO ÁN: ${escape(curriculum.id)}</p><div class="avb-line">${versionChip}<span class="avb-usage">${versionUsage}</span>${syncStatus}</div></div><div class="avb-actions">${versionActions}</div></section>`;
-    const topActions=`<div class="academic-curriculum-actions">${button('Thiết lập nhanh','open-curriculum-commitment-setup','outline')}${button('Chỉnh sửa link','open-curriculum-links','outline')}${button('↑ Import Excel','choose-import','outline')}${button('↓ Xuất Excel','export-curriculum-excel','outline',`data-curriculum-id="${curriculum.id}"`)}</div>`;
-    const sessionCards=Array.from({length:sessionTotal},(_,index)=>index+1).map(session=>{
-      const active=selectedSession===session;
-      return `<button class="academic-curriculum-session ${active?'active':''}" data-action="select-academic-curriculum-session" data-session="${session}"><span><b>Buổi ${session}</b></span></button>`;
-    }).join('');
-    const selectedTasksHtml=selectedTasks.length
-      ? selectedTasks.map(taskRow).join('')
-      : '<div class="academic-session-empty"><b>Buổi này chưa có task</b><p>Chọn “Thêm task” để tạo nội dung cho học viên.</p></div>';
-    const addTaskButton=button('+ Thêm task','open-configured-academic-task','primary',`data-session="${selectedSession}"`);
-    const listRows=Array.from({length:sessionTotal},(_,index)=>index+1).map(session=>{
-      const tasks=activeTasks.filter(task=>Number(task.session)===session).sort((left,right)=>{
-        const leftOrder=Number(left.taskData?.academicOrder),rightOrder=Number(right.taskData?.academicOrder);
-        const leftHasOrder=Number.isFinite(leftOrder),rightHasOrder=Number.isFinite(rightOrder);
-        if(leftHasOrder&&rightHasOrder)return leftOrder-rightOrder;
-        if(leftHasOrder!==rightHasOrder)return leftHasOrder?-1:1;
-        return 0;
-      });
-      if(!tasks.length)return `<tr class="academic-list-empty-row ${session>1?'academic-session-start':''}"><th scope="row" class="academic-list-session-cell"><span class="academic-list-session">Buổi ${session}</span><div class="academic-list-session-title">${editableSessionTitle(session)}</div><button type="button" class="plain academic-list-add" data-action="open-configured-academic-task" data-session="${session}" aria-label="Thêm task cho Buổi ${session}">＋ Thêm task</button></th><td colspan="5"><span class="academic-list-empty">Chưa có task</span></td></tr>`;
-      return tasks.map((task,index)=>{
-        const meta=taskMeta(task),resource=task.resource?.url||task.video||task.taskData?.video||'';
-        const commitmentClass=task.source!=='teacher_extra'&&task.commitmentEligible!==false?'academic-task-commitment':'';
-        const sessionCell=index===0?`<th scope="rowgroup" rowspan="${tasks.length}" class="academic-list-session-cell"><span class="academic-list-session">Buổi ${session}</span><div class="academic-list-session-title">${editableSessionTitle(session)}</div><button type="button" class="plain academic-list-add" data-action="open-configured-academic-task" data-session="${session}" aria-label="Thêm task cho Buổi ${session}">＋ Thêm task</button></th>`:'';
-        const toggles=commitmentToggle(task).replace('>Tính cam kết</span>','>Cam kết</span>');
-        return `<tr class="${[session>1&&index===0?'academic-session-start':'',commitmentClass,choiceGroupIdFor(task)?'has-choice-group':''].filter(Boolean).join(' ')}" data-academic-table-task="${escape(task.id)}">${sessionCell}<td class="academic-list-task-cell">${choiceSelectControl(task)}${choiceGroupBadge(task)}${button(escape(task.title),'edit-live-master-task','plain academic-list-task-title',`data-id="${escape(task.id)}" data-session="${session}" title="Mở popup chỉnh sửa task"`)}</td><td><span class="academic-list-kind" data-kind="${escape(normalizeTaskKind(task.taskKind||task.type,task))}">${escape(meta.label||task.taskKind||task.type)}</span></td><td class="academic-list-content">${escape(taskContentSummary(task))}</td><td class="academic-list-resource">${resource?`<a href="${escape(resource)}" target="_blank" rel="noopener noreferrer">Mở tài liệu <i class=ic-ext></i></a>`:'—'}</td><td class="academic-list-actions"><details class="academic-row-menu"><summary aria-label="Mở thao tác cho ${escape(task.title)}" title="Thao tác">⋮</summary><div class="academic-row-menu__panel"><div class="academic-list-toggle-row">${toggles}</div><div class="academic-row-menu__buttons">${button('Chỉnh sửa','edit-live-master-task','outline small-action',`data-id="${escape(task.id)}" data-session="${session}"`)}${button('Xem','preview-student-task','outline small-action',`data-id="${escape(task.id)}" data-session="${session}"`)}${button('Xóa task','delete-master-task','outline small-action danger-action',`data-id="${escape(task.id)}" data-session="${session}" title="Xóa task"`)}</div></div></details></td></tr>`;
-      }).join('');
-    }).join('');
-    const isListView=state.academicCurriculumView==='list';
-    const viewSwitch=`<div class="academic-curriculum-view-switch" role="group" aria-label="Chế độ xem giáo án">${button('Sổ tay','set-academic-curriculum-view',isListView?'outline':'primary',`data-view="notebook" aria-pressed="${!isListView}"`)}${button('Danh sách','set-academic-curriculum-view',isListView?'primary':'outline',`data-view="list" aria-pressed="${isListView}"`)}</div>`;
-    const listView=`<section class="academic-curriculum-table-view"><div class="academic-curriculum-table-wrap"><table class="academic-curriculum-table"><colgroup><col class="academic-list-col-session"><col class="academic-list-col-task"><col class="academic-list-col-kind"><col class="academic-list-col-content"><col class="academic-list-col-resource"><col class="academic-list-col-actions"></colgroup><thead><tr><th>Buổi</th><th>Task</th><th>Dạng bài</th><th>Nội dung / hướng dẫn</th><th>Tài liệu</th><th>Thao tác</th></tr></thead><tbody>${listRows}</tbody></table></div></section>`;
-    const notebookView=`<div class="academic-curriculum-browser"><aside class="academic-curriculum-sidebar"><div class="academic-curriculum-sidebar-title"><div class="session-jump-control"><label><span>Đi tới buổi</span><input type="number" min="1" inputmode="numeric" placeholder="VD: 25" data-academic-curriculum-jump aria-label="Đi tới Buổi"></label><button type="button" class="plain" data-action="jump-to-academic-curriculum-session" aria-label="Đi tới Buổi">→</button></div></div><div class="academic-curriculum-picker">${sessionCards}</div></aside><section class="academic-curriculum-detail"><header><div class="academic-session-heading"><span class="academic-session-number">BUỔI ${selectedSession}</span>${inlineAcademicName('session',selectedSession,curriculum.sessionNames?.[selectedSession]||sessionName(selectedSession),'h2')}</div>${addTaskButton}</header><div class="academic-choice-toolbar-wrap">${choiceGroupToolbar}</div><div class="academic-task-list">${selectedTasksHtml}</div></section></div>`;
-    return `<section class="academic-curriculum-page"><div class="academic-curriculum-heading"><div><p class="eyebrow">TEAM HỌC THUẬT / GIÁO ÁN</p>${inlineAcademicName('curriculum',curriculum.id,curriculum.name,'h1')}</div>${topActions}</div>${rollout}<div class="academic-curriculum-view-toolbar">${viewSwitch}<span>${isListView?'Toàn bộ task được xếp theo Buổi; chọn tên task để chỉnh sửa trong popup.':'Chọn Buổi để xem và quản lý task trong sổ tay.'}</span><div class="academic-choice-toolbar-wrap">${choiceGroupToolbar}</div></div>${isListView?listView:notebookView}</section>`;
-  };
-  document.head.insertAdjacentHTML('beforeend','<style id="academic-curriculum-table-style">.academic-curriculum-view-toolbar{display:flex;align-items:center;gap:14px;margin:14px 0;color:#71849b;font-size:13px}.academic-curriculum-view-switch{display:flex;gap:6px;padding:4px;border:1px solid #d6e4f2;border-radius:12px;background:#f5f9fe}.academic-curriculum-view-switch .btn{min-height:34px;padding:7px 13px}.academic-curriculum-table-view{overflow:hidden;border:1px solid #d9e6f3;border-radius:16px;background:#fff}.academic-curriculum-table-wrap{overflow:auto;max-height:calc(100vh - 300px)}.academic-curriculum-table{width:100%;min-width:980px;border-collapse:separate;border-spacing:0;font-size:13px}.academic-curriculum-table thead{position:sticky;top:0;z-index:2;background:#eaf4ff}.academic-curriculum-table th,.academic-curriculum-table td{padding:12px 13px;border-bottom:1px solid #e3ebf4;text-align:left;vertical-align:top}.academic-curriculum-table thead th{color:#385879;font-size:12px;letter-spacing:.03em;white-space:nowrap}.academic-curriculum-table tbody tr:hover td,.academic-curriculum-table tbody tr:hover th{background:#f8fbff}.academic-curriculum-table tbody tr:last-child td,.academic-curriculum-table tbody tr:last-child th{border-bottom:0}.academic-list-session-cell{width:132px;min-width:132px;background:#f1f7fe}.academic-list-session-cell[rowspan]{border-right:1px solid #e3ebf4}.academic-list-session-cell small,.academic-list-task-cell small{display:block;margin-top:5px;color:#7588a0;font-weight:500}.academic-list-session{display:block;color:#174c83;font-size:15px;font-weight:850;white-space:nowrap}.academic-list-add{display:inline-flex;margin-top:14px;padding:3px 0;color:#1257a5;font-size:12px;font-weight:750}.academic-list-task-cell{min-width:175px}.academic-list-task-title{display:block;max-width:320px;padding:0;color:#193b64;font-size:14px;font-weight:800;text-align:left;white-space:normal}.academic-list-task-title:hover{color:#0966bf;text-decoration:underline}.academic-list-kind{display:inline-flex;padding:5px 8px;border-radius:999px;background:#edf5ff;color:#2262a4;font-size:12px;font-weight:750;white-space:nowrap}.academic-list-content{min-width:230px;max-width:480px;color:#536b86;line-height:1.55}.academic-list-resource{min-width:90px;white-space:nowrap}.academic-list-resource a{color:#1261ae;font-weight:700}.academic-list-actions{min-width:145px}.academic-list-actions .task-toggles{margin-bottom:8px}.academic-list-actions .task-action-buttons{display:flex;gap:5px;flex-wrap:wrap}.academic-list-empty-row>th{background:#f1f7fe}.academic-list-empty{display:inline-block;margin-right:12px;color:#8090a3}.academic-list-empty-row td .btn{min-height:30px;padding:5px 9px}.academic-curriculum-table-view .academic-curriculum-table tr:last-child td{border-bottom:0}@media(max-width:760px){.academic-curriculum-view-toolbar{align-items:flex-start;flex-direction:column}.academic-curriculum-table-wrap{max-height:calc(100vh - 270px)}.academic-curriculum-table{min-width:900px}}</style>');
-  document.head.insertAdjacentHTML('beforeend','<style id="academic-curriculum-table-refinement">.academic-curriculum-table{table-layout:fixed;min-width:1160px}.academic-list-col-session{width:10%}.academic-list-col-task{width:19%}.academic-list-col-kind{width:14%}.academic-list-col-content{width:27%}.academic-list-col-resource{width:11%}.academic-list-col-actions{width:19%}.academic-curriculum-table th,.academic-curriculum-table td{padding:10px 11px}.academic-list-session-cell{min-width:0}.academic-list-session-cell small{font-size:12px;line-height:1.35}.academic-list-session-title{margin-top:4px}.academic-list-session-title .academic-inline-title{display:flex;align-items:center;gap:3px}.academic-list-session-title .academic-inline-title>b{margin:0;color:#f4511e;font-size:12px;line-height:1.35}.academic-list-session-title .academic-inline-pen.btn{margin:0;padding:1px 3px;border:0;background:transparent;color:#71849b;font-size:12px;box-shadow:none}.academic-list-session-title .academic-inline-editor{display:flex;align-items:center;gap:3px}.academic-list-session-title input{width:100%;min-width:55px;padding:5px;border:1px solid #bbd5ed;border-radius:6px;font:inherit;font-size:12px}.academic-list-session-title .academic-inline-editor .btn{margin:0;padding:3px 6px}.academic-list-add{margin-top:10px}.academic-list-task-cell{min-width:0}.academic-list-task-title.btn{display:block;width:100%;max-width:none;margin:0;padding:2px 0;border:0;border-radius:0;background:transparent!important;box-shadow:none;color:#f4511e;font-size:13px;font-weight:800;line-height:1.4;text-align:left;white-space:normal}.academic-list-task-title.btn:hover{background:transparent!important;color:#d83b13;text-decoration:underline}.academic-list-task-title.btn:focus-visible{outline:2px solid #f8a17f;outline-offset:2px}.academic-list-kind{max-width:100%;white-space:normal;line-height:1.25;padding:7px 10px;font-size:16px;font-weight:800;background:#e8f2ff;color:#14539a}.academic-list-kind[data-kind="quizlet"],.academic-list-kind[data-kind="resource"]{background:#e9f3ff;color:#1459a5}.academic-list-kind[data-kind="folder"]{background:#f0ebff;color:#6941a5}.academic-list-kind[data-kind="personal"]{background:#e4f8f5;color:#087f72}.academic-list-kind[data-kind="ksmm"]{background:#eaf6e8;color:#3c7b35}.academic-list-kind[data-kind="slides"]{background:#fff3df;color:#a76508}.academic-list-kind[data-kind="speaking"],.academic-list-kind[data-kind="finalSpeaking"]{background:#f3eaff;color:#7443a6}.academic-list-kind[data-kind="wt1"],.academic-list-kind[data-kind="wt2"],.academic-list-kind[data-kind="writingPractice"],.academic-list-kind[data-kind="finalWriting"]{background:#fff0e8;color:#c84a18}.academic-list-content{min-width:0;max-width:none;overflow-wrap:anywhere;font-size:12px;line-height:1.5}.academic-list-resource{min-width:0;white-space:normal;font-size:12px}.academic-list-actions{min-width:0}.academic-list-action-stack{display:grid;justify-items:start;gap:7px}.academic-list-toggle-row{display:grid;grid-template-columns:repeat(2,max-content);justify-content:start;align-items:start;gap:5px 9px}.academic-list-toggle-row .commitment-control{display:flex;width:auto;min-width:0;align-items:center;justify-content:flex-start;gap:5px;margin:0;white-space:nowrap}.academic-list-toggle-row .commitment-control>span:first-child{font-size:12px}.academic-list-toggle-row .commitment-switch{flex:0 0 auto}.academic-list-actions .task-action-buttons{display:flex;justify-content:flex-start;gap:6px;flex-wrap:wrap;margin:0}.academic-list-actions .task-action-buttons .btn{margin:0;min-height:29px;padding:5px 9px}.academic-list-empty-row .academic-list-session-cell{vertical-align:top}.academic-list-empty-row .academic-list-session-title .academic-inline-title>b{color:#f4511e}</style>');
-  document.head.insertAdjacentHTML('beforeend','<style id="academic-curriculum-table-finishing">.academic-list-session-edit{display:block;width:100%;margin:0;padding:0;background:transparent;color:#f4511e;font-size:12px;font-weight:800;line-height:1.4;text-align:left}.academic-list-session-edit:hover{color:#d83b13;text-decoration:underline}.academic-list-session-edit span{margin-left:3px;color:#8294a9;font-size:12px}.academic-list-session-edit:focus-visible{outline:2px solid #f8a17f;outline-offset:2px}.academic-list-session-title .academic-inline-title>b{color:#f4511e}.academic-list-session-title .academic-inline-editor input{min-width:0}.academic-list-actions .academic-list-toggle-row .commitment-control{gap:4px}.academic-list-actions .academic-list-toggle-row .commitment-control>span:first-child{font-size:12px;letter-spacing:-.02em}.academic-list-actions .academic-list-toggle-row .commitment-switch{transform:scale(.88);transform-origin:left center;margin-right:-4px}.academic-list-actions .task-action-buttons .btn{border-color:#d2dfed!important;background:#fff!important;box-shadow:none!important;color:#14539a!important}.academic-list-actions .task-action-buttons .btn:hover{background:#eff6ff!important}</style>');
-  document.head.insertAdjacentHTML('beforeend','<style id="academic-curriculum-table-focus-refinement">.academic-list-session-cell{vertical-align:middle!important;text-align:center!important}.academic-list-session{font-size:20px!important;line-height:1.2;letter-spacing:-.02em;color:#e85d04!important}.academic-list-session-title,.academic-list-session-title .academic-list-session-edit,.academic-list-session-title .academic-inline-title,.academic-list-session-title .academic-inline-title>b{text-align:center!important}.academic-list-session-edit,.academic-list-session-title .academic-inline-title>b{color:#315a83!important;font-size:13px!important}.academic-list-session-title .academic-inline-title{justify-content:center}.academic-list-task-title.btn{color:#173b67!important;font-size:15px!important;font-weight:800;line-height:1.42}.academic-list-task-title.btn:hover{color:#0c5a9e!important}.academic-list-task-title.btn:focus-visible{outline-color:#8fb8df}.academic-row-menu{position:relative;display:flex;justify-content:center}.academic-row-menu>summary{display:grid;place-items:center;width:34px;height:34px;border:1px solid #d3e0ed;border-radius:10px;background:#fff;color:#244b77;font-size:23px;font-weight:800;line-height:1;cursor:pointer;list-style:none;user-select:none}.academic-row-menu>summary::-webkit-details-marker{display:none}.academic-row-menu>summary:hover,.academic-row-menu[open]>summary{border-color:#8eb6dc;background:#f2f7fd}.academic-row-menu__panel{position:absolute;z-index:8;top:calc(100% + 5px);right:0;display:grid;gap:10px;min-width:190px;padding:12px;border:1px solid #d3e0ed;border-radius:12px;background:#fff;box-shadow:0 10px 26px #193d671f}.academic-row-menu__panel .academic-list-toggle-row{display:grid;grid-template-columns:1fr;gap:7px;padding-bottom:9px;border-bottom:1px solid #e8eef5}.academic-row-menu__panel .academic-list-toggle-row .commitment-control{justify-content:space-between;width:100%;font-size:12px}.academic-row-menu__buttons{display:grid;gap:6px}.academic-row-menu__buttons .btn{justify-content:flex-start;width:100%;min-height:32px;padding:6px 9px;border-color:#d9e4ef!important;background:#fff!important;color:#214c79!important;box-shadow:none!important}.academic-row-menu__buttons .btn.danger-action{color:#b33e39!important}.academic-row-menu__buttons .btn:hover{background:#f3f7fc!important}@media(max-width:760px){.academic-list-session{font-size:18px!important}.academic-row-menu__panel{right:0}}</style>');
-  document.head.insertAdjacentHTML('beforeend','<style id="academic-curriculum-actions-right-align">.academic-curriculum-table thead th:last-child{text-align:right!important;padding-right:18px!important}.academic-curriculum-table td.academic-list-actions{text-align:right!important;padding-right:18px!important}.academic-list-actions .academic-row-menu{justify-content:flex-end;margin-left:auto}.academic-row-menu>summary{margin-left:auto}</style>');
-  document.head.insertAdjacentHTML('beforeend','<style id="academic-curriculum-session-divider">.academic-curriculum-table tbody tr.academic-session-start>th,.academic-curriculum-table tbody tr.academic-session-start>td{border-top:2px solid #8ba6c2!important}.academic-curriculum-table tbody tr.academic-session-start .academic-list-session-cell{border-top:2px solid #8ba6c2!important}</style>');
-  document.head.insertAdjacentHTML('beforeend','<style id="academic-curriculum-commitment-highlight">.academic-curriculum-table tbody tr.academic-task-commitment>td{background:#fff5e9!important}.academic-curriculum-table tbody tr.academic-task-commitment:hover>td{background:#ffecda!important}.academic-curriculum-table tbody tr.academic-task-commitment>td.academic-list-task-cell{box-shadow:inset 4px 0 #f4a261;padding-left:14px}</style>');
-  document.addEventListener('click',event=>{document.querySelectorAll('.academic-row-menu[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});},true);
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="set-academic-curriculum-view"]');
-    if(!trigger||state.route!=='curriculum-edit')return;
-    event.preventDefault();event.stopImmediatePropagation();
-    state.academicCurriculumView=trigger.dataset.view==='list'?'list':'notebook';
-    render();
-  },true);
-  document.addEventListener('change',event=>{
-    const input=event.target.closest('[data-choice-task-select]');
-    if(!input||state.route!=='curriculum-edit')return;
-    event.stopImmediatePropagation();
-    const id=input.dataset.choiceTaskSelect,selected=new Set(state.academicChoiceSelection||[]);
-    if(input.checked)selected.add(id);else selected.delete(id);
-    state.academicChoiceSelection=[...selected];render();
-  },true);
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action]');
-    if(!trigger||state.route!=='curriculum-edit')return;
-    const action=trigger.dataset.action;
-    if(!['start-choice-group-selection','cancel-choice-group-selection','create-choice-group','open-dissolve-choice-group','apply-dissolve-choice-group'].includes(action))return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const curriculum=currentCurriculum();
-    if(action==='start-choice-group-selection'){
-      state.academicChoiceSelectMode=true;state.academicChoiceSelection=[];render();return;
-    }
-    if(action==='cancel-choice-group-selection'){
-      state.academicChoiceSelectMode=false;state.academicChoiceSelection=[];render();return;
-    }
-    if(action==='open-dissolve-choice-group'){
-      const task=curriculum?.tasks?.find(item=>item.id===trigger.dataset.id),groupId=choiceGroupIdFor(task);
-      const group=(curriculum?.tasks||[]).filter(item=>choiceGroupIdFor(item)===groupId);
-      if(group.length<2)return;
-      modal(`<h2>Tách nhóm lựa chọn?</h2><p>${escape(group.map(item=>item.title).join(' · '))} sẽ trở lại thành các bài riêng. Các bài nộp và feedback hiện có vẫn được giữ nguyên.</p><div class="modal-actions">${button('Giữ nhóm','close-modal','outline')}${button('Tách nhóm','apply-dissolve-choice-group','primary',`data-group-id="${escape(groupId)}"`)}</div>`);return;
-    }
-    if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập Team học thuật để cập nhật nhóm lựa chọn.');return;}
-    trigger.disabled=true;
-    try{
-      if(action==='create-choice-group'){
-        const selected=(state.academicChoiceSelection||[]).map(id=>curriculum?.tasks?.find(task=>task.id===id)).filter(Boolean);
-        if(selected.length<2)throw new Error('Chọn ít nhất hai task.');
-        const first=selected[0];
-        const compatible=selected.every(task=>Number(task.session)===Number(first.session)&&task.type===first.type&&task.taskKind===first.taskKind&&Boolean(task.requiresTeacherMarking)===Boolean(first.requiresTeacherMarking)&&!choiceGroupIdFor(task)&&!task.archived);
-        if(!compatible)throw new Error('Chỉ gộp task cùng Buổi, cùng dạng bài và cùng hình thức chấm.');
-        const kindLabel=taskKinds[first.taskKind||first.type]?.label||first.taskKind||first.type;
-        const groupLabel=document.querySelector('#academic-choice-group-label')?.value.trim()||`Chọn 1 đề ${kindLabel}`;
-        const groupId=globalThis.crypto?.randomUUID?.()||`choice-${Date.now()}-${Math.random().toString(36).slice(2,9)}`;
-        for(const task of selected){
-          const taskData={...(task.taskData||{}),choiceGroupId:groupId,choiceGroupLabel:groupLabel};
-          await persistAcademicTaskData(task,taskData);
-        }
-        const rollout=await rolloutChoiceGroupChanges(selected,`Thiết lập nhóm học viên chọn 1: ${groupLabel}`);
-        state.academicChoiceSelectMode=false;state.academicChoiceSelection=[];
-        await refreshLiveDomain();render();
-        notify(rollout.classCount?`Đã tạo nhóm ${selected.length} lựa chọn và cập nhật ${rollout.classCount} lớp đang học.`:`Đã tạo nhóm ${selected.length} lựa chọn trong giáo án. Chưa có lớp đang học nhận bản cập nhật.`);
-        return;
-      }
-      const groupId=trigger.dataset.groupId,group=(curriculum?.tasks||[]).filter(task=>choiceGroupIdFor(task)===groupId);
-      if(group.length<2)throw new Error('Không tìm thấy đủ task trong nhóm này.');
-      for(const task of group){
-        const taskData={...(task.taskData||{})};delete taskData.choiceGroupId;delete taskData.choiceGroupLabel;
-        await persistAcademicTaskData(task,taskData);
-      }
-      const rollout=await rolloutChoiceGroupChanges(group,'Tách nhóm học viên chọn 1 khỏi các task.');
-      document.querySelector('#modal-root').innerHTML='';await refreshLiveDomain();render();
-      notify(rollout.classCount?`Đã tách nhóm và cập nhật ${rollout.classCount} lớp đang học.`:'Đã tách nhóm trong giáo án.');
-    }catch(error){notify(error instanceof Error?error.message:'Không thể cập nhật nhóm lựa chọn.');}
-    finally{trigger.disabled=false;}
-  },true);
-  document.head.insertAdjacentHTML('beforeend','<style id="academic-choice-groups">.academic-choice-toolbar-wrap{display:flex;align-items:center;justify-content:flex-end}.academic-choice-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid #d8e6f4;border-radius:12px;background:#f4f8fd}.academic-choice-toolbar>div{display:grid;gap:2px;margin-right:auto;color:#24476d;font-size:12px}.academic-choice-toolbar>div small{color:#6d829a}.academic-choice-toolbar label{display:grid;gap:3px;color:#647c96;font-size:12px}.academic-choice-toolbar input{min-width:170px;padding:7px 9px;border:1px solid #d1dfec;border-radius:8px;font:inherit}.academic-choice-select{display:inline-flex;align-items:center;gap:4px;margin-right:8px;color:#56708d;font-size:12px;white-space:nowrap}.academic-choice-select input{accent-color:#155bb0}.academic-choice-select.is-locked{opacity:.45}.academic-choice-group-badge{display:inline-flex;margin:0 6px 3px 0;padding:3px 8px;border-radius:999px;background:#fff2df;color:#a65b10;font-size:12px;font-weight:800;vertical-align:middle}.academic-task-row.has-choice-group{border-left:3px solid #f3a64a}.academic-list-task-cell .academic-choice-select{display:inline-flex}.academic-row-menu__buttons .btn.danger-action{color:#b33e39!important}@media(max-width:760px){.academic-choice-toolbar{align-items:stretch}.academic-choice-toolbar>div{width:100%}.academic-choice-toolbar label{width:100%}.academic-choice-toolbar input{width:100%}}</style>');
+  academicModule?.installCurriculumTable(sharedScope);
   // Revision lifecycle controls. A revision belongs to one stable curriculum
   // ID; classes hold a pointer to the exact revision they received. Therefore
   // archived revisions are retained for history while unused revisions can be
@@ -6970,116 +6196,8 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if (!state.authenticated || !authBridge?.enabled) return;
     hydrateLiveDomain(await authBridge.getDomainSnapshot());
   };
-  document.addEventListener('click',async event=>{
-    const trigger=event.target.closest('[data-action="reload-academic-curriculum"]');
-    if(!trigger)return;
-    event.preventDefault();event.stopImmediatePropagation();
-    if(!state.authenticated||!authBridge?.enabled){notify('Hãy đăng nhập Team học thuật để tải dữ liệu giáo án.');return;}
-    trigger.disabled=true;
-    try{await refreshLiveDomain();render();if(!currentCurriculum())notify('Chưa tìm thấy giáo án trong dữ liệu IPU.');}
-    catch(error){notify(error instanceof Error?error.message:'Không thể tải dữ liệu giáo án.');}
-    finally{trigger.disabled=false;}
-  },true);
-  const openRevisionManager = curriculumId => {
-    const curriculum = database.curricula?.[curriculumId];
-    if (!curriculum) return;
-    const revisions = (database.curriculumRevisions || [])
-      .filter(item => item.curriculumId === curriculumId)
-      .sort((left,right) => String(right.createdAt || '').localeCompare(String(left.createdAt || '')));
-    const usage = revisionId => database.classes.filter(item => item.revisionId === revisionId);
-    modal(`<div class="revision-manager"><div class="revision-manager-head"><div><p class="eyebrow">QUẢN LÝ VERSION</p><h2>${escape(curriculum.name)}</h2><p>Mã giáo án: <b>${escape(curriculumId)}</b>. Phát hành Version luôn thực hiện tại màn hình “Phát hành / Save As”; Version lớp đang dùng chỉ có thể lưu trữ, không xóa vĩnh viễn.</p></div>${button('Đóng','close-modal','outline')}</div><div class="revision-list">${revisions.length ? revisions.map(revision => { const classes=usage(revision.id); const isDefault=revision.status==='published'; return `<article class="revision-row ${revision.status}"><div><div class="revision-row-title"><b>Version ${escape(revision.label)}</b><span class="revision-status ${escape(revision.status)}">${isDefault?'Đang phát hành cho lớp mới':revision.status==='draft'?'Bản nháp':'Đã lưu trữ'}</span></div><small>${escape(revision.note || 'Chưa có ghi chú thay đổi')} · ${date(revision.createdAt)}</small><em>${classes.length ? `${classes.length} lớp đang dùng: ${escape(classes.map(item=>item.name).join(', '))}` : 'Chưa có lớp sử dụng Version này'}</em></div><div class="revision-actions">${revision.status!=='archived'&&!isDefault ? button('Đặt làm mặc định','set-default-curriculum-revision','outline',`data-revision-id="${revision.id}" data-curriculum-id="${curriculumId}"`) : ''}${revision.status!=='archived'&&!isDefault ? (classes.length ? `<span class="revision-in-use" title="Còn lớp đang dùng Version này"><i class=ic-lock></i> Đang dùng</span>` : button('Lưu trữ','archive-curriculum-revision','outline',`data-revision-id="${revision.id}" data-curriculum-id="${curriculumId}"`)) : ''}${button('<i class=ic-trash></i>','request-delete-curriculum-revision','outline icon-button danger-action',`data-revision-id="${revision.id}" data-curriculum-id="${curriculumId}" title="Xóa Version" aria-label="Xóa Version"`)}</div></article>`; }).join('') : '<p class="muted">Giáo án chưa có Version để quản lý.</p>'}</div><hr><div class="revision-manager-curriculum"><div><b>Trạng thái giáo án</b><small>${curriculum.active === false ? 'Đang lưu trữ — không chọn được cho lớp mới.' : 'Đang hoạt động — có thể chọn cho lớp mới.'}</small></div>${curriculum.active === false ? button('Khôi phục giáo án','restore-curriculum','outline',`data-curriculum-id="${curriculumId}"`) : button('Lưu trữ giáo án','archive-curriculum','outline',`data-curriculum-id="${curriculumId}"`)}${button('Xóa giáo án','confirm-delete-curriculum','outline',`data-curriculum-id="${curriculumId}"`)}</div></div>`);
-  };
-  document.addEventListener('click', async event => {
-    const trigger = event.target.closest('[data-action]');
-    if (!trigger || !['open-revision-manager','archive-curriculum-revision','set-default-curriculum-revision','request-delete-curriculum-revision','confirm-delete-curriculum-revision','archive-curriculum','restore-curriculum','request-delete-curriculum','confirm-delete-curriculum','open-class-curriculum-assignment','save-class-curriculum-assignment'].includes(trigger.dataset.action)) return;
-    event.preventDefault(); event.stopImmediatePropagation();
-    const action = trigger.dataset.action;
-    if (!state.authenticated || !authBridge?.enabled) { notify('Hãy đăng nhập Team học thuật để cập nhật giáo án trên IPU.'); return; }
-    if (action === 'open-revision-manager') { openRevisionManager(trigger.dataset.curriculumId || currentCurriculum()?.id); return; }
-    if (action === 'archive-curriculum-revision') {
-      const used=database.classes.filter(item=>item.revisionId===trigger.dataset.revisionId);
-      try { await authBridge.setCurriculumRevisionStatus({ revisionId:trigger.dataset.revisionId, status:'archived' }); await refreshLiveDomain(); openRevisionManager(trigger.dataset.curriculumId); notify(used.length ? `Đã lưu trữ revision. ${used.length} lớp đang dùng vẫn giữ nguyên nội dung lịch sử.` : 'Đã lưu trữ revision.'); } catch(error) { notify(error.message); } return;
-    }
-    if (action === 'set-default-curriculum-revision') {
-      const curriculumId=trigger.dataset.curriculumId, revisionId=trigger.dataset.revisionId;
-      try {
-        const revisions=(database.curriculumRevisions||[]).filter(item=>item.curriculumId===curriculumId&&item.status==='published'&&item.id!==revisionId);
-        for (const item of revisions) await authBridge.setCurriculumRevisionStatus({revisionId:item.id,status:'archived'});
-        await authBridge.setCurriculumRevisionStatus({revisionId,status:'published'});
-        await refreshLiveDomain(); if(trigger.closest('.academic-version-bar')){render();}else{openRevisionManager(curriculumId);} notify('Đã đặt Version này làm mặc định cho các lớp tạo sau.');
-      } catch(error) { notify(error.message); } return;
-    }
-    if (action === 'request-delete-curriculum-revision') {
-      const used=database.classes.filter(item=>item.revisionId===trigger.dataset.revisionId);
-      if (used.length) { notify(`Version này đang được ${used.length} lớp sử dụng. Hãy chọn “Lưu trữ” để giữ lịch sử lớp.`); return; }
-      modal(`<h2>Xóa Version?</h2><p>Version này chưa được lớp nào sử dụng. Toàn bộ Buổi và task của Version sẽ bị xóa vĩnh viễn.</p><div class="modal-actions">${button('Hủy','close-modal','outline')}${button('Xóa Version','confirm-delete-curriculum-revision','primary',`data-revision-id="${trigger.dataset.revisionId}" data-curriculum-id="${trigger.dataset.curriculumId}"`)}</div>`); return;
-    }
-    if (action === 'confirm-delete-curriculum-revision') {
-      try { await authBridge.deleteCurriculumRevision({revisionId:trigger.dataset.revisionId}); document.querySelector('#modal-root').innerHTML=''; await refreshLiveDomain(); openRevisionManager(trigger.dataset.curriculumId); notify('Đã xóa revision chưa từng được dùng.'); } catch(error) { notify(error.message); } return;
-    }
-    if (action === 'archive-curriculum' || action === 'restore-curriculum') {
-      try { await authBridge.setCurriculumActive({curriculumId:trigger.dataset.curriculumId,active:action==='restore-curriculum'}); await refreshLiveDomain(); openRevisionManager(trigger.dataset.curriculumId); notify(action==='restore-curriculum'?'Đã khôi phục giáo án.':'Đã lưu trữ giáo án; lịch sử lớp vẫn được giữ.'); } catch(error) { notify(error.message); } return;
-    }
-    if (action === 'request-delete-curriculum') {
-      const curriculumId=trigger.dataset.curriculumId;
-      const used=database.classes.filter(item=>item.curriculumId===curriculumId);
-      if(used.length){notify(`Giáo án này đã có ${used.length} lớp sử dụng. Bạn chỉ có thể lưu trữ để giữ lịch sử.`);return;}
-      modal(`<h2>Xóa giáo án?</h2><p>Giáo án chưa có lớp nào sử dụng sẽ bị xóa cùng toàn bộ revision, Buổi và task.</p><div class="modal-actions">${button('Hủy','close-modal','outline')}${button('Xóa giáo án','confirm-delete-curriculum','primary',`data-curriculum-id="${trigger.dataset.curriculumId}"`)}</div>`);return;
-    }
-    if(action==='confirm-delete-curriculum'){
-      const curriculumId=trigger.dataset.curriculumId,used=database.classes.filter(item=>item.curriculumId===curriculumId);
-      if(used.length){notify(`Giáo án này đã có ${used.length} lớp sử dụng. Bạn chỉ có thể lưu trữ để giữ lịch sử.`);return;}
-      try { await authBridge.deleteCurriculum({curriculumId:trigger.dataset.curriculumId});document.querySelector('#modal-root').innerHTML='';await refreshLiveDomain();go('curricula');notify('Đã xóa giáo án chưa từng được dùng.'); }catch(error){notify(error.message);}return;
-    }
-    if(action==='open-class-curriculum-assignment'){
-      const record=database.classes.find(item=>item.id===trigger.dataset.classId); if(!record)return;
-      const available=Object.values(database.curricula).filter(item=>item.active!==false);
-      const options=available.map(item=>`<option value="${escape(item.id)}" ${item.id===record.curriculumId?'selected':''}>${escape(item.name)} · ${escape(item.id)}</option>`).join('');
-      modal(`<h2>Đổi giáo án của lớp</h2><p><b>${escape(record.name)}</b> hiện đang dùng <b>${escape(database.curricula[record.curriculumId]?.name||record.curriculumId)}</b> · ${escape(revisionLabelForClass(record))}.</p><label>Giáo án<select id="class-curriculum-select">${options}</select></label><label>Revision<select id="class-revision-select"></select></label><label>Ghi chú cập nhật<input id="class-curriculum-note" placeholder="Ví dụ: Chuyển sang revision cập nhật đề Buổi 12"></label><p class="muted">Lớp giữ nguyên mã lớp, học viên và lịch sử nộp bài. Task gốc sẽ được đồng bộ theo revision mới; task Giáo viên giao riêng không bị ảnh hưởng.</p><div class="modal-actions">${button('Lưu thay đổi','save-class-curriculum-assignment','primary',`data-class-id="${record.id}"`)}${button('Hủy','close-modal','outline')}</div>`);
-      const fill=()=>{const id=document.querySelector('#class-curriculum-select')?.value; const revisions=(database.curriculumRevisions||[]).filter(item=>item.curriculumId===id&&item.status!=='archived'); const select=document.querySelector('#class-revision-select');if(select)select.innerHTML=revisions.map(item=>`<option value="${item.id}" ${item.status==='published'?'selected':''}>${escape(item.label)}${item.status==='published'?' · Mặc định':''}</option>`).join('')||'<option value="">Chưa có revision có thể áp dụng</option>';};
-      fill();document.querySelector('#class-curriculum-select')?.addEventListener('change',fill);return;
-    }
-    if(action==='save-class-curriculum-assignment'){
-      const curriculumId=document.querySelector('#class-curriculum-select')?.value, revisionId=document.querySelector('#class-revision-select')?.value, note=document.querySelector('#class-curriculum-note')?.value.trim()||'Đổi giáo án lớp';
-      if(!curriculumId||!revisionId){notify('Giáo án này chưa có revision có thể áp dụng.');return;}
-      try { trigger.disabled=true;await authBridge.assignCurriculumRevisionToClass({classId:trigger.dataset.classId,curriculumId,revisionId,note});document.querySelector('#modal-root').innerHTML='';await refreshLiveDomain();render();notify('Đã cập nhật giáo án và revision cho lớp.'); }catch(error){notify(error.message);}finally{trigger.disabled=false;}return;
-    }
-  },true);
-  const jumpToAcademicCurriculumSession = input => {
-    const session=Number(input?.value),browser=input?.closest('.academic-curriculum-browser'),picker=browser?.querySelector('.academic-curriculum-picker');
-    const target=[...(picker?.querySelectorAll('[data-action="select-academic-curriculum-session"]')||[])].find(button=>Number(button.dataset.session)===session);
-    if(!Number.isInteger(session)||session<1){notify('Nhập số Buổi hợp lệ.');return;}
-    if(!target){notify(`Buổi ${session} không có trong giáo trình này.`);return;}
-    state.academicCurriculumPickerScroll=picker?.scrollTop||0;
-    state.academicSelectedSession=session;
-    render();
-    requestAnimationFrame(()=>{
-      const next=[...document.querySelectorAll('.academic-curriculum-picker [data-action="select-academic-curriculum-session"]')].find(button=>Number(button.dataset.session)===session);
-      next?.scrollIntoView({block:'center',behavior:'smooth'});
-      next?.focus({preventScroll:true});
-    });
-  };
-  document.addEventListener('keydown',event=>{
-    const input=event.target.closest?.('[data-academic-curriculum-jump]');
-    if(!input||event.key!=='Enter')return;
-    event.preventDefault();jumpToAcademicCurriculumSession(input);
-  },true);
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="jump-to-academic-curriculum-session"]');
-    if(!trigger)return;
-    event.stopImmediatePropagation();
-    jumpToAcademicCurriculumSession(trigger.closest('.academic-curriculum-sidebar')?.querySelector('[data-academic-curriculum-jump]'));
-  },true);
-  document.addEventListener('click',event=>{
-    const trigger=event.target.closest('[data-action="select-academic-curriculum-session"]');
-    if(!trigger||state.route!=='curriculum-edit')return;
-    event.preventDefault();event.stopImmediatePropagation();
-    const picker=trigger.closest('.academic-curriculum-browser')?.querySelector('.academic-curriculum-picker');
-    state.academicCurriculumPickerScroll=picker?.scrollTop||0;
-    state.academicSelectedSession=Number(trigger.dataset.session);
-    render();
-    requestAnimationFrame(()=>{const next=document.querySelector('.academic-curriculum-picker');if(next)next.scrollTop=state.academicCurriculumPickerScroll||0;});
-  },true);
+  academicModule?.installCurriculumReload(sharedScope);
+  academicModule?.installRevisionManagerAndJump(sharedScope);
   // One shared class-curriculum reader.  Every role reads the exact curriculum
   // revision assigned to the class; permissions only change the actions shown
   // beside each task.  This deliberately mirrors the learner's two-column
@@ -7166,7 +6284,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   },true);
   // CRM notes live beside the learner name.  History is stored in the existing
   // CRM notes field as structured JSON, retaining older plain-text notes.
-  advisorModule?.installCrmNotesAndTasks(advisorScope);
+  advisorModule?.installCrmNotesAndTasks(sharedScope);
   // A feedback is tied to an immutable submission version.  This small layer
   // keeps the picker, marking screen and learner view on the same exact row.
   const submissionVersionsFor = (studentId, task, classId=defaultClassId) => {
@@ -7592,7 +6710,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   };
   // Advisor class creation is a launch workspace rather than a small form.
   // It is captured here so the earlier legacy demo handler cannot replace it.
-  advisorModule?.installClassBuilderDates(advisorScope);
+  advisorModule?.installClassBuilderDates(sharedScope);
   const classDeliveryMode=(...values)=>{
     const tokens=values.join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().match(/[A-Z0-9]+/g)||[];
     const online=tokens.some(token=>['ONL','ONLINE'].includes(token));
@@ -7600,7 +6718,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     if(online===offline)return {key:'unknown',label:online?'Chưa rõ hình thức':'Chưa xác định'};
     return online?{key:'online',label:'Online'}:{key:'offline',label:'Offline'};
   };
-  advisorModule?.installClassBuilder(advisorScope);
+  advisorModule?.installClassBuilder(sharedScope);
   // Class cards are intentionally role-specific: advisors need operating
   // signals; teachers need the teaching context without CRM noise.
   const classCardDate=value=>value?new Intl.DateTimeFormat('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(`${value}T12:00:00`)):'Chưa chốt';
@@ -7631,7 +6749,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   const classLevelLogo=item=>{const curriculum=database.curricula?.[item?.curriculumId]||{},logo=curriculumLevelLogo(curriculum);return `<b class="class-level-logo ${logo.length>3?'is-wide':''}" aria-label="${escape(logo)}">${escape(logo)}</b>`;};
   const classCardCurriculumIdentity=item=>`<span class="class-level-curriculum">${classLevelLogo(item)}<span>${escape(classCardCurriculum(item))}</span></span>`;
   const classCardPeople=item=>Object.values(database.crm?.people||{}).filter(person=>person.classId===item.id);
-  advisorModule?.installClassCardAdvisor(advisorScope);
+  advisorModule?.installClassCardAdvisor(sharedScope);
   const classSortSelect=()=>`<label class="class-sort-control"><span>Sắp xếp lớp</span><select id="class-sort" aria-label="Sắp xếp danh sách lớp"><option value="new" ${(state.classIndexSortByRole?.[state.role]||'new')==='new'?'selected':''}>Lớp mới trước</option><option value="old" ${(state.classIndexSortByRole?.[state.role]||'new')==='old'?'selected':''}>Lớp cũ trước</option></select></label>`;
   function sortClassGrid(value=state.classIndexSortByRole?.[state.role]||'new'){
     const grid=document.querySelector('#class-grid-list');if(!grid)return;
@@ -7666,7 +6784,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   const bindWithClassGroups=bind;
   bind=function(){bindWithClassGroups();groupClassGrid();};
   const classCardTeacher=(item,canEnterScores=true,originalOrder=0)=>`<article class="card class-management-card teacher-class-management-card" data-class-id="${escape(item.id)}" data-original-order="${originalOrder}" data-created-at="${escape(item.createdAt||'')}" data-start-date="${escape(item.startDate||'')}" data-status="${escape(classCardStatusKey(item))}" data-progress="${classProgressSession(item)}" style="--class-progress:${classCardProgressPercent(item)}%" data-class="${escape(item.name)} ${rosterForClass(item.id).map(student=>`${student.name} ${student.id}`).join(' ')}"><header><div><h2>${escape(item.name)}</h2><span class="class-management-status">${escape(classCardStatus(item))}</span></div><div class="class-management-card-meta">${classDeliveryModeBadge(item)}<small>${classCardDate(item.startDate)} · ${classCardSchedule(item.schedule)}</small></div></header><div class="class-management-facts"><p><b>Giáo án</b>${classCardCurriculumIdentity(item)}</p><p><b>Tiến độ</b><span>Buổi ${classProgressSession(item)}/${database.curricula?.[item.curriculumId]?.sessions||42}</span></p><p><b>Giáo viên phụ trách</b><span>${escape(item.teacherName||'Chưa phân công')}</span></p><p><b>Sĩ số lớp</b><span>${rosterForClass(item.id).length} học viên</span></p></div><div class="card-actions">${button('Thông tin lớp','open-class-info','outline',`data-class-id="${item.id}"`)}${button('Tiến độ bài tập','open-class-progress','outline',`data-class-id="${item.id}"`)}${button('Giáo án lớp','open-class-curriculum','outline',`data-class-id="${item.id}"`)}${button(canEnterScores?'Nhập điểm':'Xem điểm','open-score-class','outline',`data-class-id="${item.id}"`)}</div></article>`;
-  advisorModule?.installAdvisorClassList(advisorScope);
+  advisorModule?.installAdvisorClassList(sharedScope);
   const openAdvisorClassUpdate=async(record,isDraft=Boolean(record.importDraft))=>{
     if(state.role!=='advisor')return;
     const curricula=Object.values(database.curricula||{}).filter(item=>item.revisionId);
