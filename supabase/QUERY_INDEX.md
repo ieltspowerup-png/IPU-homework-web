@@ -32,6 +32,7 @@ query theo chức năng thay vì nhớ tên file kỹ thuật.
 | `IPU 56 — Gửi bài nộp thêm trong một bước` | `migrations/20261210_056_submit_student_extra_work.sql` | Sau IPU 40; nên sau IPU 54 | Có thể chạy lại an toàn |
 | `IPU 57 — Máy chủ tự quyết trạng thái nộp bài` | `migrations/20261210_057_server_decides_submission_status.sql` | Sau IPU 52; nên sau IPU 56 | Có thể chạy lại an toàn |
 | `IPU 59 — Bỏ sao lưu Google Drive của HV` | `migrations/20261215_059_drop_student_google_drive.sql` | Sau khi web mới đã deploy và đã xoá Edge Function `ipu-google-drive` | Có thể chạy lại an toàn; **xoá hẳn dữ liệu kết nối Drive** |
+| `IPU 60 — GV đánh dấu "đã chấm" cho mọi bài Google Docs` | `migrations/20261215_060_external_reviews_all_docs_tasks.sql` | Sau IPU 46 và IPU 49 | Có thể chạy lại an toàn; không đổi dữ liệu |
 | `IPU T — Liên kết tài khoản kiểm thử` | `templates/link-test-accounts.sql` | Chỉ khi cần tài khoản test Thầy Trí/HV-001 | Có, sau khi thay UUID |
 
 ## Quy tắc thêm query mới
