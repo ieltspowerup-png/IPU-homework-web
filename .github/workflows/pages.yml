@@ -43,6 +43,7 @@ jobs:
         run: >-
           node --test
           tests/drive-video-preview.test.mjs
+          tests/advisor-crm-split.test.mjs
           tests/google-docs-access.test.mjs
           tests/rich-text.test.mjs
           tests/submission-status.test.mjs

@@ -87,7 +87,7 @@ try {
   window.scrollTo(0, 0);
 
   const [prototypeModule, certificateModule, authModule] = await Promise.all([
-    import('./prototype.js?v=226'),
+    import('./prototype.js?v=228'),
     import('./certificate.js?v=11'),
     import('./supabase-auth.js?v=28'),
   ]);
@@ -97,9 +97,17 @@ try {
   const authBridge = await createIpuAuthBridge();
   const authenticatedAccount = await authBridge.restoreSession?.();
   if (authenticatedAccount) renderBootLoading(authenticatedAccount.role);
-  const liveDomainData = authenticatedAccount ? await authBridge.loadDomainData?.(authenticatedAccount) : null;
+  // Code riêng của Tư vấn viên (CRM…) chỉ tải cho tài khoản có vai trò này, hoặc khi chạy
+  // demo (không có Supabase, đổi vai trò ngay trong trang). Đăng nhập thật luôn tải lại trang,
+  // nên học viên ở màn hình đăng nhập không phải tải file này.
+  const accountRoles = authenticatedAccount?.roles?.length ? authenticatedAccount.roles : [authenticatedAccount?.role];
+  const needsAdvisor = !authBridge?.enabled || accountRoles.includes('advisor');
+  const [liveDomainData, advisorModule] = await Promise.all([
+    authenticatedAccount ? authBridge.loadDomainData?.(authenticatedAccount) : null,
+    needsAdvisor ? import('./advisor-crm.js?v=2') : null,
+  ]);
   stopQuoteRotation(root);
-  createPrototype(root, { drawCertificate, downloadCertificate }, authBridge, authenticatedAccount, liveDomainData);
+  createPrototype(root, { drawCertificate, downloadCertificate }, authBridge, authenticatedAccount, liveDomainData, { advisor: advisorModule });
   root.setAttribute('aria-busy', 'false');
 
   if (authenticatedAccount) {
