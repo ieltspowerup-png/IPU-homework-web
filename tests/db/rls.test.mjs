@@ -419,3 +419,11 @@ test('IPU 57: deleting a version recalculates status with the same deadline rule
     assert.deepEqual(after, { status: 'late', latest_version_number: 1 });
   }, seedDeadlineTasks);
 });
+
+test('IPU 59: the Google Drive backup tables are gone and submissions are untouched', async () => {
+  const { rows: left } = await db.query(
+    `select table_name from information_schema.tables where table_schema = 'public' and table_name like 'student_google_%'`);
+  assert.deepEqual(left, []);
+  const { rows: [count] } = await db.query('select count(*)::int as n from public.submission_versions');
+  assert.ok(count.n > 0);
+});

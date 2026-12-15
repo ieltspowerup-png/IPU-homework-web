@@ -349,21 +349,13 @@ export async function createIpuAuthBridge() {
           Authorization: `Bearer ${session.access_token}`,
           ...(options.headers || {}),
         },
+      }).catch(() => {
+        // fetch only rejects when no readable response arrives: offline, or the Edge
+        // Function's allowed origin does not include this site (CORS).
+        throw new Error('Không kết nối được tới máy chủ quản lý tài khoản. Hãy kiểm tra mạng; nếu mạng vẫn ổn, Edge Function ipu-admin-staff có thể chưa cho phép địa chỉ web này.');
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || 'Không thể cập nhật tài khoản.');
-      return body;
-    };
-    const studentDriveApi = async (payload = {}) => {
-      const { data: { session } } = await client.auth.getSession();
-      if (!session?.access_token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-      const response = await fetch(`${config.url}/functions/v1/ipu-google-drive`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: config.publishableKey, Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify(payload),
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.error || 'Không thể kết nối Google Drive.');
       return body;
     };
     // Student Auth credentials are provisioned only by an Edge Function that
@@ -662,7 +654,6 @@ export async function createIpuAuthBridge() {
     };
     return {
       enabled: true,
-      studentDriveApi,
       async signIn(identifier, password) {
         const { data, error } = await signInIpu(client, identifier, password, config);
         if (error || !data?.user) throw new Error(loginErrorMessage(error));
