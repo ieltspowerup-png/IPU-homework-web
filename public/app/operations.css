@@ -1536,7 +1536,7 @@
 .teacher-marking-inline-workspace--speaking .speaking-feedback-heading{padding:12px 14px 2px}
 .teacher-marking-inline-workspace--speaking .teacher-speaking-workspace .speaking-toolbar{margin:9px 14px 0}
 .teacher-marking-inline-workspace--speaking .teacher-speaking-workspace article{min-height:270px;padding:15px 16px}
-.teacher-marking-inline-workspace--speaking .teacher-speaking-workspace .audio-feedback{padding:11px 14px}
+.teacher-marking-inline-workspace--speaking .teacher-speaking-workspace .speaking-publish-bar{padding:11px 14px}
 @media(max-width:760px){.teacher-marking-inline-workspace--speaking .speaking-marking.speaking-feedback-only{grid-template-columns:1fr}.teacher-marking-inline-workspace--speaking .teacher-speaking-workspace article{min-height:230px}}
 
 /* Compact marking page controls and a horizontal class-accordion rail. */
@@ -1553,9 +1553,9 @@
 .teacher-marking-class>.session-head span{display:flex;align-items:baseline;gap:9px;min-width:0}
 .teacher-marking-class>.session-head strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
 .teacher-marking-class>.session-head small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-.teacher-marking-inline-workspace--speaking .audio-feedback{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.teacher-marking-inline-workspace--speaking .audio-feedback .btn:last-child{margin-left:auto;background:var(--ipu-accent);color:#fff;border-color:var(--ipu-accent)}
-@media(max-width:760px){.page:has(.teacher-marking-hub){padding-top:12px}.teacher-marking-hub{display:grid;gap:10px}.teacher-marking-hub>.marking-view-toggle{grid-row:1;margin-left:0;width:100%}.teacher-marking-hub>.teacher-class-switcher{grid-row:2;width:100%;max-width:100%}.teacher-marking-class>.session-head{width:100%;min-width:0}.teacher-marking-class.open>.session-head{width:100%}.teacher-marking-class.open>.session-body{grid-row:3;width:100%}.teacher-marking-class>.session-head span{align-items:flex-start;flex-direction:column;gap:2px}.teacher-marking-inline-workspace--speaking .audio-feedback .btn:last-child{margin-left:0}}
+.teacher-marking-inline-workspace--speaking .speaking-publish-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.teacher-marking-inline-workspace--speaking .speaking-publish-bar .btn:last-child{margin-left:auto;background:var(--ipu-accent);color:#fff;border-color:var(--ipu-accent)}
+@media(max-width:760px){.page:has(.teacher-marking-hub){padding-top:12px}.teacher-marking-hub{display:grid;gap:10px}.teacher-marking-hub>.marking-view-toggle{grid-row:1;margin-left:0;width:100%}.teacher-marking-hub>.teacher-class-switcher{grid-row:2;width:100%;max-width:100%}.teacher-marking-class>.session-head{width:100%;min-width:0}.teacher-marking-class.open>.session-head{width:100%}.teacher-marking-class.open>.session-body{grid-row:3;width:100%}.teacher-marking-class>.session-head span{align-items:flex-start;flex-direction:column;gap:2px}.teacher-marking-inline-workspace--speaking .speaking-publish-bar .btn:last-child{margin-left:0}}
 
 /* Submission-time view: session rail → one shared, newest-first submission queue → marking workspace. */
 .marking-submission-workspace{display:grid;grid-template-columns:clamp(190px,18vw,265px) minmax(0,1fr);height:100%;min-height:0}

@@ -87,9 +87,9 @@ try {
   window.scrollTo(0, 0);
 
   const [prototypeModule, certificateModule, authModule] = await Promise.all([
-    import('./prototype.js?v=235'),
+    import('./prototype.js?v=236'),
     import('./certificate.js?v=11'),
-    import('./supabase-auth.js?v=30'),
+    import('./supabase-auth.js?v=31'),
   ]);
   const { createPrototype } = prototypeModule;
   const { drawCertificate, downloadCertificate } = certificateModule;
@@ -108,7 +108,7 @@ try {
     authenticatedAccount ? authBridge.loadDomainData?.(authenticatedAccount) : null,
     needsAdvisor ? import('./advisor-crm.js?v=3') : null,
     needsAcademic ? import('./academic.js?v=1') : null,
-    needsTeacher ? import('./teacher.js?v=1') : null,
+    needsTeacher ? import('./teacher.js?v=2') : null,
   ]);
   stopQuoteRotation(root);
   createPrototype(root, { drawCertificate, downloadCertificate }, authBridge, authenticatedAccount, liveDomainData, { advisor: advisorModule, academic: academicModule, teacher: teacherModule });
