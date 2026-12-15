@@ -3006,9 +3006,16 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     // The queue below still shows *only* submitted/late work, so including an
     // upcoming class cannot create a false marking item before a learner has
     // actually submitted.
+    // A finished or paused class follows the same rule: classes turn
+    // `completed` automatically on their last day, usually before the last
+    // homework is graded. Keep it here until nothing is waiting, and while the
+    // teacher has it open, so it does not vanish right after the last grade.
     return database.classes.filter(item=>{
       if(String(item.teacherAccountId||item.teacherId||'')!==String(activeTeacherId)) return false;
-      return !['completed','cancelled','paused'].includes(classLifecycle(item));
+      const lifecycle=classLifecycle(item);
+      if(lifecycle==='cancelled') return false;
+      if(!['completed','paused'].includes(lifecycle)) return true;
+      return (state.openTeacherMarkingGroups||[]).some(group=>String(group).endsWith(`:${item.id}`))||classHasPendingMarking(item.id);
     });
   };
   // All tasks keep a submission status. Only these three task groups enter the
@@ -3025,6 +3032,13 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
     return [...classCurriculumTasks(classId),...(database.studentExtraTasks||[]).filter(task=>task.classId===classId)]
       .filter(task=>needsTeacherMarking(task)&&!task.pathwayOnly)
       .sort((left,right)=>Number(left.session)-Number(right.session)||String(left.title||'').localeCompare(String(right.title||'')));
+  };
+  const classHasPendingMarking = classId => {
+    const students=rosterForClass(classId);
+    return markableTasksForClass(classId).some(task=>students.some(student=>
+      (task.source!=='student_extra'||student.id===task.ownerStudentId)
+      &&['submitted','late'].includes(submissionStatusFor(student.id,task,classId))
+      &&!markingStatusFor(student.id,task.id,classId)));
   };
   const markingTargetButton = (classId,task,student) => {
     const submission=submissionStatusFor(student.id,task,classId),marked=Boolean(markingStatusFor(student.id,task.id,classId));
@@ -3161,7 +3175,7 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
       openGroups=[keep];
       state.openTeacherMarkingGroups= openGroups;
     }
-    const classToggle=`<div class="teacher-class-switcher" role="group" aria-label="Chọn lớp">${classes.map(record=>{const group=`class:${view}:${record.id}`,active=openGroups.includes(group);return `<button type="button" class="teacher-class-switcher__option${active?' active':''}" data-action="toggle-teacher-marking-group" data-group="${group}" aria-pressed="${active}"><i aria-hidden="true">${active?'<i class=ic-down></i>':'›'}</i><span><b>${escape(record.name)}</b><small>${rosterForClass(record.id).length} học viên</small></span></button>`;}).join('')}</div>`;
+    const classToggle=`<div class="teacher-class-switcher" role="group" aria-label="Chọn lớp">${classes.map(record=>{const group=`class:${view}:${record.id}`,active=openGroups.includes(group);return `<button type="button" class="teacher-class-switcher__option${active?' active':''}" data-action="toggle-teacher-marking-group" data-group="${group}" aria-pressed="${active}"><i aria-hidden="true">${active?'<i class=ic-down></i>':'›'}</i><span><b>${escape(record.name)}</b><small>${rosterForClass(record.id).length} học viên${{completed:' · đã kết thúc',paused:' · tạm dừng'}[classLifecycle(record)]||''}</small></span></button>`;}).join('')}</div>`;
     const content=classes.map(record=>{
       const tasks=markableTasksForClass(record.id),students=rosterForClass(record.id),classGroup=`class:${view}:${record.id}`,classOpen=(state.openTeacherMarkingGroups||[]).includes(classGroup);
       if(view==='by-submission'){
