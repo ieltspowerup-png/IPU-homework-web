@@ -5637,9 +5637,11 @@ export function createPrototype(root, certificateTools = {}, authBridge = { enab
   executiveStaff=function(){
     if(!state.authenticated||state.role!=='superintendent')return executiveStaffDemo();
     staffAdminStyle();
-    if(!state.liveStaff&&!state.liveStaffLoading)queueMicrotask(loadLiveStaff);
-    if(state.liveStaffLoading||!state.liveStaff)return `<div class="heading"><div><p class="eyebrow">TỔNG TÀI / NHÂN SỰ</p><h1>Quản lý tài khoản nhân viên</h1><p>Đang tải dữ liệu tài khoản từ IPU.</p></div></div>`;
+    // Show a failed load before anything else. Retrying from here would render, fail and
+    // retry forever, and the restarted entrance animation keeps the page looking blank.
     if(state.liveStaffError)return `<section class="card"><h2>Chưa thể tải tài khoản</h2><p>${escape(state.liveStaffError)}</p>${button('Tải lại','reload-live-staff','primary')}</section>`;
+    if(!state.liveStaff&&!state.liveStaffLoading)queueMicrotask(loadLiveStaff);
+    if(state.liveStaffLoading||!state.liveStaff)return `<section class="card" role="status"><h2>Đang tải danh sách nhân viên…</h2><p>Đang lấy dữ liệu tài khoản từ IPU.</p></section>`;
     const {groups,multiRole,unassigned}=staffRoleGroups();
     const visibleGroups=groups.filter(group=>group.accounts.length>0);
     return `<div class="heading"><div><p class="eyebrow">TỔNG TÀI / NHÂN SỰ</p><h1>Quản lý tài khoản nhân viên</h1><p>Danh sách được chia theo từng hàng role để dễ theo dõi; tài khoản nhiều quyền nằm riêng bên dưới.</p></div>${button('+ Thêm nhân viên','new-live-staff','primary')}</div><div class="executive-staff-board">${visibleGroups.map(group=>`<section class="executive-staff-role-row"><header><h2>${escape(group.label)}</h2><span>${group.accounts.length}</span></header><div class="executive-staff-list">${group.accounts.map(executiveStaffCard).join('')}</div></section>`).join('')}</div>${multiRole.length?`<section class="executive-staff-extra"><header><div><h2>Nhiều role</h2><p>Các tài khoản này có từ hai quyền truy cập trở lên.</p></div><span>${multiRole.length}</span></header><div class="executive-staff-extra-grid">${multiRole.map(executiveStaffCard).join('')}</div></section>`:''}${unassigned.length?`<section class="executive-staff-extra"><header><div><h2>Chưa có role</h2><p>Hãy chọn ít nhất một role để tài khoản có quyền truy cập.</p></div><span>${unassigned.length}</span></header><div class="executive-staff-extra-grid">${unassigned.map(executiveStaffCard).join('')}</div></section>`:''}`;
