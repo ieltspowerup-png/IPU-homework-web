@@ -51,7 +51,7 @@ test("student extra inbox counts submitted work by skill and colors each type", 
 test("student submission history uses inline hold-to-confirm without a confirmation popup", async () => {
   const prototype = await readAppSource();
   const styles = await readFile(new URL("../public/app/operations.css", import.meta.url), "utf8");
-  const results = prototype.slice(prototype.indexOf("results = function()"));
+  const results = prototype.slice(prototype.indexOf("function results()"));
   const submissionsSection = results.slice(results.indexOf("const submissionsSection="), results.indexOf("return `<div class=\"student-result-columns\">"));
 
   assert.match(submissionsSection, /button\('Xóa version','confirm-delete-submission-version'/);
@@ -92,7 +92,8 @@ test("teacher class information omits the curriculum summary banner", async () =
 test("student feedback overview keeps counts without the redundant version note", async () => {
   const prototype = await readAppSource();
 
-  assert.match(prototype, /<h1>Kết quả & feedback<\/h1><p>\$\{sessionData\.reduce\(\(sum,item\)=>sum\+item\.markedCount,0\)\}\/\$\{feedbackTasks\.length\} bài đã có feedback<\/p>/);
+  assert.match(prototype, /theo khoá học<\/span><\/h2><\/div><span>\$\{courseEntries\.length\} feedback<\/span>/);
+  assert.match(prototype, /bài HV tự nộp thêm<\/span><\/h2><\/div><span>\$\{extraEntries\.length\} feedback<\/span>/);
   assert.doesNotMatch(prototype, /Mỗi feedback gắn đúng Version bạn đã nộp/);
 });
 
