@@ -64,3 +64,6 @@
   (Postgres trong Node, dưới 1 giây) và kiểm tra RLS + hàm SQL. Thêm migration mới thì thêm test vào đây;
   Supabase (auth, storage, role) được giả lập trong `tests/db/supabase-harness.mjs`.
 - `node --check public/app/src/<file>.js` để kiểm cú pháp.
+- **So ảnh màn hình** (khi dọn CSS hoặc sửa code mà giao diện không được đổi): `node tools/visual/snapshot.mjs <trước>` trên
+  `main`, sửa xong chụp `<sau>`, rồi `node tools/visual/compare.mjs <trước> <sau>`. Chụp bản demo bằng Chrome có sẵn,
+  không cần cài gói. Không phủ hộp thoại, hover, focus và dữ liệu thật.
