@@ -59,7 +59,7 @@
 
 - Node.js 22: `~/.local/node-v22.24.0-darwin-arm64/bin` (đã có trong `~/.zprofile`; shell không phải login thì thêm vào PATH).
 - Test JS: `node --test tests/<file>.mjs` (không cần cài gói). Danh sách CI chạy nằm trong `.github/workflows/pages.yml`.
-  `rendered-html.test.mjs` đọc thẳng mã nguồn (qua `tests/app-source.mjs`, gộp prototype.js và teacher.js); còn 4 test hỏng từ trước nên chưa nằm trong CI.
+  `rendered-html.test.mjs` đọc thẳng mã nguồn (qua `tests/app-source.mjs`, gộp prototype.js và teacher.js).
 - **Test database:** `npm ci --prefix tests/db` rồi `node --test tests/db/rls.test.mjs`. Chạy toàn bộ migration trong PGlite
   (Postgres trong Node, dưới 1 giây) và kiểm tra RLS + hàm SQL. Thêm migration mới thì thêm test vào đây;
   Supabase (auth, storage, role) được giả lập trong `tests/db/supabase-harness.mjs`.

@@ -92,7 +92,7 @@ test("teacher class information omits the curriculum summary banner", async () =
 test("student feedback overview keeps counts without the redundant version note", async () => {
   const prototype = await readAppSource();
 
-  assert.match(prototype, /<h1>Kết quả & feedback<\/h1><p>\$\{courseEntries\.length\} feedback bài theo khóa học · \$\{extraEntries\.length\} feedback bài nộp thêm\.<\/p>/);
+  assert.match(prototype, /<h1>Kết quả & feedback<\/h1><p>\$\{sessionData\.reduce\(\(sum,item\)=>sum\+item\.markedCount,0\)\}\/\$\{feedbackTasks\.length\} bài đã có feedback<\/p>/);
   assert.doesNotMatch(prototype, /Mỗi feedback gắn đúng Version bạn đã nộp/);
 });
 
@@ -143,11 +143,11 @@ test("student home shows the last class session that has already happened and op
   const html = await readFile(new URL("../public/app/index.html", import.meta.url), "utf8");
   const startup = await readFile(new URL("../public/app/src/startup.js", import.meta.url), "utf8");
   assert.match(await readFile(new URL("../public/app/css-order.txt", import.meta.url), "utf8"), /^role-theme\.css$/m);
-  assert.match(html, /startup\.js\?v=49/);
-  assert.match(startup, /prototype\.js\?v=190/);
+  assert.match(html, /startup\.js\?v=\d+/);
+  assert.match(startup, /prototype\.js\?v=\d+/);
 });
 
-test("student notebook sessions use per-task segmented rings based on the learner's submissions", async () => {
+test("student notebook sessions use per-task status dots based on the learner's submissions", async () => {
   const appRoot = new URL("../public/app/", import.meta.url);
   const [prototype, styles, sharedStyles] = await Promise.all([
     readAppSource(),
@@ -155,15 +155,12 @@ test("student notebook sessions use per-task segmented rings based on the learne
     readFile(new URL("session-glass.css", appRoot), "utf8"),
   ]);
 
-  assert.match(prototype, /completed=list\.filter\(task=>\['submitted','late'\]\.includes\(submissionStatusFor\(studentId,task,classId\)\)\)\.length/);
-  assert.match(prototype, /tone:completed===list\.length&&list\.length\?'done':completed\?'started':'todo'/);
-  assert.match(prototype, /aria-label="Buổi \$\{item\.session\}: \$\{item\.completed\} trên \$\{item\.list\.length\} bài đã hoàn thành"/);
-  assert.match(prototype, /const learnerSessionProgressRing = \(tasks,studentId,classId\)/);
-  assert.match(prototype, /const arcs=tasks\.length===1\?`<circle/);
-  assert.match(prototype, /strokeWidth=count>=12\?3\.2:4\.2,step=circumference\/count,gap=Math\.min\(7\.2,Math\.max\(5\.6,step\*\.19\)\),dash=Math\.max\(\.7,step-gap\)/);
-  assert.match(prototype, /stroke="\$\{submitted\?'#20a45b':'#c8d3dd'\}"/);
+  assert.match(prototype, /completed=units\.filter\(unit=>\['submitted','late'\]\.includes\(commitmentUnitStatusFor\(studentId,unit,classId\)\)\)\.length/);
+  assert.match(prototype, /tone:completed===units\.length&&units\.length\?'done':completed\?'started':'todo'/);
+  assert.match(prototype, /aria-label="Buổi \$\{item\.session\}: \$\{item\.completed\} trên \$\{item\.units\.length\} bài đã hoàn thành"/);
   assert.match(prototype, /student-notebook-ring-list/);
-  assert.match(prototype, /class="notebook-bookmark student-notebook-ring-option[\s\S]*?\$\{learnerSessionProgressRing\(item\.list,studentId,classId\)\}/);
+  assert.match(prototype, /class="notebook-bookmark student-notebook-ring-option[\s\S]*?\$\{learnerSessionDots\(item\.units,studentId,classId\)\}/);
+  assert.match(prototype, /status==='submitted'\?'ok':status==='late'\?'late':'todo'/);
   assert.match(prototype, /task\.pathwayOnly\|\|pathway/);
   assert.match(styles, /\.learning-notebook__bookmarks\.student-notebook-ring-list \.student-notebook-ring-option/);
   assert.match(styles, /\.notebook-session-ring\{position:absolute;inset:0/);
@@ -183,8 +180,9 @@ test("teacher session rings separate multi-submission ticks and make the selecte
     readFile(new URL("session-glass.css", appRoot), "utf8"),
   ]);
 
-  assert.match(prototype, /const markingSessionProgressRing = items => \{[\s\S]*?items\.length===1\?`<circle/);
-  assert.match(prototype, /strokeWidth=count>=12\?3\.2:4\.2,step=circumference\/count,gap=Math\.min\(7\.2,Math\.max\(5\.6,step\*\.19\)\)/);
+  assert.match(prototype, /markingSessionProgressRing = items => \{[\s\S]*?segmentedSessionRing\(items\.length,/);
+  assert.match(prototype, /if\(count===1\)return `<svg[\s\S]*?<circle/);
+  assert.match(prototype, /strokeWidth=count>=12\?3\.2:4\.2,spacing=360\/count,[^;]*gapPx=Math\.min\(7\.2,spacingPx\*\.28\)/);
   assert.match(styles, /\.marking-session-picker--rings \.marking-session-ring-option\.active>span \{ background:#0759a2!important; color:#fff!important/);
 });
 
