@@ -11,18 +11,15 @@
   white-space:nowrap;text-align:center;
 }
 /* cỡ nhỏ: nút trong bảng / thẻ / hàng thao tác */
-.btn.btn-sm.btn-sm.btn-sm:not(#x),
-.small-action.btn.btn.btn:not(#x),
-:is(.task-action-buttons,.class-curriculum-task-actions,.revision-actions,.drive-actions,.resource-manager-item,.academic-resource-actions,.commitment-task,.student-task-actions,.class-progress-table,.progress-cell,.advisor-home-row,.executive-staff-actions,.task-builder-deadline-inline,.teacher-marking-inline-workspace,.writing-marking-publish,.class-resource-folder,.notebook-quizlet-actions,.academic-list-actions,.academic-curriculum-table td) .btn.btn.btn:not(#x){
+.small-action.btn.btn.btn:not(#x),:is(.task-action-buttons,.class-curriculum-task-actions,.revision-actions,.drive-actions,.resource-manager-item,.academic-resource-actions,.commitment-task,.student-task-actions,.class-progress-table,.progress-cell,.advisor-home-row,.executive-staff-actions,.task-builder-deadline-inline,.teacher-marking-inline-workspace,.writing-marking-publish,.class-resource-folder,.notebook-quizlet-actions,.academic-list-actions,.academic-curriculum-table td) .btn.btn.btn:not(#x){
   min-height:var(--btn-h-sm)!important;padding-left:12px!important;padding-right:12px!important;font-size:var(--btn-font-sm)!important;
 }
 @media(max-width:760px){
   .btn.btn.btn:not(#x){min-height:44px!important}
-  .btn.btn-sm.btn-sm.btn-sm:not(#x),.small-action.btn.btn.btn:not(#x),
-  :is(.task-action-buttons,.class-curriculum-task-actions,.revision-actions,.drive-actions,.resource-manager-item,.academic-resource-actions,.commitment-task,.student-task-actions,.class-progress-table,.progress-cell,.advisor-home-row,.executive-staff-actions,.task-builder-deadline-inline,.teacher-marking-inline-workspace,.writing-marking-publish,.class-resource-folder,.notebook-quizlet-actions,.academic-list-actions,.academic-curriculum-table td) .btn.btn.btn:not(#x){min-height:40px!important}
+  .small-action.btn.btn.btn:not(#x),:is(.task-action-buttons,.class-curriculum-task-actions,.revision-actions,.drive-actions,.resource-manager-item,.academic-resource-actions,.commitment-task,.student-task-actions,.class-progress-table,.progress-cell,.advisor-home-row,.executive-staff-actions,.task-builder-deadline-inline,.teacher-marking-inline-workspace,.writing-marking-publish,.class-resource-folder,.notebook-quizlet-actions,.academic-list-actions,.academic-curriculum-table td) .btn.btn.btn:not(#x){min-height:40px!important}
 }
 /* nút chiếm hết hàng (modal, thẻ) vẫn giữ cùng chiều cao */
-.btn.btn.btn:not(#x) .ic,.btn.btn.btn:not(#x) [class^="ic-"]{flex:none}
+.btn.btn.btn:not(#x) [class^="ic-"]{flex:none}
 
 /* nút chỉ có icon: vuông 36px, một kích thước duy nhất */
 :is(.collapse,.leave-month-arrow,.ipu-tour-card__close,.teacher-drive-item__menu,.crm-note-add,.icon-button):not(#x){

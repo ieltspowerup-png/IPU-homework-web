@@ -79,7 +79,3 @@
   box-shadow: 0 14px 28px rgba(20, 33, 61, 0.12);
   background: #fff;
 }
-
-@media (max-width: 900px) {
-  .certificate-workspace { grid-template-columns: 1fr; }
-}

@@ -197,20 +197,7 @@
 .crm-import-row-errors { color: #218253; font-weight: 700; }
 .crm-import-sheet tr.has-errors .crm-import-row-errors { color: #c35b25; }
 
-.crm-import-draft-setup {
-  display: grid;
-  gap: 12px;
-  max-width: 640px;
-  padding: 24px;
-}
 
-.crm-import-draft-setup h2,
-.crm-import-draft-setup p { margin: 0; }
-.crm-import-draft-setup > p:not(.eyebrow) { color: #637b95; line-height: 1.5; }
-.crm-import-draft-setup label { display: grid; gap: 5px; color: #294a70; font-weight: 700; }
-.crm-import-draft-setup input,
-.crm-import-draft-setup select { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #c8d9e9; border-radius: 9px; background: #fff; color: #203c5d; font: inherit; }
-.crm-draft-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .class-management-status[data-status="draft"] { color: #995c12; background: #fff4dc; }
 
 /* Student profile: use a spacious, scrollable modal instead of a narrow side panel. */
@@ -317,12 +304,10 @@
 }
 
 /* Compact the single-student form and keep the class identifiers together. */
-.crm-create-student-body{grid-template-columns:repeat(2,minmax(0,1fr))}
 .crm-create-student-grid,.crm-create-student-login,.crm-create-student-fee{grid-column:1/-1}
 .crm-create-student-modal label:has(>b){display:block}
 .crm-create-student-modal label:has(>b)>b{display:inline;margin-left:3px}
 .crm-create-student-modal label:has(>b)>input{display:block;margin-top:5px}
-@media(max-width:600px){.crm-create-student-body{grid-template-columns:minmax(0,1fr)}}
 
 /* The academic view is for curriculum oversight; the progress strip on class
    cards was mistaken for a separate selection indicator there. */

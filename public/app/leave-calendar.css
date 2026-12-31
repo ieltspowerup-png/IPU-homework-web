@@ -15,8 +15,6 @@
 .leave-calendar-caption{color:#7388a3;font-size:12px;font-weight:900;letter-spacing:.11em}
 .leave-calendar-summary p{margin:3px 0 0;color:#314966;font-size:13px;line-height:1.45}
 .leave-calendar-summary p b{color:#174f9d}
-.leave-today-link{flex:0 0 auto;padding:7px 10px;border:1px solid #c8dcf5;border-radius:999px;color:#1754a0;background:rgba(255,255,255,.85);font-size:12px;font-weight:800;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
-.leave-today-link:hover{transform:translateY(-1px);background:#fff;box-shadow:0 5px 14px rgba(26,79,143,.12)}
 .leave-calendar-head{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;margin:0 0 10px}
 .leave-calendar-head h3{margin:0;text-align:center;color:#1a3152;font-size:16px;font-weight:900;text-transform:capitalize}
 .leave-month-arrow{display:grid;width:34px;height:34px;place-items:center;border:1px solid #dae6f3;border-radius:11px;color:#365e8a;background:rgba(255,255,255,.8);font-size:22px;line-height:1;cursor:pointer;transition:transform .18s ease,background .18s ease,box-shadow .18s ease}
@@ -102,4 +100,4 @@
 @media(max-width:520px){.leave-form,.holiday-history,.advisor-calendar-card{padding:16px!important;border-radius:18px!important}.leave-calendar-picker{padding:11px}.leave-weekdays,.leave-calendar-days{gap:3px}.leave-calendar-day,.leave-calendar-empty{border-radius:9px;font-size:12px}.leave-calendar-summary p{font-size:12px}.leave-calendar-legend{gap:8px;font-size:12px}.class-holiday-results{grid-template-columns:1fr;max-height:132px}}
 @media(max-width:640px){.advisor-calendar-card:has(#class-holiday-teacher)>label:has(#class-holiday-teacher),.advisor-calendar-card:has(#class-holiday-teacher)>label:has(#class-holiday-search){grid-column:1/-1}}
 @media(max-width:420px){.leave-mode-toggle{flex-direction:column}.leave-mode-toggle button{flex:none;width:100%}}
-@media(prefers-reduced-motion:reduce){.leave-today-link,.leave-month-arrow,.leave-calendar-day,.leave-note-field input,.advisor-calendar-card input{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.leave-month-arrow,.leave-calendar-day,.leave-note-field input,.advisor-calendar-card input{transition:none!important}}

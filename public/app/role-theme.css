@@ -55,18 +55,12 @@ body::before {
 
 .shell {
   background-color: transparent;
-  transition: background-color 600ms ease;
 }
 
 .shell .sidebar {
   background-color: color-mix(in srgb, var(--ipu-role-tint) 38%, #fff);
-  transition: background-color 600ms ease;
 }
 
-.shell .topbar {
-  background-color: color-mix(in srgb, var(--ipu-role-tint) 28%, #fff);
-  transition: background-color 600ms ease;
-}
 
 .shell .nav-item.active {
   background-color: color-mix(in srgb, var(--ipu-role-accent) 11%, #fff);
@@ -75,7 +69,6 @@ body::before {
 }
 
 .shell .nav-item.active i {
-  color: var(--ipu-role-accent);
   transition: color 600ms ease;
 }
 
@@ -97,8 +90,6 @@ body::before {
 }
 
 .shell .welcome-journey {
-  border-color: color-mix(in srgb, var(--ipu-role-accent) 30%, #fff);
-  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--ipu-role-tint) 13%, transparent);
   transition: border-color 600ms ease, box-shadow 600ms ease;
 }
 
@@ -207,11 +198,6 @@ button.welcome-study-progress:focus-visible { outline: 3px solid #ffad73; outlin
   transition: background-color 600ms ease, border-color 600ms ease, box-shadow 350ms ease;
 }
 
-.shell .topbar {
-  background-color: color-mix(in srgb, var(--ipu-role-tint) 26%, rgb(255 255 255 / 78%));
-  -webkit-backdrop-filter: blur(16px) saturate(135%);
-  backdrop-filter: blur(16px) saturate(135%);
-}
 
 .shell .account-menu,
 .shell .notification-panel,
@@ -674,22 +660,7 @@ html[data-ipu-role="student"] .shell .sidebar-account[aria-expanded="true"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html,
-  body,
-  .shell,
-  .shell .sidebar,
-  .shell .topbar,
-  .shell .nav-item.active,
-  .shell .nav-item.active i,
-  .shell .progress i.orange,
-  .shell .progress i.blue,
-  .shell .welcome,
-  .shell .welcome-journey,
-  .shell .session.open,
-  .shell [aria-selected="true"],
-  .shell .is-selected,
-  .shell .tabs button.active,
-  .shell .card:focus-within {
+  html,body,.shell,.shell .sidebar,.shell .nav-item.active,.shell .nav-item.active i,.shell .progress i.orange,.shell .progress i.blue,.shell .welcome,.shell .welcome-journey,.shell .session.open,.shell [aria-selected="true"],.shell .is-selected,.shell .tabs button.active,.shell .card:focus-within {
     transition-duration: 0.01ms !important;
   }
 }

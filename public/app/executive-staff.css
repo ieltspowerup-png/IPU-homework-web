@@ -26,7 +26,6 @@
 .executive-staff-actions{display:flex;justify-content:space-between;align-items:center;gap:6px}
 .executive-staff-actions>.btn{min-height:30px;padding:5px 9px;font-size:12px}
 .executive-staff-actions .staff-overflow summary{width:30px;height:30px}
-.executive-staff-empty{margin:0;padding:12px 8px;color:#8191a5;font-size:12px;text-align:center}
 .executive-staff-extra{margin-top:14px;overflow:hidden;border:1px solid #d5e4f3;border-radius:16px;background:#fff}
 .executive-staff-extra>header{border-right:0;border-bottom:1px solid #dce9f5;background:linear-gradient(110deg,#fff4ec,#fff9f5)}
 .executive-staff-extra>header h2{color:#ad4a1d}
