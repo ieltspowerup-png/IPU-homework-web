@@ -7,7 +7,6 @@
 .shell.is-collapsed .sidebar .account-shell {
   position: relative;
   inset: auto;
-  width: 100%;
   margin: 0;
 }
 
@@ -61,9 +60,6 @@
   color: var(--ipu-accent);
 }
 
-.shell.is-collapsed .sidebar .account-caret {
-  display: none;
-}
 
 .shell.is-collapsed .sidebar .account-menu {
   /* A collapsed rail never keeps an account menu floating over the page. */
