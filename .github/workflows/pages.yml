@@ -38,13 +38,13 @@ jobs:
           sh public/app/build-css.sh
           git diff --exit-code -- public/app/app.bundle.css || { echo "app.bundle.css chưa khớp với các file CSS nguồn. Chạy: sh public/app/build-css.sh rồi commit."; exit 1; }
 
-      # rendered-html.test.mjs cần bản build Vinext (dist/) nên chưa chạy ở đây.
       - name: Chạy test
         run: >-
           node --test
           tests/drive-video-preview.test.mjs
           tests/role-modules-split.test.mjs
           tests/google-docs-access.test.mjs
+          tests/rendered-html.test.mjs
           tests/rich-text.test.mjs
           tests/submission-status.test.mjs
           tests/supabase-auth.test.mjs
