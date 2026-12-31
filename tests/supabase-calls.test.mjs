@@ -47,13 +47,14 @@ const result = (data, empty) => {
   return { data, error: null };
 };
 const builder = (head) => {
-  const chain = [head]; log.push(chain);
+  // Chỉ ghi câu lệnh được gửi thật (có await), theo thứ tự gửi.
+  const chain = [head];
   const proxy = new Proxy({}, { get(_, method) {
     if (method === 'then') return (ok, fail) => {
       const one = chain.some(c => c[0] === 'single' || c[0] === 'maybeSingle');
       const isRpc = chain[0][0] === 'rpc';
       const out = result(one || isRpc ? row() : [row()], one || isRpc ? null : []);
-      chain.push(['→']);
+      log.push(chain);
       return Promise.resolve(out).then(ok, fail);
     };
     return (...args) => { chain.push([method, ...clean(args)]); return proxy; };
@@ -240,4 +241,11 @@ test('Supabase calls and results match the recorded behaviour', async t => {
   const different = [...new Set([...Object.keys(golden), ...Object.keys(hashes)])].filter(key => golden[key] !== hashes[key]);
   t.diagnostic(`${Object.keys(hashes).length} kịch bản`);
   assert.deepEqual(different, []);
+});
+
+test('only data-gateway.js talks to the Supabase library', async () => {
+  for (const name of (await readdir(SRC)).filter(file => file.endsWith('.js') && file !== 'data-gateway.js')) {
+    const text = await readFile(join(SRC, name), 'utf8');
+    assert.doesNotMatch(text, /\bclient\s*\.\s*(from|rpc|storage|channel|removeChannel|auth|functions)\b|supabase-js|\/functions\/v1\//, name);
+  }
 });

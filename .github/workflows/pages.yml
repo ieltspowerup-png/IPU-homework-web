@@ -48,6 +48,7 @@ jobs:
           tests/rich-text.test.mjs
           tests/submission-status.test.mjs
           tests/supabase-auth.test.mjs
+          tests/supabase-calls.test.mjs
           tests/task-choice-groups.test.mjs
           tests/task-deletion-behavior.test.mjs
           tests/theme.test.mjs

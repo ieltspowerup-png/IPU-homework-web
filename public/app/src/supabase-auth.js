@@ -7,6 +7,11 @@
  * until the real account rollout is switched on.
  */
 
+import { createDataGateway, createSupabaseAuthClient } from './data-gateway.js?v=1';
+
+// Giữ các tên cũ cho nơi đang import từ file này (test).
+export { SERVER_ROW_CAP, selectAllPages, readRowsIncrementally, createSignedUrlMap, createSupabaseAuthClient } from './data-gateway.js?v=1';
+
 const STUDENT_LOGIN_DOMAIN = 'login.ipu.vn';
 
 export function normaliseLoginIdentifier(value) {
@@ -34,13 +39,6 @@ export function isStudentPhoneIdentifier(value) {
   return digits.length >= 9 && digits.length <= 12 && !/^hv-/i.test(String(value || '').trim());
 }
 
-// Incremental reader for large, rarely-changing tables (class_tasks,
-// curriculum_tasks). The first read downloads every row. Later reads download
-// only a light index (id + updated_at) and then fetch just the rows that are
-// new or changed, so an automatic refresh no longer re-downloads every task's
-// long instruction HTML. Rows that disappeared from the index (deleted, or no
-// longer visible under RLS) are dropped from the cache. The returned rows are
-// complete `select('*')` rows, exactly the shape the full read returned.
 // Changes this tab has just written and already applied locally. Their
 // Realtime echo must not trigger a full domain reload (egress), so they are
 // ignored for a short while. Other tabs still receive and apply them.
@@ -60,29 +58,6 @@ export function isDraftAutosaveEvent(payload, now = Date.now()) {
   const edited = Date.parse(row.last_edited_at);
   if (!Number.isFinite(edited) || Math.abs(now - edited) > 60000) return false;
   return row.submitted_at !== row.last_edited_at && row.self_completed_at !== row.last_edited_at;
-}
-
-// Supabase caps every response at the project's "Max rows" (1000 for IPU).
-// A table that grows past it used to come back silently truncated, so staff
-// saw missing classes, tasks and submissions. Small tables are read exactly as
-// before (one request); only a capped result is re-read in stable pages.
-export const SERVER_ROW_CAP = 1000;
-export async function selectAllPages(client, table, columns = '*', { pageSize = SERVER_ROW_CAP, orderBy = 'id', filter = query => query } = {}) {
-  const first = await filter(client.from(table).select(columns));
-  if (first.error) return { data: null, error: first.error };
-  const rows = first.data || [];
-  if (rows.length < pageSize) return { data: rows, error: null };
-  const all = [];
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await filter(client.from(table).select(columns)).order(orderBy, { ascending: true }).range(from, from + pageSize - 1);
-    if (error) {
-      console.warn(`[IPU] ${table}: vượt ${pageSize} dòng nhưng không đọc theo trang được (${error.message}).`);
-      return { data: rows, error: null };
-    }
-    all.push(...(data || []));
-    if (!data || data.length < pageSize) break;
-  }
-  return { data: all, error: null };
 }
 
 // Task tables are kept on the device between visits (IndexedDB), per account,
@@ -130,83 +105,6 @@ export async function clearDeviceTaskCache() {
 }
 const cacheSignature = cache => [...cache.values()].map(row => `${row.id}:${row.updated_at}`).sort().join('|');
 
-export async function readRowsIncrementally(client, table, cache, { fetchBatchSize = 50, filter = query => query } = {}) {
-  const readAll = async () => {
-    const { data, error } = await selectAllPages(client, table, '*', { filter });
-    if (error) throw new Error(error.message || `Không tải được ${table}`);
-    return data || [];
-  };
-  const remember = rows => {
-    cache.clear();
-    rows.forEach(row => { if (row?.id != null) cache.set(row.id, row); });
-    return rows;
-  };
-  // Without a usable cache (first load, or rows without id/updated_at) fall
-  // back to the original full read.
-  if (!cache.size) return remember(await readAll());
-  const { data: index, error: indexError } = await selectAllPages(client, table, 'id,updated_at', { filter });
-  if (indexError || !Array.isArray(index) || index.some(item => item?.id == null || item.updated_at == null)) {
-    return remember(await readAll());
-  }
-  const stale = index
-    .filter(item => !cache.has(item.id) || cache.get(item.id)?.updated_at !== item.updated_at)
-    .map(item => item.id);
-  const fetched = new Map();
-  for (let offset = 0; offset < stale.length; offset += fetchBatchSize) {
-    const batch = stale.slice(offset, offset + fetchBatchSize);
-    const { data, error } = await client.from(table).select('*').in('id', batch);
-    if (error) return remember(await readAll());
-    (data || []).forEach(row => fetched.set(row.id, row));
-  }
-  const liveIds = new Set(index.map(item => item.id));
-  for (const id of [...cache.keys()]) if (!liveIds.has(id)) cache.delete(id);
-  fetched.forEach((row, id) => cache.set(id, row));
-  // A row deleted between the index and the detail read is simply absent.
-  return index.map(item => cache.get(item.id)).filter(Boolean);
-}
-
-export async function createSignedUrlMap(storage, bucket, paths, expiresIn = 3600, cache = null) {
-  const uniquePaths = [...new Set((paths || []).filter(path => typeof path === 'string' && path.trim()))];
-  const signedUrls = new Map();
-  const now = Date.now();
-  if (cache) {
-    for (const [key, entry] of cache) if (!entry || entry.expiresAt <= now) cache.delete(key);
-    uniquePaths.forEach(path => {
-      const entry = cache.get(`${bucket}:${path}`);
-      if (entry) signedUrls.set(path, entry.url);
-    });
-  }
-  const missingPaths = uniquePaths.filter(path => !signedUrls.has(path));
-  const batchSize = 100;
-  for (let offset = 0; offset < missingPaths.length; offset += batchSize) {
-    const batch = missingPaths.slice(offset, offset + batchSize);
-    const remember = (path, url) => {
-      signedUrls.set(path, url || null);
-      if (url && cache) cache.set(`${bucket}:${path}`, { url, expiresAt: now + Math.max(60, expiresIn - 60) * 1000 });
-    };
-    try {
-      const { data, error } = await storage.from(bucket).createSignedUrls(batch, expiresIn);
-      if (error) throw error;
-      (data || []).forEach(item => {
-        if (item?.path) remember(item.path, item.signedUrl);
-      });
-    } catch {
-      // Preserve the old per-file behavior if a batch is rejected by a
-      // Storage deployment that does not support bulk signing consistently.
-      const fallback = await Promise.all(batch.map(async path => {
-        try {
-          const { data } = await storage.from(bucket).createSignedUrl(path, expiresIn);
-          return [path, data?.signedUrl || null];
-        } catch {
-          return [path, null];
-        }
-      }));
-      fallback.forEach(([path, url]) => remember(path, url));
-    }
-  }
-  return signedUrls;
-}
-
 export function roleHome(role) {
   return ({
     student: 'dashboard',
@@ -217,68 +115,23 @@ export function roleHome(role) {
   })[role] || 'login';
 }
 
-export async function createSupabaseAuthClient(config) {
-  if (!config?.url || !config?.publishableKey) {
-    throw new Error('IPU authentication has not been enabled for this environment.');
-  }
-  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-  // Keep normal sign-ins scoped to this browser tab. Only store a refreshable
-  // Supabase session persistently when the user explicitly chooses Remember me.
-  const authStorage = {
-    async getItem(key) {
-      const preference = window.localStorage.getItem('ipu-remember-login');
-      if (preference === 'true') return window.localStorage.getItem(key);
-      if (preference === 'false') return window.sessionStorage.getItem(key);
-      const sessionValue = window.sessionStorage.getItem(key);
-      if (sessionValue !== null) return sessionValue;
-      // Migrate sessions from the app's previous localStorage behavior into
-      // the safer tab-scoped store without interrupting an existing login.
-      const legacyValue = window.localStorage.getItem(key);
-      if (legacyValue !== null) {
-        window.sessionStorage.setItem(key, legacyValue);
-        window.localStorage.removeItem(key);
-      }
-      return legacyValue;
-    },
-    async setItem(key, value) {
-      const remember = window.localStorage.getItem('ipu-remember-login') === 'true';
-      const destination = remember ? window.localStorage : window.sessionStorage;
-      const previous = remember ? window.sessionStorage : window.localStorage;
-      destination.setItem(key, value);
-      previous.removeItem(key);
-    },
-    async removeItem(key) {
-      window.localStorage.removeItem(key);
-      window.sessionStorage.removeItem(key);
-    },
-  };
-  return createClient(config.url, config.publishableKey, {
-    auth: { persistSession: true, storage: authStorage, autoRefreshToken: true, detectSessionInUrl: true },
-  });
-}
-
-export async function signInIpu(client, identifier, password, config) {
+export async function signInIpu(db, identifier, password) {
   if (isStudentPhoneIdentifier(identifier)) {
-    const response = await fetch(`${config.url}/functions/v1/ipu-student-login`, {
+    const response = await db.callFunction('ipu-student-login', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: config.publishableKey,
-        Authorization: `Bearer ${config.publishableKey}`,
-      },
       body: JSON.stringify({ action: 'signIn', identity: String(identifier).trim(), password }),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.access_token || !result.refresh_token) {
       return { data: { user: null }, error: new Error(result.error || 'Thông tin đăng nhập chưa đúng.') };
     }
-    const { data, error } = await client.auth.setSession({
+    const { data, error } = await db.auth.setSession({
       access_token: result.access_token,
       refresh_token: result.refresh_token,
     });
     return { data, error };
   }
-  return client.auth.signInWithPassword({
+  return db.auth.signInWithPassword({
     email: normaliseLoginIdentifier(identifier),
     password,
   });
@@ -319,7 +172,7 @@ export async function createIpuAuthBridge() {
       }
       return { enabled: false };
     }
-    const client = await createSupabaseAuthClient(config);
+    const db = createDataGateway(await createSupabaseAuthClient(config), config);
     const signedStorageUrlCache = new Map();
     // Raw rows of the two large task tables, kept per signed-in account so a
     // later automatic refresh only downloads tasks that actually changed.
@@ -328,28 +181,16 @@ export async function createIpuAuthBridge() {
     const taskRowCaches = { class_tasks: new Map(), curriculum_tasks: new Map() };
     const accountForUser = async (user) => {
       if (!user) return null;
-      const { data: account, error: accountError } = await client
-        .from('accounts')
-        .select('display_name, active, account_roles(role)')
-        .eq('id', user.id)
-        .single();
+      const { data: account, error: accountError } = await db.read('accounts', 'display_name, active, account_roles(role)', { where: { id: user.id }, one: 'single' });
       const roles = [...new Set((account?.account_roles || []).map(item => item.role).filter(Boolean))];
       const role = roles[0];
       if (accountError || !account?.active || !role) return null;
       return { role, roles, name: account.display_name, id: user.id, email: user.email };
     };
     const adminApi = async (options = {}) => {
-      const { data: { session } } = await client.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       if (!session?.access_token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-      const response = await fetch(`${config.url}/functions/v1/ipu-admin-staff`, {
-        ...options,
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: config.publishableKey,
-          Authorization: `Bearer ${session.access_token}`,
-          ...(options.headers || {}),
-        },
-      }).catch(() => {
+      const response = await db.callFunction('ipu-admin-staff', { ...options, token: session.access_token }).catch(() => {
         // fetch only rejects when no readable response arrives: offline, or the Edge
         // Function's allowed origin does not include this site (CORS).
         throw new Error('Không kết nối được tới máy chủ quản lý tài khoản. Hãy kiểm tra mạng; nếu mạng vẫn ổn, Edge Function ipu-admin-staff có thể chưa cho phép địa chỉ web này.');
@@ -362,15 +203,11 @@ export async function createIpuAuthBridge() {
     // holds the server-side service-role key.  The browser keeps using the
     // signed-in staff session and never writes to auth.users directly.
     const studentLoginApi = async ({ studentId, password = '123456', rebuild = false }) => {
-      const { data: { session } } = await client.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       if (!session?.access_token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-      const response = await fetch(`${config.url}/functions/v1/ipu-student-login`, {
+      const response = await db.callFunction('ipu-student-login', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: config.publishableKey,
-          Authorization: `Bearer ${session.access_token}`,
-        },
+        token: session.access_token,
         body: JSON.stringify({ studentId, password, rebuild }),
       });
       const rawBody = await response.text();
@@ -390,7 +227,7 @@ export async function createIpuAuthBridge() {
       // A learner receives only their own related rows; staff receive rows for
       // the classes their account is authorised to access.
       const read = async (table, columns = '*') => {
-        const { data, error } = await selectAllPages(client, table, columns);
+        const { data, error } = await db.readAll(table, columns);
         // Some roles intentionally cannot read CRM data. Returning an empty
         // collection is safer than letting that optional view break the app.
         return error ? [] : (data || []);
@@ -400,7 +237,7 @@ export async function createIpuAuthBridge() {
       // successful empty curriculum snapshot; that used to fail later as a
       // null.tasks startup crash with no useful diagnosis.
       const readCurriculumData = async table => {
-        const { data, error } = await selectAllPages(client, table, '*');
+        const { data, error } = await db.readAll(table, '*');
         if (error) throw new Error(`Không tải được dữ liệu giáo án (${table}): ${error.message}`);
         return data || [];
       };
@@ -426,18 +263,18 @@ export async function createIpuAuthBridge() {
       const learnerOnly = Array.isArray(account?.roles) && account.roles.length > 0 && account.roles.every(role => role === 'student');
       const classesRead = read('classes');
       const readCurriculumTasks = async () => {
-        let filter;
+        let whereIn;
         if (learnerOnly) {
           const revisionIds = [...new Set((await classesRead).map(row => row.curriculum_revision_id).filter(Boolean))];
           if (!revisionIds.length) return [];
-          filter = query => query.in('revision_id', revisionIds);
+          whereIn = { revision_id: revisionIds };
         }
-        return readRowsIncrementally(client, 'curriculum_tasks', taskRowCaches.curriculum_tasks, { filter })
+        return db.readChanged('curriculum_tasks', taskRowCaches.curriculum_tasks, { whereIn })
           .catch(error => { throw new Error(`Không tải được dữ liệu giáo án (curriculum_tasks): ${error.message}`); });
       };
       // Same fail-soft behaviour as read(): a permission/network error yields
       // an empty collection rather than breaking the whole snapshot.
-      const readClassTasks = () => readRowsIncrementally(client, 'class_tasks', taskRowCaches.class_tasks).catch(() => []);
+      const readClassTasks = () => db.readChanged('class_tasks', taskRowCaches.class_tasks).catch(() => []);
       const readDeferred = (table, columns = '*') => read(table, columns);
       const [curricula, revisions, sessions, curriculumTasks, classes, enrollments, students, classTasks, submissions, versions, feedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents, shares, certificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, externalSubmissionReviews, classTaskProgressOverrides] = await Promise.all([
         readCurriculumData('curricula'), readCurriculumData('curriculum_revisions'), readCurriculumData('curriculum_sessions'), readCurriculumTasks(),
@@ -489,7 +326,7 @@ export async function createIpuAuthBridge() {
         'ipu-certificate-templates': certificates.flatMap(template => [template.front_storage_path, template.back_storage_path]),
       };
       const signedUrlsByBucket = Object.fromEntries(await Promise.all(Object.entries(pathsByBucket).map(async ([bucket, paths]) => [
-        bucket, await createSignedUrlMap(client.storage, bucket, paths, 3600, signedStorageUrlCache),
+        bucket, await db.signUrls(bucket, paths, 3600, signedStorageUrlCache),
       ])));
       const signedDocuments = documents.map(document => ({
         ...document, signed_url: signedUrlsByBucket['ipu-teacher-documents'].get(document.storage_path) || null,
@@ -499,7 +336,7 @@ export async function createIpuAuthBridge() {
       const signTaskImage = task => {
         let path = storagePath(task?.prompt_image_path, 'ipu-curriculum-assets');
         if (!path) return task;
-        const publicUrl = client.storage.from('ipu-curriculum-assets').getPublicUrl(path).data?.publicUrl || null;
+        const publicUrl = db.files('ipu-curriculum-assets').getPublicUrl(path).data?.publicUrl || null;
         return { ...task, prompt_image_path: path, prompt_image_signed_url: signedUrlsByBucket['ipu-curriculum-assets'].get(path) || publicUrl };
       };
       const signedVersions = versions.map(version => {
@@ -555,7 +392,7 @@ export async function createIpuAuthBridge() {
     // 15 s and previously asked the Auth server and the students table each time.
     let ownStudentIdCache = { userId: null, studentId: null };
     const ownStudentId = async () => {
-      const { data: { session } } = await client.auth.getSession();
+      const { data: { session } } = await db.auth.getSession();
       const sessionUserId = session?.user?.id || null;
       if (sessionUserId && ownStudentIdCache.userId === sessionUserId && ownStudentIdCache.studentId) return ownStudentIdCache.studentId;
       const studentId = await resolveOwnStudentId();
@@ -563,13 +400,12 @@ export async function createIpuAuthBridge() {
       return studentId;
     };
     const resolveOwnStudentId = async () => {
-      const { data: { user } } = await client.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
       // Legacy imports can have more than one student profile linked to the
       // same Auth account.  Resolve deterministically instead of relying on
       // PostgREST's single-row coercion, which rejects that old data shape.
-      const { data, error } = await client.from('students').select('student_id')
-        .eq('account_id', user.id).order('student_id', { ascending: true }).limit(1);
+      const { data, error } = await db.read('students', 'student_id', { where: { account_id: user.id }, order: ['student_id', { ascending: true }], limit: 1 });
       if (error || !data?.[0]?.student_id) throw new Error('Tài khoản này chưa được liên kết với hồ sơ Học viên.');
       return data[0].student_id;
     };
@@ -580,45 +416,27 @@ export async function createIpuAuthBridge() {
     // because the old curriculum had no revision row yet.
     const ensureCurriculumRevision = async ({ curriculumId, sessionCount = null }) => {
       if (!curriculumId) throw new Error('Không xác định được giáo án cần cập nhật.');
-      const { data: revisions, error: revisionError } = await client
-        .from('curriculum_revisions')
-        .select('id, version_label, status, created_at')
-        .eq('curriculum_id', curriculumId)
-        .order('created_at', { ascending: false })
-        .limit(1);
+      const { data: revisions, error: revisionError } = await db.read('curriculum_revisions', 'id, version_label, status, created_at', { where: { curriculum_id: curriculumId }, order: ['created_at', { ascending: false }], limit: 1 });
       if (revisionError) throw new Error(revisionError.message || 'Không thể xác định phiên bản giáo án.');
       if (revisions?.[0]) return revisions[0];
 
-      const { data: { user } } = await client.auth.getUser();
+      const { data: { user } } = await db.auth.getUser();
       if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-      const { data: curriculum, error: curriculumError } = await client
-        .from('curricula')
-        .select('session_count')
-        .eq('curriculum_id', curriculumId)
-        .single();
+      const { data: curriculum, error: curriculumError } = await db.read('curricula', 'session_count', { where: { curriculum_id: curriculumId }, one: 'single' });
       if (curriculumError || !curriculum) throw new Error(curriculumError?.message || 'Không tìm thấy giáo án cần lưu.');
 
-      const { data: createdRevision, error: createRevisionError } = await client
-        .from('curriculum_revisions')
-        .insert({
+      const { data: createdRevision, error: createRevisionError } = await db.insert('curriculum_revisions', {
           curriculum_id: curriculumId,
           version_label: '1.0',
           status: 'published',
           change_note: 'Khởi tạo phiên bản đầu tiên khi cập nhật từ IPU',
           created_by: user.id,
           published_at: new Date().toISOString(),
-        })
-        .select('id, version_label, status, created_at')
-        .single();
+        }, { returning: 'id, version_label, status, created_at', one: 'single' });
       if (createRevisionError || !createdRevision) {
         // A second browser can create the same first revision at the same
         // time.  In that benign race, use the revision that now exists.
-        const { data: existing } = await client
-          .from('curriculum_revisions')
-          .select('id, version_label, status, created_at')
-          .eq('curriculum_id', curriculumId)
-          .order('created_at', { ascending: false })
-          .limit(1);
+        const { data: existing } = await db.read('curriculum_revisions', 'id, version_label, status, created_at', { where: { curriculum_id: curriculumId }, order: ['created_at', { ascending: false }], limit: 1 });
         if (existing?.[0]) return existing[0];
         throw new Error(createRevisionError?.message || 'Không thể khởi tạo phiên bản giáo án.');
       }
@@ -629,39 +447,31 @@ export async function createIpuAuthBridge() {
         title: `Buổi ${index + 1}`,
       }));
       if (sessionRows.length) {
-        const { error: sessionError } = await client.from('curriculum_sessions').insert(sessionRows);
+        const { error: sessionError } = await db.insert('curriculum_sessions', sessionRows);
         if (sessionError) throw new Error(sessionError.message || 'Đã tạo phiên bản nhưng chưa thể tạo các Buổi học.');
       }
       return createdRevision;
     };
     const workspaceFor = async (classTaskId) => {
       const studentId = await ownStudentId();
-      const { data, error } = await client.from('submissions')
-        // Historical imports can contain duplicate workspaces even though new
-        // records are unique by (class_task_id, student_id).  Never let an old
-        // duplicate stop a learner from submitting: continue from the most
-        // recently edited workspace and preserve its version history.
-        // Only the id and version counter are needed here; the old draft HTML
-        // is not re-downloaded on every autosave.
-        .select('id,latest_version_number,status,last_edited_at').eq('class_task_id', classTaskId).eq('student_id', studentId)
-        .order('last_edited_at', { ascending: false }).limit(1);
+      const { data, error } = await db.read('submissions', 'id,latest_version_number,status,last_edited_at', { where: { class_task_id: classTaskId, student_id: studentId }, order: ['last_edited_at', { ascending: false }], limit: 1 });
       if (error) throw new Error(error.message || 'Không thể đọc bài làm hiện có.');
       return { studentId, submission: data?.[0] || null };
     };
     return {
       enabled: true,
       async signIn(identifier, password) {
-        const { data, error } = await signInIpu(client, identifier, password, config);
+        const { data, error } = await signInIpu(db, identifier, password);
         if (error || !data?.user) throw new Error(loginErrorMessage(error));
         const account = await accountForUser(data.user);
         if (!account) {
-          await client.auth.signOut();
+          await db.auth.signOut();
           throw new Error('Tài khoản chưa được IPU cấp quyền truy cập.');
         }
         return account;
       },
       async restoreSession() {
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         return accountForUser(user);
       },
       async loadDomainData(account) { return domainSnapshot({ account }); },
@@ -686,23 +496,23 @@ export async function createIpuAuthBridge() {
         const base = existing || (() => ({ id: null, latest_version_number: 0 }))();
         let submission = existing;
         if (!submission) {
-          const { data, error } = await client.from('submissions').insert({
+          const { data, error } = await db.insert('submissions', {
             class_task_id: classTaskId, student_id: studentId, status: isSubmit || isSelfComplete ? (isLate ? 'late' : 'submitted') : 'missing',
             submitted_at: isSubmit ? now : null, self_completed_at: isSelfComplete ? now : null, ...draftFields,
-          }).select().single();
+          }, { returning: true, one: 'single' });
           if (error) throw new Error(error.message || 'Không thể tạo bài làm trên Supabase.');
           submission = data;
         } else {
           const update = { ...draftFields };
           if (isSubmit) Object.assign(update, { status: isLate ? 'late' : 'submitted', submitted_at: now });
           if (isSelfComplete) Object.assign(update, { status: isLate ? 'late' : 'submitted', self_completed_at: now, submitted_at: now });
-          const { data, error } = await client.from('submissions').update(update).eq('id', submission.id).select().single();
+          const { data, error } = await db.update('submissions', update, { where: { id: submission.id }, returning: true, one: 'single' });
           if (error) throw new Error(error.message || 'Không thể cập nhật bài làm trên Supabase.');
           submission = data;
         }
         if (isSubmit) {
           const versionNumber = Number(base.latest_version_number || 0) + 1;
-          const { data: version, error: versionError } = await client.from('submission_versions').insert({
+          const { data: version, error: versionError } = await db.insert('submission_versions', {
             submission_id: submission.id, version_number: versionNumber, content_html: contentHtml,
             submitted_video_url: videoUrl, submitted_link_url: linkUrl,
             // `elapsed_seconds` is the canonical field used by the current
@@ -711,13 +521,12 @@ export async function createIpuAuthBridge() {
             elapsed_seconds: Number.isFinite(elapsedSeconds) ? elapsedSeconds : null,
             duration_seconds: Number.isFinite(elapsedSeconds) ? elapsedSeconds : null, submitted_at: now,
             metadata: metadata || {},
-          }).select().single();
+          }, { returning: true, one: 'single' });
           if (versionError) throw new Error(versionError.message || 'Không thể lưu phiên bản bài nộp.');
           // The workspace timer belongs to the draft currently being written.
           // Once this immutable version is created, start the next version at 0
           // instead of carrying the previous version's duration forward.
-          const { data: finalSubmission, error: counterError } = await client.from('submissions')
-            .update({ latest_version_number: versionNumber, draft_elapsed_seconds: 0 }).eq('id', submission.id).select().single();
+          const { data: finalSubmission, error: counterError } = await db.update('submissions', { latest_version_number: versionNumber, draft_elapsed_seconds: 0 }, { where: { id: submission.id }, returning: true, one: 'single' });
           if (counterError) throw new Error(counterError.message || 'Không thể hoàn tất phiên bản bài nộp.');
           submission = finalSubmission;
           // From IPU 57 the database decides on time vs late; trust its answer when present.
@@ -727,7 +536,7 @@ export async function createIpuAuthBridge() {
       },
       async createStudentExtraTask({ classId, taskType, title }) {
         if (!classId || !['wt1', 'wt2', 'speaking'].includes(taskType) || !String(title || '').trim()) throw new Error('Thiếu thông tin để tạo bài nộp thêm.');
-        const { data, error } = await client.rpc('create_student_extra_task', {
+        const { data, error } = await db.rpc('create_student_extra_task', {
           requested_class_id: classId, requested_task_type: taskType, requested_title: String(title).trim().slice(0, 160),
         });
         if (error) throw new Error(error.message || 'Không thể tạo bài nộp thêm.');
@@ -739,7 +548,7 @@ export async function createIpuAuthBridge() {
       // function yet; the caller then falls back to the older two-step flow.
       async submitStudentExtraWork({ classId, taskType, title, linkUrl = null, videoUrl = null, metadata = {} }) {
         if (!classId || !['wt1', 'wt2', 'speaking'].includes(taskType) || !String(title || '').trim()) throw new Error('Thiếu thông tin để gửi bài nộp thêm.');
-        const { data, error } = await client.rpc('submit_student_extra_work', {
+        const { data, error } = await db.rpc('submit_student_extra_work', {
           requested_class_id: classId, requested_task_type: taskType, requested_title: String(title).trim().slice(0, 160),
           requested_link_url: linkUrl, requested_video_url: videoUrl, requested_metadata: metadata || {},
         });
@@ -755,11 +564,11 @@ export async function createIpuAuthBridge() {
       // let the learner submit as before.
       async checkGoogleDocAccess(url) {
         try {
-          const { data: { session } } = await client.auth.getSession();
+          const { data: { session } } = await db.auth.getSession();
           if (!session?.access_token) return null;
-          const response = await fetch(`${config.url}/functions/v1/ipu-docs-access`, {
+          const response = await db.callFunction('ipu-docs-access', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', apikey: config.publishableKey, Authorization: `Bearer ${session.access_token}` },
+            token: session.access_token,
             body: JSON.stringify({ url }),
           });
           if (!response.ok) return null;
@@ -774,22 +583,21 @@ export async function createIpuAuthBridge() {
         if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 12 * 1024 * 1024) throw new Error('Chọn ảnh PNG, JPG hoặc WebP nhỏ hơn 12 MB.');
         const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
         const path = `${classId}/${studentId}/${crypto.randomUUID()}.${extension}`;
-        const { error } = await client.storage.from('ipu-student-extra').upload(path, file, { upsert: false, contentType: file.type });
+        const { error } = await db.files('ipu-student-extra').upload(path, file, { upsert: false, contentType: file.type });
         if (error) throw new Error(error.message || 'Không thể tải ảnh bài làm lên IPU.');
         return path;
       },
       async createSignedStudentExtraImageUrl({ path }) {
         if (!path) throw new Error('Không tìm thấy ảnh cần mở.');
-        const { data, error } = await client.storage.from('ipu-student-extra').createSignedUrl(path, 3600);
+        const { data, error } = await db.files('ipu-student-extra').createSignedUrl(path, 3600);
         if (error || !data?.signedUrl) throw new Error(error?.message || 'Không thể mở ảnh vừa tải lên.');
         return data.signedUrl;
       },
       async lockSubmissionForMarking({ classTaskId, studentId }) {
         if (!classTaskId || !studentId) throw new Error('Thiếu mã bài hoặc mã Học viên.');
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-        const { data: submission, error: readError } = await client.from('submissions')
-          .select('id, locked_at, locked_by').eq('class_task_id', classTaskId).eq('student_id', studentId).maybeSingle();
+        const { data: submission, error: readError } = await db.read('submissions', 'id, locked_at, locked_by', { where: { class_task_id: classTaskId, student_id: studentId }, one: 'maybeSingle' });
         if (readError) throw new Error(readError.message || 'Không thể đọc bài nộp.');
         if (!submission) throw new Error('Học viên chưa có bài nộp để chấm.');
         // A submitted Version is immutable by itself.  Teachers no longer
@@ -799,30 +607,30 @@ export async function createIpuAuthBridge() {
       },
       async markExternalSubmissionReviewed({ submissionVersionId }) {
         if (!submissionVersionId) throw new Error('Không tìm thấy phiên bản bài nộp cần đánh dấu.');
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
         rememberOwnWrite('external_submission_reviews', submissionVersionId);
-        const { data, error } = await client.from('external_submission_reviews').upsert({
+        const { data, error } = await db.upsert('external_submission_reviews', {
           submission_version_id: submissionVersionId,
           teacher_account_id: user.id,
           reviewed_at: new Date().toISOString(),
-        }, { onConflict: 'submission_version_id' }).select().single();
+        }, { onConflict: 'submission_version_id', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu trạng thái đã chấm.');
         return data;
       },
       async clearExternalSubmissionReview({ submissionVersionId }) {
         if (!submissionVersionId) throw new Error('Không tìm thấy phiên bản bài nộp cần cập nhật.');
         rememberOwnWrite('external_submission_reviews', submissionVersionId);
-        const { error } = await client.from('external_submission_reviews').delete().eq('submission_version_id', submissionVersionId);
+        const { error } = await db.remove('external_submission_reviews', { where: { submission_version_id: submissionVersionId } });
         if (error) throw new Error(error.message || 'Không thể bỏ trạng thái đã chấm.');
       },
       async saveClassTaskProgressOverride({ classTaskId, studentId, submissionStatus, markingStatus }) {
         if (!classTaskId || !studentId) throw new Error('Thiếu task hoặc học viên cần cập nhật.');
         if (submissionStatus != null && !['submitted', 'late', 'missing'].includes(submissionStatus)) throw new Error('Tình trạng nộp bài không hợp lệ.');
         if (markingStatus != null && !['pending', 'marked'].includes(markingStatus)) throw new Error('Tình trạng chấm bài không hợp lệ.');
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-        const { data, error } = await client.from('class_task_progress_overrides').upsert({
+        const { data, error } = await db.upsert('class_task_progress_overrides', {
           class_task_id: classTaskId,
           student_id: studentId,
           submission_status: submissionStatus,
@@ -830,14 +638,14 @@ export async function createIpuAuthBridge() {
           teacher_account_id: user.id,
           marked_at: markingStatus === 'marked' ? new Date().toISOString() : null,
           updated_at: new Date().toISOString(),
-        }, { onConflict: 'class_task_id,student_id' }).select().single();
+        }, { onConflict: 'class_task_id,student_id', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu trạng thái bài tập. Hãy kiểm tra migration SQL 047 đã được chạy chưa.');
         return data;
       },
       async saveTeacherFeedbackDraft({ submissionVersionId, contentHtml = '', criteria = [], comments = [] }) {
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-        const { data, error } = await client.from('teacher_feedback_drafts').upsert({
+        const { data, error } = await db.upsert('teacher_feedback_drafts', {
           submission_version_id: submissionVersionId,
           teacher_account_id: user.id,
           content_html: contentHtml,
@@ -847,48 +655,45 @@ export async function createIpuAuthBridge() {
             selectedTexts: Array.isArray(item.selectedTexts) ? item.selectedTexts.map(value => String(value || '')).filter(Boolean) : [],
             anchorId: String(item.anchorId || ''), highlightColor: item.highlightColor || null,
           })),
-        }, { onConflict: 'submission_version_id,teacher_account_id' }).select().single();
+        }, { onConflict: 'submission_version_id,teacher_account_id', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu nháp feedback.');
         return data;
       },
       async deleteTeacherFeedbackDraft({ submissionVersionId }) {
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         if (!user) return;
-        const { error } = await client.from('teacher_feedback_drafts').delete()
-          .eq('submission_version_id', submissionVersionId).eq('teacher_account_id', user.id);
+        const { error } = await db.remove('teacher_feedback_drafts', { where: { submission_version_id: submissionVersionId, teacher_account_id: user.id } });
         if (error) throw new Error(error.message || 'Không thể xóa nháp feedback đã xuất bản.');
       },
       async deleteSubmissionVersion({ versionId }) {
         if (!versionId) throw new Error('Không tìm thấy Version bài nộp cần xóa.');
-        const { data, error } = await client.rpc('delete_submission_version', { p_version_id:versionId });
+        const { data, error } = await db.rpc('delete_submission_version', { p_version_id:versionId });
         if (error) throw new Error(error.message || 'Không thể xóa Version bài nộp.');
         return data;
       },
       async publishFeedback({ classTaskId, studentId, submissionVersionId = null, contentHtml, criteria = [], comments = [] }) {
         const submission = await this.lockSubmissionForMarking({ classTaskId, studentId });
-        const { data: { user } } = await client.auth.getUser();
-        let versionQuery = client.from('submission_versions').select('id, version_number, submission_id')
-          .eq('submission_id', submission.id);
-        if (submissionVersionId) versionQuery = versionQuery.eq('id', submissionVersionId);
-        else versionQuery = versionQuery.order('version_number', { ascending: false }).limit(1);
-        const { data: selectedVersion, error: versionError } = await versionQuery.maybeSingle();
+        const { data: { user } } = await db.auth.getUser();
+        const { data: selectedVersion, error: versionError } = await db.read('submission_versions', 'id, version_number, submission_id', submissionVersionId
+          ? { where: { submission_id: submission.id, id: submissionVersionId }, one: 'maybeSingle' }
+          : { where: { submission_id: submission.id }, order: ['version_number', { ascending: false }], limit: 1, one: 'maybeSingle' });
         if (versionError || !selectedVersion) throw new Error('Không tìm thấy Version bài nộp đã chọn.');
-        const { data: feedback, error } = await client.from('feedback').upsert({
+        const { data: feedback, error } = await db.upsert('feedback', {
           submission_id: submission.id, submission_version_id: selectedVersion.id,
           teacher_account_id: user?.id || null, content_html: contentHtml || '', published_at: new Date().toISOString(),
-        }, { onConflict: 'submission_version_id' }).select().single();
+        }, { onConflict: 'submission_version_id', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể xuất bản feedback.');
         const criteriaRows = [...new Set(criteria.filter(Boolean))].map(criterion => ({ feedback_id: feedback.id, criterion }));
         const commentRows = comments.filter(item => item?.text?.trim()).map(item => ({
           feedback_id: feedback.id, selected_text: item.selectedText || null, comment_text: item.text.trim(), highlight_color: item.highlightColor || null,
         }));
         const [{ error: removeCriteriaError }, { error: removeCommentsError }] = await Promise.all([
-          client.from('feedback_focus_criteria').delete().eq('feedback_id', feedback.id),
-          client.from('feedback_comments').delete().eq('feedback_id', feedback.id),
+          db.remove('feedback_focus_criteria', { where: { feedback_id: feedback.id } }),
+          db.remove('feedback_comments', { where: { feedback_id: feedback.id } }),
         ]);
         if (removeCriteriaError || removeCommentsError) throw new Error('Không thể thay thế feedback cũ.');
-        if (criteriaRows.length) { const { error: criteriaError } = await client.from('feedback_focus_criteria').insert(criteriaRows); if (criteriaError) throw new Error(criteriaError.message || 'Không thể lưu tiêu chí feedback.'); }
-        if (commentRows.length) { const { error: commentError } = await client.from('feedback_comments').insert(commentRows); if (commentError) throw new Error(commentError.message || 'Không thể lưu comment feedback.'); }
+        if (criteriaRows.length) { const { error: criteriaError } = await db.insert('feedback_focus_criteria', criteriaRows); if (criteriaError) throw new Error(criteriaError.message || 'Không thể lưu tiêu chí feedback.'); }
+        if (commentRows.length) { const { error: commentError } = await db.insert('feedback_comments', commentRows); if (commentError) throw new Error(commentError.message || 'Không thể lưu comment feedback.'); }
         try { await this.deleteTeacherFeedbackDraft({ submissionVersionId: selectedVersion.id }); }
         catch (draftError) { console.warn('Đã xuất bản feedback nhưng chưa xóa được bản nháp cũ.', draftError); }
         return { feedback, submission, version: selectedVersion, criteria: criteriaRows.map(row => row.criterion), comments: commentRows };
@@ -902,34 +707,34 @@ export async function createIpuAuthBridge() {
           ...(commitmentText !== undefined ? { commitment_text: commitmentText } : {}),
           ...(needsSpecialAttention !== undefined ? { needs_special_attention: needsSpecialAttention } : {}),
         };
-        const { data, error } = await client.from('students').update(payload).eq('student_id', studentId).select().single();
+        const { data, error } = await db.update('students', payload, { where: { student_id: studentId }, returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể cập nhật hồ sơ học viên.');
         return data;
       },
       async updateEnrollment({ classId, studentId, category, status, removalReason = null, removalNote = null }) {
         const payload = { ...(category !== undefined ? { category } : {}), ...(status !== undefined ? { status } : {}), ...(removalReason !== null ? { removal_reason: removalReason } : {}), ...(removalNote !== null ? { removal_note: removalNote } : {}) };
-        const { data, error } = await client.from('enrollments').update(payload).eq('class_id', classId).eq('student_id', studentId).select().single();
+        const { data, error } = await db.update('enrollments', payload, { where: { class_id: classId, student_id: studentId }, returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể cập nhật phân loại học viên trong lớp.');
         return data;
       },
       async updateClass({ classId, name, startsOn, scheduleDays, deliveryMode, classShift, learningStatus, status, currentSession, endsOn, teacherAccountId, teacherNameSnapshot, upsellCaredAt, upsellCaredBy }) {
         const payload = { ...(name !== undefined ? { name: name.trim() } : {}), ...(startsOn !== undefined ? { starts_on: startsOn || null } : {}), ...(scheduleDays !== undefined ? { schedule_days: scheduleDays } : {}), ...(deliveryMode !== undefined ? { delivery_mode: deliveryMode || null } : {}), ...(classShift !== undefined ? { class_shift: classShift || null } : {}), ...(learningStatus !== undefined ? { learning_status: learningStatus } : {}), ...(status !== undefined ? { status } : {}), ...(currentSession !== undefined ? { current_session: currentSession } : {}), ...(endsOn !== undefined ? { ends_on: endsOn } : {}), ...(teacherAccountId !== undefined ? { teacher_account_id: teacherAccountId || null } : {}), ...(teacherNameSnapshot !== undefined ? { teacher_name_snapshot: teacherNameSnapshot || null } : {}), ...(upsellCaredAt !== undefined ? { upsell_cared_at: upsellCaredAt || null } : {}), ...(upsellCaredBy !== undefined ? { upsell_cared_by: upsellCaredBy || null } : {}) };
-        const { data, error } = await client.from('classes').update(payload).eq('class_id', classId).select().single();
+        const { data, error } = await db.update('classes', payload, { where: { class_id: classId }, returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể cập nhật tình trạng lớp.');
         return data;
       },
       async listAssignableTeachers() {
-        const { data, error } = await client.rpc('list_assignable_teachers');
+        const { data, error } = await db.rpc('list_assignable_teachers');
         if (error) throw new Error(error.message || 'Không thể tải danh sách giáo viên.');
         return data || [];
       },
       async listAssignableAdvisors() {
-        const { data, error } = await client.rpc('list_assignable_advisors');
+        const { data, error } = await db.rpc('list_assignable_advisors');
         if (error) throw new Error(error.message || 'Không thể tải danh sách tư vấn viên.');
         return data || [];
       },
       async createClass({ classId, name, curriculumId, revisionId, teacherAccountId = null, advisorAccountId = null, startsOn, scheduleDays = [1, 3, 5] }) {
-        const { data, error } = await client.rpc('create_class_from_crm', {
+        const { data, error } = await db.rpc('create_class_from_crm', {
           p_class_id: classId,
           p_name: name,
           p_curriculum_id: curriculumId,
@@ -943,7 +748,7 @@ export async function createIpuAuthBridge() {
         return Array.isArray(data) ? data[0] : data;
       },
       async createImportClassDraft({ classId, name, curriculumId = null, revisionId = null, teacherAccountId = null, startsOn = null, scheduleDays = null, deliveryMode = null, classShift = null }) {
-        const { data, error } = await client.rpc('create_import_class_draft', {
+        const { data, error } = await db.rpc('create_import_class_draft', {
           p_class_id: classId, p_name: name, p_curriculum_id: curriculumId || null,
           p_revision_id: revisionId || null, p_teacher_account_id: teacherAccountId || null,
           p_starts_on: startsOn || null, p_schedule_days: scheduleDays || null,
@@ -953,7 +758,7 @@ export async function createIpuAuthBridge() {
         return Array.isArray(data) ? data[0] : data;
       },
       async completeImportClassDraft({ classId, curriculumId, revisionId, startsOn, scheduleDays, teacherAccountId = null, deliveryMode = null, classShift = null }) {
-        const { data, error } = await client.rpc('complete_import_class_draft', {
+        const { data, error } = await db.rpc('complete_import_class_draft', {
           p_class_id: classId, p_curriculum_id: curriculumId, p_revision_id: revisionId,
           p_starts_on: startsOn, p_schedule_days: scheduleDays,
           p_teacher_account_id: teacherAccountId || null, p_delivery_mode: deliveryMode || null,
@@ -963,13 +768,13 @@ export async function createIpuAuthBridge() {
         return Array.isArray(data) ? data[0] : data;
       },
       async applyCurriculumRevisionToClass({ classId, revisionId, note = '' }) {
-        const { error } = await client.rpc('apply_curriculum_revision_to_class', {
+        const { error } = await db.rpc('apply_curriculum_revision_to_class', {
           target_class_id: classId, target_revision_id: revisionId, rollout_note: note,
         });
         if (error) throw new Error(error.message || 'Không thể áp dụng giáo án cho lớp.');
       },
       async assignCurriculumRevisionToClass({ classId, curriculumId, revisionId, note = '' }) {
-        const { error } = await client.rpc('assign_curriculum_revision_to_class', {
+        const { error } = await db.rpc('assign_curriculum_revision_to_class', {
           target_class_id: classId,
           target_curriculum_id: curriculumId,
           target_revision_id: revisionId,
@@ -978,40 +783,32 @@ export async function createIpuAuthBridge() {
         if (error) throw new Error(error.message || 'Không thể đổi giáo án của lớp.');
       },
       async setCurriculumRevisionStatus({ revisionId, status }) {
-        const { data, error } = await client.from('curriculum_revisions')
-          .update({ status })
-          .eq('id', revisionId)
-          .select('id, curriculum_id, version_label, status, change_note, created_at, published_at')
-          .single();
+        const { data, error } = await db.update('curriculum_revisions', { status }, { where: { id: revisionId }, returning: 'id, curriculum_id, version_label, status, change_note, created_at, published_at', one: 'single' });
         if (error) throw new Error(error.message || 'Không thể cập nhật trạng thái revision.');
         return data;
       },
       async deleteCurriculumRevision({ revisionId }) {
-        const { error } = await client.from('curriculum_revisions').delete().eq('id', revisionId);
+        const { error } = await db.remove('curriculum_revisions', { where: { id: revisionId } });
         if (error) throw new Error(error.message || 'Revision này đang được lớp hoặc dữ liệu lịch sử sử dụng, nên chưa thể xóa.');
       },
       async setCurriculumActive({ curriculumId, active }) {
-        const { data, error } = await client.from('curricula')
-          .update({ active: Boolean(active) })
-          .eq('curriculum_id', curriculumId)
-          .select('curriculum_id, active')
-          .single();
+        const { data, error } = await db.update('curricula', { active: Boolean(active) }, { where: { curriculum_id: curriculumId }, returning: 'curriculum_id, active', one: 'single' });
         if (error) throw new Error(error.message || 'Không thể cập nhật trạng thái giáo án.');
         return data;
       },
       async deleteCurriculum({ curriculumId }) {
-        const { error } = await client.from('curricula').delete().eq('curriculum_id', curriculumId);
+        const { error } = await db.remove('curricula', { where: { curriculum_id: curriculumId } });
         if (error) throw new Error(error.message || 'Giáo án đã có lớp sử dụng hoặc dữ liệu lịch sử, nên chưa thể xóa.');
       },
       async createNextCurriculumRevision({ curriculumId, sourceRevisionId, changeNote = '' }) {
-        const { data, error } = await client.rpc('create_next_curriculum_revision', {
+        const { data, error } = await db.rpc('create_next_curriculum_revision', {
           target_curriculum_id: curriculumId, source_revision_id: sourceRevisionId, change_note_value: changeNote,
         });
         if (error || !data) throw new Error(error?.message || 'Không thể tạo phiên bản giáo án mới.');
         return data;
       },
       async publishCurriculumVersion({ curriculumId, revisionId, mode, selectedClassIds = [], note = '' }) {
-        const { data, error } = await client.rpc('publish_curriculum_version', {
+        const { data, error } = await db.rpc('publish_curriculum_version', {
           target_curriculum_id: curriculumId,
           target_revision_id: revisionId,
           publication_mode: mode,
@@ -1022,7 +819,7 @@ export async function createIpuAuthBridge() {
         return Number(data || 0);
       },
       async saveCurriculumAs({ sourceCurriculumId, sourceRevisionId, curriculumId, name, levelName = '' }) {
-        const { data, error } = await client.rpc('save_curriculum_as', {
+        const { data, error } = await db.rpc('save_curriculum_as', {
           source_curriculum_id: sourceCurriculumId,
           source_revision_id: sourceRevisionId,
           new_curriculum_id: curriculumId,
@@ -1033,46 +830,43 @@ export async function createIpuAuthBridge() {
         return data;
       },
       async getDomainSnapshot() {
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         return domainSnapshot({ account: await accountForUser(user) });
       },
       subscribeDomainChanges(onChange) {
         // Realtime is a synchronisation signal only.  The callback always
         // reloads through domainSnapshot, so the interface never trusts the
         // payload of a browser event as its source of truth.
-        const channel = client.channel(`ipu-domain-${crypto.randomUUID()}`)
-          .on('postgres_changes', { event: '*', schema: 'public' }, payload => {
-            // Learner autosaves update `submissions` every 15 s. They do not
-            // change anything staff screens show, so they must not make every
-            // open staff tab reload. Submits set submitted_at to the same
-            // instant as last_edited_at; teacher actions do not touch
-            // last_edited_at; both still trigger a refresh.
-            if (isDraftAutosaveEvent(payload)) return;
-            if (isOwnRecentWrite(payload)) return;
-            onChange(payload);
-          })
-          .subscribe();
-        return () => client.removeChannel(channel);
+        return db.watchChanges(`ipu-domain-${crypto.randomUUID()}`, payload => {
+          // Learner autosaves update `submissions` every 15 s. They do not
+          // change anything staff screens show, so they must not make every
+          // open staff tab reload. Submits set submitted_at to the same
+          // instant as last_edited_at; teacher actions do not touch
+          // last_edited_at; both still trigger a refresh.
+          if (isDraftAutosaveEvent(payload)) return;
+          if (isOwnRecentWrite(payload)) return;
+          onChange(payload);
+        });
       },
       async ensureCurriculumRevision({ curriculumId, sessionCount }) {
         return ensureCurriculumRevision({ curriculumId, sessionCount });
       },
       async saveCourseScores({ classId, studentId, scores }) {
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         const rows = Object.entries(scores).filter(([, score]) => score !== '' && score != null).map(([score_key, score]) => ({ class_id: classId, student_id: studentId, score_key, score: Number(score), updated_by: user?.id || null }));
         if (!rows.length) return [];
-        const { data, error } = await client.from('course_scores').upsert(rows, { onConflict: 'class_id,student_id,score_key' }).select();
+        const { data, error } = await db.upsert('course_scores', rows, { onConflict: 'class_id,student_id,score_key', returning: true });
         if (error) throw new Error(error.message || 'Không thể cập nhật điểm.');
         return data;
       },
       async saveCrmRecord({ studentId, source, status, enrollmentIntent, advisorAccountId, feeTotal, feePaid, upsellDueOn, nextFeeReminderOn, notes, archivedAt }) {
         const payload = { student_id: studentId, ...(source !== undefined ? { source } : {}), ...(status !== undefined ? { status } : {}), ...(enrollmentIntent !== undefined ? { enrollment_intent: enrollmentIntent } : {}), ...(advisorAccountId !== undefined ? { advisor_account_id: advisorAccountId } : {}), ...(feeTotal !== undefined ? { fee_total: Number(feeTotal) } : {}), ...(feePaid !== undefined ? { fee_paid: Number(feePaid) } : {}), ...(upsellDueOn !== undefined ? { upsell_due_on: upsellDueOn || null } : {}), ...(nextFeeReminderOn !== undefined ? { next_fee_reminder_on: nextFeeReminderOn || null } : {}), ...(notes !== undefined ? { notes } : {}), ...(archivedAt !== undefined ? { archived_at: archivedAt || null } : {}) };
-        const { data, error } = await client.from('student_crm').upsert(payload, { onConflict: 'student_id' }).select().single();
+        const { data, error } = await db.upsert('student_crm', payload, { onConflict: 'student_id', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể cập nhật CRM.');
         return data;
       },
       async createCrmStudent({ studentId, fullName, phone = '', email = '', source = '', status = 'Đang tư vấn', enrollmentIntent = 'lead', classId = '', advisorAccountId = null, feeTotal = 0, nextFeeReminderOn = null }) {
-        const { data, error } = await client.rpc('create_crm_student', {
+        const { data, error } = await db.rpc('create_crm_student', {
           p_student_id: studentId, p_full_name: fullName, p_phone: phone || null,
           p_email: email || null, p_source: source || null, p_crm_status: status,
           p_enrollment_intent: enrollmentIntent, p_class_id: classId || null,
@@ -1083,7 +877,7 @@ export async function createIpuAuthBridge() {
         return data;
       },
       async deleteStudentPermanently({ studentId }) {
-        const { error } = await client.rpc('delete_student_permanently', { p_student_id: studentId });
+        const { error } = await db.rpc('delete_student_permanently', { p_student_id: studentId });
         if (error) throw new Error(error.message || 'Không thể xóa vĩnh viễn học viên.');
       },
       async createStudentLogin({ studentId, initialPassword = '123456' }) {
@@ -1094,21 +888,21 @@ export async function createIpuAuthBridge() {
         return studentLoginApi({ studentId, password, rebuild: true });
       },
       async assignCrmStudentToClass({ studentId, classId = '', enrollmentIntent = 'official' }) {
-        const { error } = await client.rpc('assign_crm_student_to_class', {
+        const { error } = await db.rpc('assign_crm_student_to_class', {
           p_student_id: studentId, p_class_id: classId || null, p_enrollment_intent: enrollmentIntent,
         });
         if (error) throw new Error(error.message || 'Không thể xếp lớp cho học viên.');
       },
       async recordFeePayment({ studentId, classId, amount, paidOn, note = '' }) {
-        const { data: { user } } = await client.auth.getUser();
-        const { data, error } = await client.from('fee_payments').insert({ student_id: studentId, class_id: classId || null, amount: Number(amount), paid_on: paidOn, note, recorded_by: user?.id || null }).select().single();
+        const { data: { user } } = await db.auth.getUser();
+        const { data, error } = await db.insert('fee_payments', { student_id: studentId, class_id: classId || null, amount: Number(amount), paid_on: paidOn, note, recorded_by: user?.id || null }, { returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu lần đóng học phí.');
         return data;
       },
       async createTeacherFolder({ name, parentId = null }) {
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         if (!user) throw new Error('Phiên đăng nhập đã hết hạn.');
-        const { data, error } = await client.from('teacher_document_folders').insert({ teacher_account_id:user.id, parent_id:parentId||null, name }).select().single();
+        const { data, error } = await db.insert('teacher_document_folders', { teacher_account_id:user.id, parent_id:parentId||null, name }, { returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể tạo folder tài liệu.');
         return data;
       },
@@ -1116,120 +910,119 @@ export async function createIpuAuthBridge() {
         const update={};
         if(name!==undefined) update.name=name;
         if(parentId!==undefined) update.parent_id=parentId||null;
-        const { data, error } = await client.from('teacher_document_folders').update(update).eq('id', folderId).select().single();
+        const { data, error } = await db.update('teacher_document_folders', update, { where: { id: folderId }, returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể đổi tên folder.');
         return data;
       },
       async deleteTeacherFolder({ folderId }) {
-        const { data: allFolders, error: folderError } = await client.from('teacher_document_folders').select('id,parent_id').order('created_at');
+        const { data: allFolders, error: folderError } = await db.read('teacher_document_folders', 'id,parent_id', { order: ['created_at'] });
         if (folderError) throw new Error(folderError.message || 'Không thể đọc folder tài liệu.');
         const removed=new Set([folderId]); let changed=true;
         while(changed){changed=false;(allFolders||[]).forEach(folder=>{if(removed.has(folder.parent_id)&&!removed.has(folder.id)){removed.add(folder.id);changed=true;}});}
-        const { data: documents, error: documentError } = await client.from('teacher_documents').select('storage_path').in('folder_id',[...removed]);
+        const { data: documents, error: documentError } = await db.read('teacher_documents', 'storage_path', { whereIn: { folder_id: [...removed] } });
         if (documentError) throw new Error(documentError.message || 'Không thể xoá tài liệu trong folder.');
         const paths=(documents||[]).map(item=>item.storage_path).filter(Boolean);
-        if(paths.length){const { error }=await client.storage.from('ipu-teacher-documents').remove(paths);if(error) throw new Error(error.message||'Không thể xoá file đã tải lên.');}
-        const { error }=await client.from('teacher_document_folders').delete().eq('id',folderId);
+        if(paths.length){const { error }=await db.files('ipu-teacher-documents').remove(paths);if(error) throw new Error(error.message||'Không thể xoá file đã tải lên.');}
+        const { error }=await db.remove('teacher_document_folders', { where: { id: folderId } });
         if(error) throw new Error(error.message||'Không thể xoá folder.');
       },
       async saveTeacherDocument({ id = null, folderId, name, externalUrl = null, storagePath = null, mimeType = null }) {
         const payload={ ...(id?{id}:{}), folder_id:folderId, name, source_kind:storagePath?'uploaded_file':'external_link', mime_type:mimeType, storage_path:storagePath, external_url:externalUrl };
-        const { data, error }=await client.from('teacher_documents').upsert(payload).select().single();
+        const { data, error }=await db.upsert('teacher_documents', payload, { returning: true, one: 'single' });
         if(error) throw new Error(error.message||'Không thể lưu tài liệu.');
         return data;
       },
       async renameTeacherDocument({ documentId, name }) {
-        const { data,error }=await client.from('teacher_documents').update({name}).eq('id',documentId).select().single();
+        const { data,error }=await db.update('teacher_documents', {name}, { where: { id: documentId }, returning: true, one: 'single' });
         if(error) throw new Error(error.message||'Không thể đổi tên tài liệu.'); return data;
       },
       async copyTeacherDocument({ folderId, name, externalUrl = null, storagePath = null, mimeType = null }) {
         if(!storagePath) return this.saveTeacherDocument({folderId,name,externalUrl});
-        const { data:source, error:downloadError }=await client.storage.from('ipu-teacher-documents').download(storagePath);
+        const { data:source, error:downloadError }=await db.files('ipu-teacher-documents').download(storagePath);
         if(downloadError || !source) throw new Error(downloadError?.message||'Không thể đọc file gốc để tạo bản sao.');
         const copiedFile=new File([source],name,{type:mimeType||source.type||'application/octet-stream'});
         return this.uploadTeacherDocument({folderId,file:copiedFile});
       },
       async deleteTeacherDocument({ documentId, storagePath = null }) {
-        if(storagePath){const {error:storageError}=await client.storage.from('ipu-teacher-documents').remove([storagePath]);if(storageError) throw new Error(storageError.message||'Không thể xoá file đã tải lên.');}
-        const {error}=await client.from('teacher_documents').delete().eq('id',documentId);if(error) throw new Error(error.message||'Không thể xoá tài liệu.');
+        if(storagePath){const {error:storageError}=await db.files('ipu-teacher-documents').remove([storagePath]);if(storageError) throw new Error(storageError.message||'Không thể xoá file đã tải lên.');}
+        const {error}=await db.remove('teacher_documents', { where: { id: documentId } });if(error) throw new Error(error.message||'Không thể xoá tài liệu.');
       },
       async getTeacherDocumentSignedUrl({ storagePath, downloadName = null }) {
         if(!storagePath) throw new Error('Tài liệu chưa có đường dẫn lưu trữ.');
         const options=downloadName?{download:downloadName}:undefined;
-        const {data,error}=await client.storage.from('ipu-teacher-documents').createSignedUrl(storagePath,3600,options);
+        const {data,error}=await db.files('ipu-teacher-documents').createSignedUrl(storagePath, 3600, options);
         if(error||!data?.signedUrl) throw new Error(error?.message||'Không thể tạo đường dẫn tải file. Hãy thử tải lại trang hoặc upload lại file.');
         return data.signedUrl;
       },
       async saveFeedbackTemplate({ id = null, name, category = 'general', contentHtml }) {
-        const { data:{user} }=await client.auth.getUser();
+        const { data:{user} }=await db.auth.getUser();
         if(!user) throw new Error('Phiên đăng nhập đã hết hạn.');
         const payload={...(id?{id}:{}),teacher_account_id:user.id,name,category,content_html:contentHtml};
-        const {data,error}=await client.from('teacher_feedback_templates').upsert(payload).select().single();
+        const {data,error}=await db.upsert('teacher_feedback_templates', payload, { returning: true, one: 'single' });
         if(error) throw new Error(error.message||'Không thể lưu mẫu phản hồi.');
         return data;
       },
       async deleteFeedbackTemplate({ templateId }) {
-        const {error}=await client.from('teacher_feedback_templates').delete().eq('id',templateId);
+        const {error}=await db.remove('teacher_feedback_templates', { where: { id: templateId } });
         if(error) throw new Error(error.message||'Không thể xoá mẫu phản hồi.');
       },
       async uploadTeacherDocument({ folderId, file }) {
-        const { data:{user} }=await client.auth.getUser(); if(!user) throw new Error('Phiên đăng nhập đã hết hạn.');
+        const { data:{user} }=await db.auth.getUser(); if(!user) throw new Error('Phiên đăng nhập đã hết hạn.');
         const safeName=String(file.name||'file').replace(/[^a-zA-Z0-9._-]/g,'_');
         const path=`${user.id}/${crypto.randomUUID()}-${safeName}`;
-        const {error:uploadError}=await client.storage.from('ipu-teacher-documents').upload(path,file,{upsert:false,contentType:file.type||undefined});
+        const {error:uploadError}=await db.files('ipu-teacher-documents').upload(path, file, {upsert:false,contentType:file.type||undefined});
         if(uploadError) throw new Error(uploadError.message||'Không thể tải file lên IPU.');
         try{
           const document=await this.saveTeacherDocument({folderId,name:file.name,storagePath:path,mimeType:file.type||null});
-          const { data:signed }=await client.storage.from('ipu-teacher-documents').createSignedUrl(path,3600);
+          const { data:signed }=await db.files('ipu-teacher-documents').createSignedUrl(path, 3600);
           return {...document,signed_url:signed?.signedUrl||null};
         }
-        catch(error){await client.storage.from('ipu-teacher-documents').remove([path]);throw error;}
+        catch(error){await db.files('ipu-teacher-documents').remove([path]);throw error;}
       },
       async shareTeacherFolder({ classId, folderId }) {
-        const { data:{user} }=await client.auth.getUser();
-        const { data,error }=await client.from('class_resource_shares').upsert({class_id:classId,folder_id:folderId,shared_by:user?.id||null}).select().single();
+        const { data:{user} }=await db.auth.getUser();
+        const { data,error }=await db.upsert('class_resource_shares', {class_id:classId,folder_id:folderId,shared_by:user?.id||null}, { returning: true, one: 'single' });
         if(error) throw new Error(error.message||'Không thể chia sẻ folder cho lớp.'); return data;
       },
       async uploadCertificateTemplate({ curriculumId, file, name }) {
         const safeName=String(file.name||'template.pdf').replace(/[^a-zA-Z0-9._-]/g,'_');
         const path=`${curriculumId}/${crypto.randomUUID()}-${safeName}`;
-        const {error:uploadError}=await client.storage.from('ipu-certificate-templates').upload(path,file,{upsert:false,contentType:'application/pdf'});
+        const {error:uploadError}=await db.files('ipu-certificate-templates').upload(path, file, {upsert:false,contentType:'application/pdf'});
         if(uploadError) throw new Error(uploadError.message||'Không thể tải template chứng chỉ lên IPU.');
-        const {data:existing}=await client.from('certificate_templates').select('name_field,completion_date_field').eq('curriculum_id',curriculumId).maybeSingle();
-        const {data,error}=await client.from('certificate_templates').upsert({curriculum_id:curriculumId,name:name||file.name,front_storage_path:path,back_storage_path:path,name_field:existing?.name_field||{},completion_date_field:existing?.completion_date_field||{}},{onConflict:'curriculum_id'}).select().single();
-        if(error){await client.storage.from('ipu-certificate-templates').remove([path]);throw new Error(error.message||'Không thể lưu template chứng chỉ.');}
-        const {data:signed}=await client.storage.from('ipu-certificate-templates').createSignedUrl(path,3600);
+        const {data:existing}=await db.read('certificate_templates', 'name_field,completion_date_field', { where: { curriculum_id: curriculumId }, one: 'maybeSingle' });
+        const {data,error}=await db.upsert('certificate_templates', {curriculum_id:curriculumId,name:name||file.name,front_storage_path:path,back_storage_path:path,name_field:existing?.name_field||{},completion_date_field:existing?.completion_date_field||{}}, { onConflict: 'curriculum_id', returning: true, one: 'single' });
+        if(error){await db.files('ipu-certificate-templates').remove([path]);throw new Error(error.message||'Không thể lưu template chứng chỉ.');}
+        const {data:signed}=await db.files('ipu-certificate-templates').createSignedUrl(path, 3600);
         return {...data,front_signed_url:signed?.signedUrl||null,back_signed_url:signed?.signedUrl||null};
       },
       async saveCalendarEntry({ id, scope, classId = null, teacherAccountId = null, startsOn, endsOn, title, exceptionClassIds = [] }) {
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         const payload = { ...(id ? { id } : {}), scope, class_id: classId, teacher_account_id: teacherAccountId, starts_on: startsOn, ends_on: endsOn, title, exception_class_ids: exceptionClassIds, created_by: user?.id || null };
-        const { data, error } = await client.from('class_calendar_entries').upsert(payload).select().single();
+        const { data, error } = await db.upsert('class_calendar_entries', payload, { returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu ngày nghỉ.');
         return data;
       },
       async saveStudentExamPlan({ studentId, plannedExamOn }) {
-        const { data: { user } } = await client.auth.getUser();
-        const { data, error } = await client.from('student_exam_plans').upsert({ student_id: studentId, planned_exam_on: plannedExamOn || null, updated_by: user?.id || null }, { onConflict: 'student_id' }).select().single();
+        const { data: { user } } = await db.auth.getUser();
+        const { data, error } = await db.upsert('student_exam_plans', { student_id: studentId, planned_exam_on: plannedExamOn || null, updated_by: user?.id || null }, { onConflict: 'student_id', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể cập nhật dự tính thi.');
         return data;
       },
       async updateMasterCurriculumName({ curriculumId, name }) {
-        const { data, error } = await client.from('curricula').update({ name }).eq('curriculum_id', curriculumId).select().single();
+        const { data, error } = await db.update('curricula', { name }, { where: { curriculum_id: curriculumId }, returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể đổi tên giáo án.');
         return data;
       },
       async saveMasterSessionTitle({ revisionId, session, title }) {
-        const { data, error } = await client.from('curriculum_sessions').update({ title })
-          .eq('revision_id', revisionId).eq('session_number', session).select().single();
+        const { data, error } = await db.update('curriculum_sessions', { title }, { where: { revision_id: revisionId, session_number: session }, returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể đổi tên Buổi.');
         return data;
       },
       async saveCurriculumDeadlineRule({ curriculumId, taskKind, submitDays, markDays }) {
         const submitAtCourseEnd = submitDays === 'course_end';
         const markAtCourseEnd = markDays === 'course_end';
-        const { data: { user } } = await client.auth.getUser();
-        const { data, error } = await client.from('curriculum_deadline_rules').upsert({
+        const { data: { user } } = await db.auth.getUser();
+        const { data, error } = await db.upsert('curriculum_deadline_rules', {
           curriculum_id: curriculumId,
           task_kind: taskKind,
           submit_deadline_days: submitAtCourseEnd ? null : Number(submitDays),
@@ -1238,13 +1031,13 @@ export async function createIpuAuthBridge() {
           mark_due_at_course_end: markAtCourseEnd,
           updated_by: user?.id || null,
           updated_at: new Date().toISOString(),
-        }, { onConflict: 'curriculum_id,task_kind' }).select().single();
+        }, { onConflict: 'curriculum_id,task_kind', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu quy tắc deadline.');
         return data;
       },
       async saveClassTask({ id, classId, taskCode, session, title, shortTitle, taskKind, instructionsHtml = '', resourceUrl = null, promptImagePath = null, minimumWords = null, requiresTeacherMarking = false, submitDueAt = null, markDueAt = null, archivedAt = null, taskData = {} }) {
-        const { data: { user } } = await client.auth.getUser();
-        const { data, error } = await client.from('class_tasks').upsert({
+        const { data: { user } } = await db.auth.getUser();
+        const { data, error } = await db.upsert('class_tasks', {
           ...(id ? { id } : {}), class_id: classId, task_code: taskCode,
           session_number: session, source: 'teacher_extra', title,
           short_title: shortTitle || null, task_kind: taskKind,
@@ -1254,14 +1047,14 @@ export async function createIpuAuthBridge() {
           commitment_eligible: false, submit_due_at: submitDueAt || null,
           mark_due_at: markDueAt || null, archived_at: archivedAt || null,
           task_data: taskData || {}, updated_by: user?.id || null,
-        }, { onConflict: 'class_id,task_code' }).select().single();
+        }, { onConflict: 'class_id,task_code', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu task riêng của lớp.');
         return data;
       },
       async uploadClassTaskImage(file, classId) {
         const safeName = String(file.name || 'prompt').replace(/[^a-zA-Z0-9._-]/g, '-');
         const path = `class-extra/${classId}/${Date.now()}-${safeName}`;
-        const { error } = await client.storage.from('ipu-curriculum-assets').upload(path, file, { upsert: false, contentType: file.type || 'image/*' });
+        const { error } = await db.files('ipu-curriculum-assets').upload(path, file, { upsert: false, contentType: file.type || 'image/*' });
         if (error) throw new Error(error.message || 'Không thể tải ảnh đề lên IPU.');
         // Persist the immutable Storage object path, never a public/signed URL.
         return path;
@@ -1285,7 +1078,7 @@ export async function createIpuAuthBridge() {
           const blob = await (await fetch(dataUrl)).blob();
           const type = /^image\/(png|jpeg|webp|gif)$/.test(blob.type) ? blob.type : 'image/png';
           const path = `inline-cleanup/${table}/${rowId}/${Date.now()}-${index}.${type.split('/')[1].replace('jpeg', 'jpg')}`;
-          const { error } = await client.storage.from('ipu-curriculum-assets').upload(path, blob, { upsert: false, contentType: type, cacheControl: '3600' });
+          const { error } = await db.files('ipu-curriculum-assets').upload(path, blob, { upsert: false, contentType: type, cacheControl: '3600' });
           if (error) throw new Error(error.message || 'Không tải được ảnh lên kho tệp.');
           images += 1;
           return path;
@@ -1311,7 +1104,7 @@ export async function createIpuAuthBridge() {
               for (const key of htmlKeys) if (hasData(taskData[key])) taskData[key] = await cleanHtml(taskData[key], table, row.id);
               update.task_data = taskData;
             }
-            const { error } = await client.from(table).update(update).eq('id', row.id);
+            const { error } = await db.update(table, update, { where: { id: row.id } });
             if (error) throw new Error(error.message);
           } catch (error) { failed.push(`${row.title || row.id}: ${error.message}`); }
         }
@@ -1319,44 +1112,44 @@ export async function createIpuAuthBridge() {
       },
       async createSignedCurriculumAssetUrl({ path }) {
         if (!path) throw new Error('Không tìm thấy ảnh cần mở.');
-        const { data, error } = await client.storage.from('ipu-curriculum-assets').createSignedUrl(path, 3600);
+        const { data, error } = await db.files('ipu-curriculum-assets').createSignedUrl(path, 3600);
         if (error || !data?.signedUrl) throw new Error(error?.message || 'Không thể mở ảnh vừa tải lên.');
         return data.signedUrl;
       },
       async recordRealExamAttempt({ studentId, examDate, listening = null, reading = null, writing = null, speaking = null }) {
-        const { data: { user } } = await client.auth.getUser();
-        const { data, error } = await client.from('real_exam_attempts').insert({ student_id: studentId, exam_date: examDate, listening, reading, writing, speaking, recorded_by: user?.id || null }).select().single();
+        const { data: { user } } = await db.auth.getUser();
+        const { data, error } = await db.insert('real_exam_attempts', { student_id: studentId, exam_date: examDate, listening, reading, writing, speaking, recorded_by: user?.id || null }, { returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu lần thi thật.');
         return data;
       },
       async saveCertificatePreference({ studentId, curriculumId, displayedName, completionDate, nameSize }) {
-        const { data, error } = await client.from('student_certificate_preferences').upsert({
+        const { data, error } = await db.upsert('student_certificate_preferences', {
           student_id: studentId, curriculum_id: curriculumId, displayed_name: displayedName || '',
           completion_date: completionDate || null, name_size: Number(nameSize) || 74, updated_at: new Date().toISOString(),
-        }, { onConflict: 'student_id,curriculum_id' }).select().single();
+        }, { onConflict: 'student_id,curriculum_id', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu thông tin chứng chỉ.');
         return data;
       },
       async createCurriculum({ curriculumId, name, levelName = null, sessionCount, versionLabel = '1.0' }) {
-        const { data: { user } } = await client.auth.getUser();
+        const { data: { user } } = await db.auth.getUser();
         if (!user) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
-        const { data: curriculum, error: curriculumError } = await client.from('curricula').insert({
+        const { data: curriculum, error: curriculumError } = await db.insert('curricula', {
           curriculum_id: curriculumId, name, level_name: levelName || name,
           session_count: sessionCount, active: true, created_by: user.id,
-        }).select().single();
+        }, { returning: true, one: 'single' });
         if (curriculumError) throw new Error(curriculumError.message || 'Không thể tạo giáo án.');
-        const { data: revision, error: revisionError } = await client.from('curriculum_revisions').insert({
+        const { data: revision, error: revisionError } = await db.insert('curriculum_revisions', {
           curriculum_id: curriculumId, version_label: versionLabel, status: 'published',
           change_note: 'Khởi tạo trực tiếp từ IPU', created_by: user.id, published_at: new Date().toISOString(),
-        }).select().single();
+        }, { returning: true, one: 'single' });
         if (revisionError) {
-          await client.from('curricula').delete().eq('curriculum_id', curriculumId);
+          await db.remove('curricula', { where: { curriculum_id: curriculumId } });
           throw new Error(revisionError.message || 'Không thể tạo phiên bản giáo án.');
         }
         const rows = Array.from({ length: sessionCount }, (_, index) => ({
           revision_id: revision.id, session_number: index + 1, title: `Buổi ${index + 1}`,
         }));
-        const { data: sessions, error: sessionsError } = await client.from('curriculum_sessions').insert(rows).select();
+        const { data: sessions, error: sessionsError } = await db.insert('curriculum_sessions', rows, { returning: true });
         if (sessionsError) throw new Error(sessionsError.message || 'Không thể tạo các buổi học.');
         return { curriculum, revision, sessions: sessions || [] };
       },
@@ -1371,7 +1164,7 @@ export async function createIpuAuthBridge() {
         let revisionId = task.revisionId;
         if (!revisionId) revisionId = (await ensureCurriculumRevision({ curriculumId: task.curriculumId })).id;
         if (!revisionId) throw new Error('Giáo án này chưa có dữ liệu hợp lệ. Vui lòng thử lại.');
-        const { data, error } = await client.from('curriculum_tasks').upsert({
+        const { data, error } = await db.upsert('curriculum_tasks', {
           revision_id: revisionId,
           task_code: task.taskCode,
           session_number: task.session,
@@ -1391,12 +1184,12 @@ export async function createIpuAuthBridge() {
           is_exam: Boolean(task.isExam),
           archived_at: task.archivedAt || null,
           task_data: task.taskData || {},
-        }, { onConflict: 'revision_id,task_code' }).select().single();
+        }, { onConflict: 'revision_id,task_code', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu task vào Supabase.');
         return { ...data, revisionId };
       },
       async createCurriculumTaskUpdate({ curriculumId, curriculumTaskId, taskCode, payload, scope, classIds = [], includePastSessions = false, effectiveAt, note = '' }) {
-        const { data, error } = await client.rpc('queue_curriculum_task_update', {
+        const { data, error } = await db.rpc('queue_curriculum_task_update', {
           target_curriculum_id: curriculumId,
           target_curriculum_task_id: curriculumTaskId,
           target_task_code: taskCode,
@@ -1411,23 +1204,23 @@ export async function createIpuAuthBridge() {
         return data;
       },
       async applyDueCurriculumTaskUpdates() {
-        const { data, error } = await client.rpc('apply_due_curriculum_task_updates');
+        const { data, error } = await db.rpc('apply_due_curriculum_task_updates');
         if (error) throw new Error(error.message || 'Không thể áp dụng cập nhật giáo án.');
         return data;
       },
       async saveTaskType({ taskKind, label, baseTaskKind, submissionMode, defaultRequiresTeacherMarking = false }) {
-        const { data: { user } } = await client.auth.getUser();
-        const { data, error } = await client.from('task_type_catalog').upsert({
+        const { data: { user } } = await db.auth.getUser();
+        const { data, error } = await db.upsert('task_type_catalog', {
           task_kind: taskKind, label, base_task_kind: baseTaskKind,
           submission_mode: submissionMode,
           default_requires_teacher_marking: Boolean(defaultRequiresTeacherMarking),
           teacher_class_only: false, active: true, created_by: user?.id || null,
-        }, { onConflict: 'task_kind' }).select().single();
+        }, { onConflict: 'task_kind', returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu loại task mới trên IPU.');
         return data;
       },
       async setMasterTaskLifecycle({ masterTaskId, archivedAt = null, commitmentEligible = false, submitDueAt = null, markDueAt = null }) {
-        const { data:task, error:taskError }=await client.from('curriculum_tasks').update({ archived_at:archivedAt, commitment_eligible:Boolean(commitmentEligible) }).eq('id',masterTaskId).select().single();
+        const { data:task, error:taskError }=await db.update('curriculum_tasks', { archived_at:archivedAt, commitment_eligible:Boolean(commitmentEligible) }, { where: { id: masterTaskId }, returning: true, one: 'single' });
         if(taskError) throw new Error(taskError.message||'Không thể cập nhật task gốc.');
         return task;
       },
@@ -1435,7 +1228,7 @@ export async function createIpuAuthBridge() {
         if (!file) return null;
         const extension = (file.name.split('.').pop() || 'png').replace(/[^a-z0-9]/gi, '').toLowerCase();
         const objectPath = `${curriculumId}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
-        const { error } = await client.storage.from('ipu-curriculum-assets').upload(objectPath, file, {
+        const { error } = await db.files('ipu-curriculum-assets').upload(objectPath, file, {
           cacheControl: '3600', upsert: false, contentType: file.type || 'image/png',
         });
         if (error) throw new Error(error.message || 'Không thể tải ảnh đề lên Supabase Storage.');
@@ -1461,7 +1254,7 @@ export async function createIpuAuthBridge() {
         return adminApi({ method: 'GET' });
       },
       async updateOwnPassword(password) {
-        const { error } = await client.auth.updateUser({ password });
+        const { error } = await db.auth.updateUser({ password });
         if (error) throw new Error('Không thể đổi mật khẩu.');
         return true;
       },
@@ -1469,7 +1262,7 @@ export async function createIpuAuthBridge() {
         Object.values(taskRowCaches).forEach(map => map.clear());
         taskRowCacheOwner = null; deviceCacheSignature = '';
         await clearDeviceTaskCache();
-        await client.auth.signOut();
+        await db.auth.signOut();
       },
     };
   } catch (error) {

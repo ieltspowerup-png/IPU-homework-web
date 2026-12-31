@@ -7,7 +7,11 @@
 
 - App chạy thật: `public/app/` (JavaScript thuần, không framework, không bundler).
   - `src/prototype.js`: gần như toàn bộ giao diện và logic (rất lớn; sửa có chủ đích, đọc kỹ vùng xung quanh).
-  - `src/supabase-auth.js`: đăng nhập, đọc/ghi Supabase. Mọi lệnh gọi Supabase nên đi qua file này.
+  - `src/supabase-auth.js`: đăng nhập, đọc/ghi dữ liệu (các hàm `authBridge.*` mà giao diện gọi).
+  - `src/data-gateway.js`: **nơi duy nhất** dùng thư viện Supabase (đọc, ghi, RPC, kho tệp, realtime, đăng nhập, Edge
+    Function). `supabase-auth.js` chỉ gọi qua `db.…`; đổi nhà cung cấp thì viết lại file này. Số `?v=` của nó nằm ở hai
+    dòng import đầu `supabase-auth.js`. Thêm hoặc đổi phương thức trong cầu nối thì cập nhật `tests/supabase-calls.test.mjs`
+    (chốt lại bằng `UPDATE_CALLS=1`, và đọc kỹ vì sao khác).
   - `src/submission-status.js`: **nguồn duy nhất** cho quy tắc trạng thái bài (đã nộp/trễ/thiếu/không áp dụng, nhóm chọn 1). Hàm thuần, có test. Không viết lại các quy tắc này trong prototype.js.
   - `src/advisor-crm.js`: phần riêng của Tư vấn viên: trang chủ, lịch nghỉ, CRM (danh sách, nhập Excel, nhắc phí, KPI,
     ghi chú/việc cần làm, đăng nhập HV), tạo lớp và danh sách lớp. `advisorDashboard`/`advisorCalendar` trong prototype.js
