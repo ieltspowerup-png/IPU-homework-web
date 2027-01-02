@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { hostname } from 'node:os';
 
-const dir = process.env.DATA_DIR || '/app/data';
+const dir = process.env.DATA_DIR || '/app/store';
 const read = path => { try { return readFileSync(path, 'utf8').trim(); } catch { return null; } };
 
 // Mỗi lần khởi động ghi thêm một dòng. Sau khi deploy lại mà dòng cũ còn => thư mục lưu bền.
