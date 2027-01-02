@@ -86,7 +86,8 @@ export function createApp({ db, authDb, trustProxy = false, logger = console }) 
       [status, body] = route ? await route(request) : [404, { error: { message: 'Không tìm thấy.' } }];
     } catch (error) {
       // Lỗi từ database hoặc yêu cầu dữ liệu: trả mã và lời như PostgREST để web xử lý như cũ.
-      if (error instanceof DataError || (String(request.url).startsWith('/api/data') && /^[0-9A-Z]{5}$/.test(error.code || ''))) {
+      // Chỉ lỗi do chính yêu cầu mới trả nguyên văn; lỗi của máy chủ (mất database, sai mật khẩu kết nối...) thì ghi log.
+      if (error instanceof DataError || (String(request.url).startsWith('/api/data') && /^(21|22|23|40|42|P0)[0-9A-Z]{3}$/.test(error.code || ''))) {
         status = error.code === '42501' ? 403 : error.code === '23505' ? 409 : 400;
         response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return response.end(JSON.stringify({ error: { message: error.message, code: error.code } }));

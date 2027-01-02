@@ -225,3 +225,27 @@ test('dữ liệu: tên lạ, xoá sửa không điều kiện, mã phiên sai �
   ]) assert.equal((await data(token, body)).status, 400, JSON.stringify(body));
   assert.equal((await data('x'.repeat(43), { op: 'select', table: 'accounts' })).status, 401);
 });
+
+test('dữ liệu: đọc theo trang, trường lạ bị từ chối, có giới hạn thời gian', async () => {
+  const token = (await login('gv@ipu.test')).body.access_token;
+  await data(token, { op: 'insert', table: 'teacher_document_folders', values: ['a', 'b', 'c'].map(name => ({ teacher_account_id: TEACHER, name: `trang-${name}` })) });
+  const read = extra => data(token, { op: 'select', table: 'teacher_document_folders', columns: 'name', order: ['name', { ascending: true }], ...extra });
+  const all = (await read({})).body.data;
+  assert.deepEqual((await read({ limit: 2, offset: 1 })).body.data, all.slice(1, 3));
+  assert.equal((await data(token, { op: 'select', table: 'accounts', range: [0, 1] })).status, 400);
+  const limits = await asUser(db, null, async tx => (await tx.query(`select current_setting('statement_timeout') as s, current_setting('lock_timeout') as l`)).rows[0]);
+  assert.deepEqual(limits, { s: '3s', l: '5s' });
+});
+
+test('lỗi của máy chủ không lộ chi tiết ra ngoài', async () => {
+  const logged = [];
+  const broken = { transaction: async () => { throw Object.assign(new Error('password authentication failed for user "authenticator"'), { code: '28P01' }); } };
+  const other = createServer(createApp({ db: broken, authDb: db, logger: { error: (...a) => logged.push(a) } }));
+  await new Promise(done => other.listen(0, '127.0.0.1', done));
+  try {
+    const response = await fetch(`http://127.0.0.1:${other.address().port}/api/data`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"op":"select","table":"accounts"}' });
+    assert.equal(response.status, 500);
+    assert.doesNotMatch(await response.text(), /authenticator/);
+    assert.equal(logged.length, 1);
+  } finally { other.close(); }
+});

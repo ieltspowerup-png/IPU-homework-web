@@ -82,7 +82,7 @@ function filters(info, { where, whereIn }, values, alias) {
   return clauses.length ? ` where ${clauses.join(' and ')}` : '';
 }
 
-function tail(info, { order, limit }) {
+function tail(info, { order, limit, offset }) {
   let sql = '';
   if (order !== undefined) {
     const [name, options] = Array.isArray(order) ? order : bad('Thứ tự không hợp lệ.');
@@ -91,6 +91,10 @@ function tail(info, { order, limit }) {
   if (limit !== undefined) {
     if (!Number.isInteger(limit) || limit < 0) bad('Giới hạn không hợp lệ.');
     sql += ` limit ${limit}`;
+  }
+  if (offset !== undefined) {
+    if (!Number.isInteger(offset) || offset < 0) bad('Vị trí bắt đầu không hợp lệ.');
+    sql += ` offset ${offset}`;
   }
   return sql;
 }
@@ -167,10 +171,15 @@ async function rpc(query, catalog, { fn, args = {} }) {
   return rows[0].data;
 }
 
+// Trường lạ thì báo lỗi, không lặng lẽ bỏ qua (bỏ qua một điều kiện là đọc hay xoá nhiều hơn ý muốn).
+const FIELDS = new Set(['op', 'table', 'columns', 'where', 'whereIn', 'order', 'limit', 'offset', 'returning', 'one', 'values', 'onConflict', 'fn', 'args']);
+
 export function createData() {
   let catalog; // cấu trúc database chỉ đổi khi khởi động lại (migration chạy trước đó)
   return async function run(tx, request) {
     const query = (sql, params) => tx.query(sql, params);
+    const unknown = Object.keys(request).find(key => !FIELDS.has(key));
+    if (unknown) bad(`Yêu cầu có trường lạ "${unknown}".`);
     catalog ||= await loadCatalog(query);
     if (request.op === 'rpc') return rpc(query, catalog, request);
     const info = catalog.tables.get(request.table);

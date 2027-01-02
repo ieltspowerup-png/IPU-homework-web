@@ -1,6 +1,6 @@
 // Khởi động: cập nhật database rồi mở cổng. Cấu hình: DATABASE_URL, PORT, TRUST_PROXY=1 khi sau reverse proxy.
 // DATABASE_URL (quản trị) chỉ dùng để dựng database rồi đóng. Lúc chạy dùng hai tài khoản ít quyền.
-import { randomBytes } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import pg from 'pg';
 import { createApp } from './app.mjs';
@@ -8,9 +8,12 @@ import { migrate } from './migrate.mjs';
 import { pgDatabase, singleConnection } from './pg-db.mjs';
 
 if (!process.env.DATABASE_URL) throw new Error('Thiếu biến môi trường DATABASE_URL.');
-const passwords = { authenticator: randomBytes(32).toString('hex'), ipu_auth: randomBytes(32).toString('hex') };
+// Suy ra từ DATABASE_URL (vốn đã bí mật) nên bản cũ và bản mới lúc deploy dùng chung mật khẩu, không đá nhau.
+const passwordFor = role => createHmac('sha256', process.env.DATABASE_URL).update(`ipu:${role}`).digest('hex');
+const passwords = { authenticator: passwordFor('authenticator'), ipu_auth: passwordFor('ipu_auth') };
 
 const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+admin.on('error', error => console.error('[IPU] mất kết nối database:', error.code || error.message));
 await admin.connect();
 try {
   const { applied } = await migrate(singleConnection(admin));
@@ -25,7 +28,8 @@ function poolFor(role) {
   const url = new URL(process.env.DATABASE_URL);
   url.username = role;
   url.password = passwords[role];
-  const pool = new pg.Pool({ connectionString: url.href, max: role === 'authenticator' ? 10 : 4 });
+  const pool = new pg.Pool({ connectionString: url.href, max: role === 'authenticator' ? 10 : 4,
+    connectionTimeoutMillis: 10_000, idle_in_transaction_session_timeout: 30_000 });
   pool.on('error', error => console.error('[IPU] mất kết nối database:', error.code || error.message));
   return pgDatabase(pool);
 }

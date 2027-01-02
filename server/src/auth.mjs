@@ -17,7 +17,7 @@ const ACTIVE = `u.deleted_at is null and (u.banned_until is null or u.banned_unt
 const MARK = `encode(sha256(convert_to(coalesce(u.encrypted_password, ''), 'UTF8')), 'hex')`;
 const publicUser = row => ({ id: row.id, email: row.email, user_metadata: row.raw_user_meta_data || {}, app_metadata: row.raw_app_meta_data || {} });
 
-export function createAuth(db, { now = () => Date.now() } = {}) {
+export function createAuth(db, { now = () => Date.now(), minFailMs = 300 } = {}) {
   const attempts = new Map(); // khoá → { count, since }. Một máy chủ nên giữ trong bộ nhớ là đủ.
   const recent = key => {
     const entry = attempts.get(key);
@@ -37,7 +37,16 @@ export function createAuth(db, { now = () => Date.now() } = {}) {
     attempts.set(key, entry);
   };
 
-  async function signIn({ email, password, remember = false, address = '' }) {
+  // Lần đăng nhập sai luôn mất ít nhất minFailMs: mật khẩu cũ và mới băm nhanh chậm khác nhau,
+  // không để đoán được email nào có tài khoản qua thời gian trả lời.
+  async function signIn(input) {
+    const started = Date.now();
+    const result = await attempt(input);
+    if (result.error === 'invalid') await new Promise(done => setTimeout(done, Math.max(0, minFailMs - (Date.now() - started))));
+    return result;
+  }
+
+  async function attempt({ email, password, remember = false, address = '' }) {
     const login = String(email || '').trim().toLowerCase().slice(0, 254);
     const accountKey = `a:${login}`, addressKey = `ip:${address}`;
     if (blocked(accountKey, MAX_PER_ACCOUNT) || blocked(addressKey, MAX_PER_ADDRESS)) return { error: 'too_many' };

@@ -1,5 +1,16 @@
 // Bọc pg.Pool cho cùng dạng với PGlite (dùng trong test).
 async function transaction(client, fn) {
+  // Đứt kết nối giữa hai câu lệnh phát sự kiện 'error'; không ai nghe thì Node tự thoát.
+  const lost = () => { client.broken = true; };
+  client.on('error', lost);
+  try {
+    return await run(client, fn);
+  } finally {
+    client.off('error', lost);
+  }
+}
+
+async function run(client, fn) {
   await client.query('begin');
   try {
     const result = await fn({ query: (sql, params) => client.query(sql, params), exec: sql => client.query(sql) });

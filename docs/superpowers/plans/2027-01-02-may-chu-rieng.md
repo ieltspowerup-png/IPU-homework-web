@@ -34,7 +34,7 @@ trong giao dịch với `SET LOCAL ROLE`. Trình duyệt vẫn gọi qua `data-g
   (`asUser(db, userId, fn)`). Test `tests/db/server.test.mjs`.
 - [x] **T2. Đăng nhập email + phiên + đổi mật khẩu:** `server/src/auth.mjs` (bcrypt qua `pgcrypto`, giữ được mật khẩu cũ;
   phiên là mã ngẫu nhiên, database chỉ lưu SHA-256), `server/src/app.mjs`, `server/src/index.mjs`.
-- [ ] **T3. Đọc/ghi dữ liệu và RPC:** `server/src/data.mjs` theo đúng các dạng gọi trong `tests/supabase-calls.test.mjs`
+- [x] **T3. Đọc/ghi dữ liệu và RPC:** `server/src/data.mjs` theo đúng các dạng gọi trong `tests/supabase-calls.test.mjs`
   (where, whereIn, order, limit, range, returning, single/maybeSingle, upsert onConflict, cột lồng nếu có).
 - [ ] **T4. Kho tệp:** 5 bucket lưu trên đĩa bền, quyền theo luật `storage.objects`, link ký có hạn.
 - [ ] **T5. Ba chức năng máy chủ:** `ipu-student-login`, `ipu-admin-staff`, `ipu-docs-access`.
