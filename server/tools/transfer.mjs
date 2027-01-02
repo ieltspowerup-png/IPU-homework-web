@@ -176,9 +176,10 @@ async function copyRows(source, target, { includeDocs, overwrite, sourceId, log 
         if (previous.source !== sourceId) stop('Đích đã nhận dữ liệu từ một nguồn khác. Muốn thay toàn bộ thì thêm --ghi-de.');
         if (previous.include_docs !== includeDocs) stop('Lần chép trước chọn khác về tài liệu giáo viên. Muốn chép lại thì thêm --ghi-de.');
         log(`Dữ liệu đã chép lúc ${previous.done_at}, không chép lại. Chỉ tải tiếp các tệp còn thiếu. (Muốn lấy bản mới nhất: thêm --ghi-de.)`);
-        const changed = Object.entries(info.tables).filter(([name, n]) => previous.summary[name] !== n).map(([name]) => name);
-        if (changed.length) log(`Lưu ý: từ lần chép đó nguồn đã đổi số dòng ở: ${changed.join(', ')}.`);
-        return { ...info, rowsCopied: false, missingTables: [] };
+        const present = await columnsOf(to);
+        const missingTables = inScope(info.columns, includeDocs).filter(name => !present.has(name));
+        const changed = Object.entries(info.tables).filter(([name, n]) => previous.summary[name] !== n && !missingTables.includes(name)).map(([name]) => name);
+        return { ...info, rowsCopied: false, changed, missingTables };
       }
 
       const columns = await columnsOf(to);
@@ -226,7 +227,7 @@ async function copyRows(source, target, { includeDocs, overwrite, sourceId, log 
       await to.query('update ipu_server.changes set version = version + 1');
       await to.query('delete from ipu_server.transfer');
       await to.query('insert into ipu_server.transfer (source, include_docs, summary) values ($1, $2, $3::jsonb)', [sourceId, includeDocs, JSON.stringify(info.tables)]);
-      return { ...info, rowsCopied: true, missingTables };
+      return { ...info, rowsCopied: true, changed: [], missingTables };
     });
   });
 }
@@ -374,7 +375,8 @@ export async function main(args, env, { print = console.log, connect = connectPo
     const report = await transfer(job);
 
     print('--- KẾT QUẢ ---');
-    for (const [name, n] of Object.entries(report.tables)) if (n) print(`  ${name}: ${n} dòng`);
+    // Chạy lại thì không chép dòng: đừng in số dòng của nguồn như số đã chép.
+    if (report.rowsCopied !== false) for (const [name, n] of Object.entries(report.tables)) if (n) print(`  ${name}: ${n} dòng`);
     print(`Mật khẩu không bắt đầu bằng "$2a$": ${report.otherPasswords}. Tài khoản không có mật khẩu: ${report.emptyPasswords}.`);
     if (options.preview) {
       print(`Tệp ở nguồn: ${report.files.count}, ${megabytes(report.files.bytes)}. Chưa chép gì.`);
@@ -382,9 +384,14 @@ export async function main(args, env, { print = console.log, connect = connectPo
     }
     if (report.missingTables.length) print(`KHÔNG chép (máy chủ mới không có bảng này): ${report.missingTables.join(', ')}`);
     print(`Tệp: ${report.files.ok}/${report.files.expected} đủ dung lượng, ${megabytes(report.files.bytes)}.`);
-    if (report.ok) print('XONG. Số dòng, số tệp và dung lượng đã khớp.');
-    else print(`CHƯA XONG: ${report.files.problems.length} tệp lỗi (liệt kê ở trên). Chạy lại lệnh này để tải tiếp.`);
-    return report.ok ? 0 : 1;
+    const lost = report.missingTables.filter(name => report.tables[name]).map(name => `${name} (${report.tables[name]} dòng)`);
+    if (!report.ok) print(`CHƯA XONG: ${report.files.problems.length} tệp lỗi (liệt kê ở trên). Chạy lại lệnh này để tải tiếp.`);
+    if (report.changed.length) print(`CHƯA KHỚP: từ lần chép trước nguồn đã đổi số dòng ở: ${report.changed.join(', ')}. Muốn lấy bản mới nhất thì thêm --ghi-de.`);
+    if (lost.length) print(`CHƯA ĐỦ: nguồn có dữ liệu ở bảng máy chủ mới không có, đã KHÔNG chép: ${lost.join(', ')}.`);
+    if (!report.ok || report.changed.length || lost.length) return 1;
+    print(report.rowsCopied ? 'XONG. Số dòng, số tệp và dung lượng đã khớp.'
+      : 'XONG phần tệp. Dòng dữ liệu không chép lại và không đối chiếu lại (mới so thấy số dòng ở nguồn không đổi).');
+    return 0;
   } catch (error) {
     // Không in chi tiết dòng dữ liệu (error.detail).
     const where = error.table ? ` (bảng ${error.table})` : '';

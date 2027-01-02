@@ -45,6 +45,7 @@ Kết quả cho biết số dòng, số tệp, tổng dung lượng và số m�
     node server/tools/chuyen-du-lieu.mjs
 
 Thấy dòng `XONG. Số dòng, số tệp và dung lượng đã khớp.` là đạt.
+`CHƯA KHỚP` (nguồn đã đổi sau lần chép trước) hoặc `CHƯA ĐỦ` (có bảng cũ chứa dữ liệu mà máy mới không có) là **chưa đạt**.
 
 - **Bị đứt hoặc báo lỗi tệp:** chạy lại đúng lệnh đó. Dữ liệu không bị nhân đôi, tệp đã tải không tải lại.
 - **Báo lỗi khi đang chép dữ liệu:** máy chủ mới không bị đổi. Gửi dòng `LỖI` cho người hỗ trợ (xem lại trước, đừng gửi thông tin học viên).

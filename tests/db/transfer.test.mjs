@@ -162,6 +162,39 @@ test('chép đủ dòng và tệp, giữ nguyên giá trị, trigger không ch�
   assert.deepEqual(again.download.calls, []);
 });
 
+test('chạy lại không báo "đã khớp" khi nguồn đã đổi hoặc còn bảng chưa được chép', async () => {
+  const target = await newTarget();
+  const first = await run(target, { sourceId: 'gia.supabase.co' });
+  const env = { SOURCE_DATABASE_URL: 'nguon', DATABASE_URL: 'dich', SOURCE_URL: 'https://gia.supabase.co', SOURCE_SERVICE_KEY: 'KHOA-GIA-XYZ', FILES_DIR: first.filesDir };
+  const connect = async url => { const db = url === 'nguon' ? source : target; return { transaction: fn => db.transaction(fn), query: (q, p) => db.query(q, p), exec: q => db.exec(q) }; };
+  const rerun = async () => {
+    const lines = [];
+    const code = await main(['--cau-hinh', join(first.filesDir, 'rong.env')], env, { print: line => lines.push(line), connect });
+    return { code, text: lines.join('\n') };
+  };
+  await writeFile(join(first.filesDir, 'rong.env'), '');
+
+  // bang_cu có 2 dòng ở nguồn mà máy mới không có bảng.
+  const missing = await rerun();
+  assert.equal(missing.code, 1, missing.text);
+  assert.match(missing.text, /CHƯA ĐỦ.*public\.bang_cu \(2 dòng\)/);
+  assert.doesNotMatch(missing.text, /đã khớp/);
+
+  await source.exec('delete from public.bang_cu');
+  try {
+    // Nguồn không đổi gì khác ngoài bảng cũ: lần chạy lại nói rõ là không đối chiếu dòng.
+    const same = await rerun();
+    assert.match(same.text, /không đối chiếu lại/);
+    await source.query(`insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000e001', 'them@gia.test')`);
+    const changed = await rerun();
+    assert.equal(changed.code, 1, changed.text);
+    assert.match(changed.text, /CHƯA KHỚP.*auth\.users/);
+    assert.doesNotMatch(changed.text, /đã khớp|auth\.users: 4 dòng/);
+  } finally {
+    await source.exec(`delete from auth.users where email = 'them@gia.test'; insert into public.bang_cu values (1), (2);`);
+  }
+});
+
 test('đích đã có dữ liệu thì không ghi đè; chỉ ghi đè khi yêu cầu', async () => {
   const target = await newTarget();
   await migrate(target);

@@ -507,3 +507,14 @@ test('the check for already hijacked student records finds a staff link', async 
     await tx.rollback();
   });
 });
+
+test('IPU 64: a classmate cannot read handover notes about another learner', async () => {
+  const seed = tx => tx.exec(`
+    insert into public.enrollments (class_id, student_id, status) values ('K1', 'HV-B', 'official');
+    insert into public.teacher_student_handover_notes (class_id, student_id, note) values ('K1', 'HV-B', 'ghi chú riêng');
+  `);
+  const notes = tx => rows(tx, 'select note from public.teacher_student_handover_notes');
+  for (const [who, expected] of [[ids.studentA, 0], [ids.studentB, 0], [ids.teacher1, 1], [ids.advisor, 1]]) {
+    await asUser(db, who, async tx => assert.equal((await notes(tx)).length, expected, who), seed);
+  }
+});

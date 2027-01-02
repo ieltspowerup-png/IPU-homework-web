@@ -24,7 +24,10 @@ docker compose up -d --wait db < /dev/null
 docker compose exec -T db pg_restore --list < "$source_dir/database.dump" > /dev/null
 
 # SKIP_SNAPSHOT=1: dùng khi database hỏng tới mức không chụp được hiện trạng.
-if [ "${SKIP_SNAPSHOT:-}" = 1 ]; then
+if [ -e .dang-khoi-phuc ]; then
+  # Database đang dở từ lần trước: chụp nó chỉ tạo ra "bản sao" hỏng nằm lẫn với bản tốt.
+  echo "Lần khôi phục trước chưa xong: không chụp hiện trạng dở dang."
+elif [ "${SKIP_SNAPSHOT:-}" = 1 ]; then
   echo "Bỏ qua bản chụp hiện trạng theo yêu cầu."
 else
   echo "Chụp hiện trạng trước khi ghi đè..."
@@ -40,8 +43,8 @@ failed() {
 trap failed EXIT
 trap 'exit 1' INT TERM HUP
 sql() { docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U postgres "$@"; }
-: > .dang-khoi-phuc
 docker compose stop app < /dev/null
+: > .dang-khoi-phuc
 sql -d postgres -c 'drop database if exists ipu with (force)' < /dev/null
 sql -d postgres -c 'create database ipu' < /dev/null
 # Các role nằm ngoài database nên phải có trước khi nạp.

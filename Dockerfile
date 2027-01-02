@@ -13,6 +13,7 @@ RUN node tools/build/minify.mjs public/app \
 
 FROM node:22-alpine
 ENV NODE_ENV=production
+ENV FILES_DIR=/app/store/files
 WORKDIR /app
 COPY server/package.json server/package-lock.json server/
 RUN cd server && npm ci --omit=dev --no-audit --no-fund

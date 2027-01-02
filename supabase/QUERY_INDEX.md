@@ -59,3 +59,4 @@ query theo chức năng thay vì nhớ tên file kỹ thuật.
 
 - `IPU 61` (`20270102_061_fix_teacher_document_file_read.sql`): sửa luật đọc tệp tài liệu của GV. Chưa chạy trên Supabase.
 - `IPU 62` (`20270102_062_storage_rules_for_class_and_curriculum_images.sql`): sửa quyền ảnh đề của lớp, ảnh giáo án, kho tài liệu GV. Chưa chạy trên Supabase.
+- `IPU 64` (`20270102_064_handover_notes_staff_only.sql`): ghi chú bàn giao chỉ nhân sự đọc. Chưa chạy trên Supabase.

@@ -276,6 +276,12 @@ exit 0
     await assert.rejects(script('backup.sh'), /khôi phục/i);
     assert.doesNotMatch(await readFile(log, 'utf8'), /start app|pg_dump/);
     assert.equal((await backups()).length, count);
+    // Chạy lại khi đang dở: không chụp database dở thành "bản sao", không bật web giữa chừng.
+    await writeFile(log, '');
+    await new Promise(done => setTimeout(done, 1100));
+    await assert.rejects(script('restore.sh', [folder, '--yes'], { FAKE_FAIL: 'restore' }));
+    assert.doesNotMatch(await readFile(log, 'utf8'), /pg_dump|start app/);
+    assert.equal((await backups()).length, count);
     await writeFile(log, '');
     await script('restore.sh', [folder, '--yes'], { SKIP_SNAPSHOT: '1', FAKE_FAIL: 'dump' });
     assert.doesNotMatch(await readFile(log, 'utf8'), /pg_dump/);
@@ -304,5 +310,6 @@ exit 0
 test('image có công cụ chuyển dữ liệu, không có tệp chứa khoá của nó', () => {
   const read = name => readText(new URL(`../../${name}`, import.meta.url), 'utf8');
   assert.match(read('Dockerfile'), /^COPY server\/tools server\/tools$/m);
+  assert.match(read('Dockerfile'), /^ENV FILES_DIR=\/app\/store\/files$/m); // công cụ chuyển không có mặc định
   assert.match(read('.dockerignore'), /^server\/tools\/\*\.env$/m);
 });

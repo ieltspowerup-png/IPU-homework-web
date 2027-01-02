@@ -184,11 +184,18 @@ test('máy chủ đã chạy vẫn nhận được migration vừa ghi dữ li�
   const folder = await mkdtemp(`${tmpdir()}/ipu-mig-`);
   try {
     // Lúc này trigger báo thay đổi (hoãn tới cuối giao dịch) đã gắn vào bảng.
-    await writeFile(`${folder}/999_sua.sql`, `insert into public.curricula (curriculum_id, name, level_name, session_count) values ('GA-MIG', 'x', 'y', 1);
+    // Trong lúc migration chạy, dòng đếm không được đụng tới: giữ khoá nó là mọi lệnh ghi của người dùng phải xếp hàng.
+    const staff = async () => Number((await db.query(`select version from ipu_server.changes where scope = 'staff'`)).rows[0].version);
+    const before = await staff();
+    await writeFile(`${folder}/999_sua.sql`, `create temp table truoc as select version from ipu_server.changes where scope = 'staff';
+      insert into public.curricula (curriculum_id, name, level_name, session_count) values ('GA-MIG', 'x', 'y', 1);
       alter table public.curricula add column thu_cot int;
       delete from public.curricula where curriculum_id = 'GA-MIG';
-      alter table public.curricula drop column thu_cot;`);
+      alter table public.curricula drop column thu_cot;
+      do $x$ begin if (select version from ipu_server.changes where scope = 'staff') <> (select version from truoc) then raise exception 'đã giữ khoá dòng đếm'; end if; end $x$;
+      drop table truoc;`);
     assert.deepEqual((await migrate(db, { directory: pathToFileURL(`${folder}/`) })).applied, ['999_sua.sql']);
+    assert.equal(await staff(), before + 1); // xong thì vẫn báo cho web đọc lại
   } finally {
     await db.query(`delete from ipu_server.migrations where name = '999_sua.sql'`);
     await rm(folder, { recursive: true, force: true });

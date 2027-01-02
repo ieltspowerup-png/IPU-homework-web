@@ -19,6 +19,7 @@ declare
   target text;
   done text;
 begin
+  if current_setting('ipu.migrating', true) = 'on' then return null; end if; -- migrate.mjs tự báo sau khi xong
   if tg_op = 'UPDATE' and to_jsonb(old) = now_row then return null; end if;
   -- Tự lưu nháp mỗi 15 giây không đổi gì trên màn hình người khác.
   if tg_table_name = 'submissions' then
