@@ -1,0 +1,80 @@
+// Đăng nhập bằng email. Mật khẩu giữ dạng bcrypt như Supabase nên tài khoản cũ dùng tiếp được.
+// `db` ở đây là kết nối quản trị; mọi câu lệnh là cố định và có tham số.
+import { createHash, randomBytes } from 'node:crypto';
+
+const HOUR = 60 * 60 * 1000;
+export const SESSION_HOURS = 12;
+export const REMEMBER_HOURS = 30 * 24;
+const MAX_PER_ACCOUNT = 5;
+const MAX_PER_ADDRESS = 30;
+const WINDOW_MS = 15 * 60 * 1000;
+
+const hashToken = token => createHash('sha256').update(token).digest('hex');
+const USER_COLUMNS = 'u.id, u.email, u.raw_user_meta_data, u.raw_app_meta_data';
+const ACTIVE = 'u.deleted_at is null and (u.banned_until is null or u.banned_until < now())';
+const publicUser = row => ({ id: row.id, email: row.email, user_metadata: row.raw_user_meta_data || {}, app_metadata: row.raw_app_meta_data || {} });
+
+export function createAuth(db, { now = () => Date.now() } = {}) {
+  const attempts = new Map(); // khoá → { count, since }. Một máy chủ nên giữ trong bộ nhớ là đủ.
+  const recent = key => {
+    const entry = attempts.get(key);
+    if (entry && now() - entry.since < WINDOW_MS) return entry;
+    attempts.delete(key);
+    return null;
+  };
+  const blocked = (key, limit) => (recent(key)?.count || 0) >= limit;
+  const count = key => {
+    const entry = recent(key) || { count: 0, since: now() };
+    entry.count += 1;
+    attempts.set(key, entry);
+  };
+
+  async function signIn({ email, password, remember = false, address = '' }) {
+    const login = String(email || '').trim().toLowerCase();
+    const accountKey = `a:${login}`, addressKey = `ip:${address}`;
+    if (blocked(accountKey, MAX_PER_ACCOUNT) || blocked(addressKey, MAX_PER_ADDRESS)) return { error: 'too_many' };
+    // Đếm trước khi kiểm để nhiều yêu cầu gửi cùng lúc không lọt qua giới hạn.
+    count(accountKey); count(addressKey);
+    if (!login || !password) return { error: 'invalid' };
+    const { rows } = await db.query(
+      `select ${USER_COLUMNS}, coalesce(u.encrypted_password = crypt($2, u.encrypted_password), false) as ok
+         from auth.users u where lower(u.email) = $1 and ${ACTIVE}`, [login, String(password)]);
+    // Email không tồn tại vẫn tốn thời gian băm, để không đoán được tài khoản nào có thật.
+    if (!rows.length) await db.query(`select crypt($1, gen_salt('bf', 10))`, [String(password)]);
+    if (rows.length !== 1 || !rows[0].ok) return { error: 'invalid' };
+    attempts.delete(accountKey);
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(now() + (remember ? REMEMBER_HOURS : SESSION_HOURS) * HOUR);
+    await db.query('delete from ipu_server.sessions where expires_at < now()');
+    await db.query('insert into ipu_server.sessions (token_hash, user_id, expires_at) values ($1, $2, $3)',
+      [hashToken(token), rows[0].id, expiresAt.toISOString()]);
+    await db.query('update auth.users set last_sign_in_at = now() where id = $1', [rows[0].id]);
+    return { token, expiresAt: expiresAt.toISOString(), user: publicUser(rows[0]) };
+  }
+
+  async function userFor(token) {
+    if (!token) return null;
+    const { rows } = await db.query(
+      `select ${USER_COLUMNS} from ipu_server.sessions s join auth.users u on u.id = s.user_id
+        where s.token_hash = $1 and s.expires_at > now() and ${ACTIVE}`, [hashToken(token)]);
+    return rows.length ? publicUser(rows[0]) : null;
+  }
+
+  async function signOut(token) {
+    if (token) await db.query('delete from ipu_server.sessions where token_hash = $1', [hashToken(token)]);
+  }
+
+  // Đổi mật khẩu của chính mình: giữ phiên đang dùng, huỷ các phiên khác.
+  async function changePassword(token, password) {
+    const user = await userFor(token);
+    if (!user) return { error: 'unauthorized' };
+    const value = String(password || '');
+    // bcrypt chỉ dùng 72 byte đầu.
+    if (value.length < 8 || Buffer.byteLength(value) > 72) return { error: 'weak' };
+    await db.query(`update auth.users set encrypted_password = crypt($2, gen_salt('bf', 10)), updated_at = now() where id = $1`, [user.id, value]);
+    await db.query('delete from ipu_server.sessions where user_id = $1 and token_hash <> $2', [user.id, hashToken(token)]);
+    return { user };
+  }
+
+  return { signIn, userFor, signOut, changePassword };
+}
