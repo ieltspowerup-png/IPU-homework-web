@@ -3,7 +3,6 @@ import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { runChecks } from './checks.js';
 
 const dir = process.env.DATA_DIR || '/app/data';
 const read = path => { try { return readFileSync(path, 'utf8').trim(); } catch { return null; } };
@@ -18,17 +17,8 @@ try {
   disk = { ok: true, boots: boots.slice(-20) };
 } catch (error) { disk = { ok: false, detail: error.message }; }
 
-async function database() {
-  if (!process.env.DATABASE_URL) return 'chưa có biến DATABASE_URL';
-  const { default: pg } = await import('pg');
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL, connectionTimeoutMillis: 8000 });
-  try {
-    await client.connect();
-    return await runChecks(sql => client.query(sql));
-  } catch (error) {
-    return 'lỗi kết nối: ' + (error.code || error.name);
-  } finally { await client.end().catch(() => {}); }
-}
+// Phần database tạm bỏ: gói dùng thử không đủ CPU cho app kèm database tự tạo.
+const database = async () => 'tạm bỏ qua';
 
 const page = `<!doctype html><meta charset="utf-8"><title>Kiểm tra Vibe Host</title>
 <h1>Kiểm tra Vibe Host</h1><p>WebSocket: <b id="ws">đang thử…</b></p><pre id="out">đang thử…</pre>
