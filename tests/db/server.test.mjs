@@ -321,3 +321,25 @@ test('kho tệp: loại tệp, dung lượng, đường dẫn xấu, HTML không
   assert.match(page.headers.get('content-disposition'), /attachment/);
   assert.match(page.headers.get('content-security-policy'), /sandbox/);
 });
+
+test('kho tệp: ảnh giáo án và ảnh đề của lớp', async () => {
+  await db.query(`insert into public.curricula (curriculum_id, name, level_name, session_count) values ('thu-ga', 'Giáo án thử', 'Thử', 1) on conflict do nothing`);
+  await db.query(`insert into public.classes (class_id, name, curriculum_id, teacher_account_id, starts_on, schedule_days) values ('THU-1', 'Lớp thử', 'thu-ga', $1, '2027-01-04', '{1}')`, [TEACHER]);
+  const token = (await login('gv@ipu.test')).body.access_token;
+  const path = 'ipu-curriculum-assets/class-extra/THU-1/anh.png';
+  const put = await store(path, { method: 'POST', token, type: 'image/png', body: 'anh' });
+  assert.equal(put.status, 200, await put.text());
+  assert.equal((await store('ipu-curriculum-assets/class-extra/KHAC/anh.png', { method: 'POST', token, type: 'image/png', body: 'anh' })).status, 403);
+  const signed = await (await json(`sign/${path}`, 'POST', token, { expiresIn: 60 })).json();
+  assert.equal(await (await fetch(`${base}/storage/v1${signed.signedURL}`)).text(), 'anh');
+  assert.equal((await fetch(`${base}/storage/v1/object/public/${path}`)).status, 200);
+});
+
+test('kho tệp: kiểu tệp lạ không mở trong trang', async () => {
+  const token = (await login('gv@ipu.test')).body.access_token;
+  const path = 'ipu-curriculum-assets/class-extra/THU-1/x.xml';
+  await store(path, { method: 'POST', token, type: 'video/x+xml', body: '<a/>' });
+  const got = await fetch(`${base}/storage/v1/object/public/${path}`);
+  assert.match(got.headers.get('content-disposition'), /attachment/);
+  assert.match(got.headers.get('content-security-policy'), /sandbox/);
+});

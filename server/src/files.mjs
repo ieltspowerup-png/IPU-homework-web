@@ -5,6 +5,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { pipeline } from 'node:stream';
 import { asUser } from './db.mjs';
 
 const PREFIX = '/storage/v1/object';
@@ -12,7 +13,10 @@ const DEFAULT_LIMIT = 50 * 1024 * 1024; // như mặc định của Supabase
 const MAX_SIGN_SECONDS = 7 * 24 * 3600;
 const MAX_PATHS = 1000;
 // Chỉ những loại này được mở ngay trong trình duyệt; còn lại (HTML, SVG...) bắt tải về để không chạy được mã.
-const INLINE = /^(image\/(png|jpe?g|gif|webp|avif)|audio\/[\w.+-]+|video\/[\w.+-]+|application\/pdf)$/;
+// Liệt kê đích danh: một kiểu kiểu "video/x+xml" được trình duyệt đọc như XML và chạy được mã.
+const INLINE = /^(image\/(png|jpeg|jpg|gif|webp|avif)|audio\/(webm|ogg|mp4|mpeg|wav)|video\/(mp4|webm|ogg|quicktime)|application\/pdf)$/;
+const NO_SANDBOX = /^(audio\/|video\/|application\/pdf$)/; // trình phát và trình xem PDF không chạy trong sandbox
+const MAX_UPLOADS_PER_USER = 4;
 const BLOB = /^[0-9a-f-]{36}$/;
 
 export class FileError extends Error {
@@ -53,8 +57,20 @@ export function createFiles({ db, authDb, directory, secret, now = () => Date.no
     return size <= limit ? size : fail(413, 'Tệp quá lớn.');
   }
 
+  const uploading = new Map(); // mã người dùng → số tệp đang tải lên
   async function upload(request, userId, bucketId, name) {
     if (!userId) fail(401, 'Vui lòng đăng nhập.');
+    if ((uploading.get(userId) || 0) >= MAX_UPLOADS_PER_USER) fail(429, 'Đang tải quá nhiều tệp cùng lúc.');
+    uploading.set(userId, (uploading.get(userId) || 0) + 1);
+    try {
+      return await store(request, userId, bucketId, name);
+    } finally {
+      if (uploading.get(userId) > 1) uploading.set(userId, uploading.get(userId) - 1);
+      else uploading.delete(userId);
+    }
+  }
+
+  async function store(request, userId, bucketId, name) {
     const bucket = await bucketInfo(bucketId);
     const type = String(request.headers['content-type'] || 'application/octet-stream').split(';')[0].trim().toLowerCase();
     const allowed = bucket.allowed_mime_types;
@@ -134,7 +150,7 @@ export function createFiles({ db, authDb, directory, secret, now = () => Date.no
       'Cache-Control': cache,
       'X-Content-Type-Options': 'nosniff',
       'Accept-Ranges': 'bytes',
-      ...(inline ? {} : { 'Content-Security-Policy': "default-src 'none'; sandbox" }),
+      ...(inline && NO_SANDBOX.test(mimetype) ? {} : { 'Content-Security-Policy': "default-src 'none'; sandbox" }),
     };
     if (download !== null || !inline) {
       const filename = download || name.split('/').pop();
@@ -153,7 +169,8 @@ export function createFiles({ db, authDb, directory, secret, now = () => Date.no
     headers['Content-Length'] = size ? end - start + 1 : 0;
     response.writeHead(status, headers);
     if (request.method === 'HEAD' || !size) return response.end();
-    createReadStream(file, { start, end }).on('error', () => response.destroy()).pipe(response);
+    // pipeline đóng tệp cả khi người xem ngắt giữa chừng (tua, đóng video).
+    pipeline(createReadStream(file, { start, end }), response, () => {});
   }
 
   // Trả false nếu không phải địa chỉ kho tệp. `userOf` trả mã người dùng (null nếu không gửi phiên).
@@ -177,7 +194,13 @@ export function createFiles({ db, authDb, directory, secret, now = () => Date.no
       const name = objectName(rest);
       checkToken(bucket, name, url.searchParams.get('token'));
       await send(request, response, (await bucketInfo(bucket)).id, name, { download, cache: 'private, max-age=3600' });
-    } else if (mode === 'sign' && request.method === 'POST' && !rest) {
+    } else if (mode === 'sign' && request.method === 'POST' && rest) {
+      // Dạng một tệp của supabase-js (createSignedUrl).
+      const userId = await userOf();
+      const [item] = await signUrls(userId, bucket, [rest], (await readJson()).expiresIn);
+      if (!item.signedURL) notFound();
+      json(200, { signedURL: item.signedURL });
+    } else if (mode === 'sign' && request.method === 'POST') {
       const userId = await userOf();
       const { paths, expiresIn } = await readJson();
       json(200, await signUrls(userId, bucket, paths, expiresIn));
