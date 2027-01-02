@@ -15,8 +15,9 @@ KHOA: (trống)
 - Tiếp theo: T4 (kho tệp).
 
 ## Cần nhớ
-- Mới test trên PGlite, CHƯA chạy trên PostgreSQL thật. Cần thử `server/src/index.mjs` trên PostgreSQL 16 trước khi tin
-  (role `ipu_owner`, đăng nhập bằng `authenticator`/`ipu_auth`, khoá advisory).
+- 2027-01-02: đã chạy trên PostgreSQL 16 thật (app thử Vibe Host): dựng database, đăng nhập, đọc ghi, hàm, phân quyền đều đạt.
+  App thử dựng từ nhánh `thu/vibehost-check` (chép `server/` + migration vào `tools/vibehost-check/`, chạy `selftest.mjs`,
+  kết quả trong nhật ký chạy, dòng `[TUKIEM]`). Muốn thử lại phải chép lại mã mới; deploy cần Thầy đồng ý.
 - T5 cần quyền kiểu `service_role` cho các chức năng máy chủ: `authenticator` hiện không được cấp role đó.
 - T7: gateway mới đọc một lần (server trả hết, có `limit`/`offset`), ném lỗi khi điều kiện là `undefined`.
 - `bootstrap.sql` cần `DATABASE_URL` là superuser (Vibe Host: đúng; VPS tự cài: đúng; database thuê ngoài có thể không).
