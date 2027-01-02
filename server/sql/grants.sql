@@ -15,3 +15,21 @@ grant select (student_id, full_name, phone, account_id), update (account_id) on 
 -- Kho tệp: tra cấu hình bucket và nơi lưu nội dung khi phục vụ link công khai hoặc link đã ký.
 grant usage on schema storage to ipu_auth;
 grant select on storage.buckets, storage.objects to ipu_auth;
+
+-- Khách chưa đăng nhập không được chạy hàm ghi dữ liệu quyền cao: vài hàm chỉ kiểm quyền khi có người dùng
+-- (ví dụ delete_student_permanently), mà hàm mới mặc định ai cũng gọi được. Chạy sau migration, lặp lại được.
+do $$
+declare
+  target regprocedure;
+begin
+  for target in
+    select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosecdef and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
+  loop
+    if has_function_privilege('authenticated', target, 'execute') then
+      execute format('grant execute on function %s to authenticated', target);
+    end if;
+    execute format('revoke execute on function %s from public, anon', target);
+  end loop;
+end;
+$$;

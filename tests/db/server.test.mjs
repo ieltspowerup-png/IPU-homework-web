@@ -592,3 +592,20 @@ test('mọi bảng public đều có trigger báo thay đổi; khởi động l�
   const without = ['student_login_attempts', 'teacher_feedback_drafts', 'teacher_feedback_templates'];
   assert.deepEqual(rows.filter(row => row.n !== (without.includes(row.t) ? 0 : 1)), []);
 });
+
+test('khách chưa đăng nhập không gọi được hàm nào, kể cả xoá học viên', async () => {
+  await addStudent('HV-XOA', null);
+  for (const [name, args] of [['delete_student_permanently', { p_student_id: 'HV-XOA' }], ['provision_unlinked_student_logins', {}], ['sync_class_progress', {}], ['is_staff', {}]]) {
+    const reply = await data(null, { op: 'rpc', fn: name, args });
+    assert.equal(reply.status, 401, `${name}: ${JSON.stringify(reply.body)}`);
+  }
+  // Kể cả khi có đường khác chạy SQL dưới quyền khách, database cũng từ chối.
+  const open = (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosecdef and p.provolatile = 'v' and p.prorettype <> 'trigger'::regtype
+      and has_function_privilege('anon', p.oid, 'execute') order by 1`)).rows;
+  assert.deepEqual(open.map(row => row.proname), []);
+  await assert.rejects(asUser(db, null, tx => tx.query(`select public.delete_student_permanently('HV-XOA')`)), /permission denied for function/);
+  assert.equal((await db.query(`select 1 from public.students where student_id = 'HV-XOA'`)).rows.length, 1);
+  // Người có quyền vẫn xoá được.
+  assert.equal((await data(await advisor(), { op: 'rpc', fn: 'delete_student_permanently', args: { p_student_id: 'HV-XOA' } })).status, 200);
+});

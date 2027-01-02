@@ -80,6 +80,8 @@ export function createApp({ db, authDb, filesDir, filesSecret, trustProxy = fals
     'POST /api/data': async request => {
       const userId = await userOf(request);
       const body = await readJson(request, userId ? MAX_DATA_BODY : MAX_BODY);
+      // Web chỉ gọi hàm sau khi đăng nhập; vài hàm cũ bỏ qua kiểm quyền khi không có người dùng.
+      if (!userId && body.op === 'rpc') throw new RequestError(401, MESSAGES.unauthorized[1]);
       return [200, { data: await asUser(db, userId, tx => runData(tx, body)) }];
     },
     'POST /api/auth/password': async request => {
