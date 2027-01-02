@@ -2,6 +2,7 @@
 import { createAuth } from './auth.mjs';
 import { createData, DataError } from './data.mjs';
 import { asUser } from './db.mjs';
+import { createFiles, FileError } from './files.mjs';
 
 const MAX_BODY = 64 * 1024;
 const MAX_DATA_BODY = 10 * 1024 * 1024; // bài giảng dài, nhiều dòng; chỉ người đã đăng nhập
@@ -37,9 +38,17 @@ const bearer = request => /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(request.headers.a
 // trustProxy: chỉ bật khi máy chủ nằm sau một reverse proxy (Vibe Host, Dokploy, nginx).
 // Lấy địa chỉ CUỐI của X-Forwarded-For, là phần do proxy ghi; phần đầu do người gửi tự đặt được.
 // db: kết nối authenticator (dữ liệu người dùng). authDb: kết nối ipu_auth (đăng nhập).
-export function createApp({ db, authDb, trustProxy = false, logger = console }) {
+export function createApp({ db, authDb, filesDir, filesSecret, trustProxy = false, logger = console }) {
   const auth = createAuth(authDb);
   const runData = createData();
+  const files = filesDir ? createFiles({ db, authDb, directory: filesDir, secret: filesSecret }) : null;
+  // Không gửi phiên thì là khách; gửi phiên sai hoặc hết hạn thì từ chối.
+  const userOf = async request => {
+    if (!request.headers.authorization) return null;
+    const user = await auth.userFor(bearer(request));
+    if (!user) throw new RequestError(401, MESSAGES.unauthorized[1]);
+    return user.id;
+  };
   const addressOf = request => {
     const forwarded = trustProxy ? String(request.headers['x-forwarded-for'] || '').split(',').pop().trim() : '';
     return forwarded || request.socket.remoteAddress || '';
@@ -60,12 +69,7 @@ export function createApp({ db, authDb, trustProxy = false, logger = console }) 
     'POST /api/auth/logout': async request => { await auth.signOut(bearer(request)); return [200, { ok: true }]; },
     // Một cửa cho đọc, ghi và gọi hàm. Không có mã phiên thì là khách (anon); mã sai thì từ chối.
     'POST /api/data': async request => {
-      let userId = null;
-      if (request.headers.authorization) {
-        const user = await auth.userFor(bearer(request));
-        if (!user) return failure('unauthorized');
-        userId = user.id;
-      }
+      const userId = await userOf(request);
       const body = await readJson(request, userId ? MAX_DATA_BODY : MAX_BODY);
       return [200, { data: await asUser(db, userId, tx => runData(tx, body)) }];
     },
@@ -83,7 +87,13 @@ export function createApp({ db, authDb, trustProxy = false, logger = console }) 
   return async function handle(request, response) {
     let status = 500, body;
     try {
+      const url = new URL(request.url || '/', 'http://localhost');
       const path = String(request.url || '').split('?')[0];
+      // Dùng đường dẫn thô cho kho tệp: URL() tự gộp ".." trước khi kịp kiểm.
+      if (files && path.startsWith('/storage/')) {
+        const raw = { pathname: path, searchParams: url.searchParams };
+        if (await files(request, response, { url: raw, userOf: () => userOf(request), readJson: () => readJson(request) })) return;
+      }
       const route = routes[`${request.method} ${path}`];
       [status, body] = route ? await route(request) : [404, { error: { message: 'Không tìm thấy.' } }];
     } catch (error) {
@@ -94,7 +104,8 @@ export function createApp({ db, authDb, trustProxy = false, logger = console }) 
         response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return response.end(JSON.stringify({ error: { message: error.message, code: error.code } }));
       }
-      status = error instanceof RequestError ? error.status : 500;
+      status = error instanceof RequestError || error instanceof FileError ? error.status : 500;
+      if (response.headersSent) return response.destroy();
       // Không ghi thân yêu cầu hay header: có thể chứa mật khẩu, mã phiên.
       if (status === 500) logger.error('[IPU]', request.method, error.code || error.name, error.message);
       body = { error: { message: status === 500 ? 'Máy chủ gặp lỗi. Vui lòng thử lại.' : error.message } };

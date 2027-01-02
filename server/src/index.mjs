@@ -1,6 +1,7 @@
-// Khởi động: cập nhật database rồi mở cổng. Cấu hình: DATABASE_URL, PORT, TRUST_PROXY=1 khi sau reverse proxy.
+// Khởi động: cập nhật database rồi mở cổng. Cấu hình: DATABASE_URL, PORT, FILES_DIR (thư mục lưu bền), TRUST_PROXY=1 khi sau reverse proxy.
 // DATABASE_URL (quản trị) chỉ dùng để dựng database rồi đóng. Lúc chạy dùng hai tài khoản ít quyền.
 import { createHmac } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import pg from 'pg';
 import { createApp } from './app.mjs';
@@ -34,6 +35,8 @@ function poolFor(role) {
   return pgDatabase(pool);
 }
 
+const filesDir = process.env.FILES_DIR || '/app/store/files';
+await mkdir(filesDir, { recursive: true });
 const port = Number(process.env.PORT) || 3000;
-const app = createApp({ db: poolFor('authenticator'), authDb: poolFor('ipu_auth'), trustProxy: process.env.TRUST_PROXY === '1' });
+const app = createApp({ db: poolFor('authenticator'), authDb: poolFor('ipu_auth'), filesDir, filesSecret: passwordFor('files'), trustProxy: process.env.TRUST_PROXY === '1' });
 createServer(app).listen(port, () => console.log(`[IPU] máy chủ nghe cổng ${port}`));

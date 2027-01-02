@@ -1,6 +1,8 @@
 // Máy chủ riêng, chạy trên PGlite.
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import http, { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { after, before, test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
@@ -16,7 +18,7 @@ const BANNED = '00000000-0000-4000-8000-00000000a002';
 const PASSWORD = 'mat-khau-thu-123';
 const STAFF = '00000000-0000-4000-8000-00000000a003';
 const EMPTY = '00000000-0000-4000-8000-00000000a004';
-let db, server, base, first;
+let db, server, base, first, filesDir;
 
 before(async () => {
   db = await PGlite.create({ extensions: { pgcrypto } });
@@ -38,11 +40,12 @@ before(async () => {
     reset role;`);
   // Chạy phần đăng nhập đúng bằng quyền của ipu_auth, để thiếu quyền nào là test báo.
   const authDb = { query: (sql, params) => db.transaction(async tx => { await tx.exec('set local role ipu_auth'); return tx.query(sql, params); }) };
-  server = createServer(createApp({ db, authDb, logger: { error: (...a) => console.error(...a) } }));
+  filesDir = await mkdtemp(`${tmpdir()}/ipu-files-`);
+  server = createServer(createApp({ db, authDb, filesDir, filesSecret: 'bi-mat-thu', logger: { error: (...a) => console.error(...a) } }));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(async () => { server?.close(); await db?.close(); });
+after(async () => { server?.close(); await db?.close(); await rm(filesDir, { recursive: true, force: true }); });
 
 async function call(method, path, { body, token, type = 'application/json' } = {}) {
   const response = await fetch(base + path, {
@@ -157,9 +160,8 @@ test('đăng nhập đúng nhiều lần từ một mạng không bị chặn', 
 });
 
 test('migration hỏng giữa chừng không để lại gì', async () => {
-  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { writeFile } = await import('node:fs/promises');
   const { pathToFileURL } = await import('node:url');
-  const { tmpdir } = await import('node:os');
   const folder = await mkdtemp(`${tmpdir()}/ipu-mig-`);
   try {
     await writeFile(`${folder}/999_hong.sql`, 'create table public.do_dang (id int); select 1/0;');
@@ -248,4 +250,74 @@ test('lỗi của máy chủ không lộ chi tiết ra ngoài', async () => {
     assert.doesNotMatch(await response.text(), /authenticator/);
     assert.equal(logged.length, 1);
   } finally { other.close(); }
+});
+
+const store = (path, { method = 'GET', token, body, type, headers = {} } = {}) => fetch(`${base}/storage/v1/object/${path}`, {
+  method, body,
+  headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(type ? { 'Content-Type': type } : {}), ...headers },
+});
+const json = (path, method, token, value) => store(path, { method, token, type: 'application/json', body: JSON.stringify(value) });
+
+test('kho tệp: tải lên, đọc, link ký, xoá theo quyền', async () => {
+  const token = (await login('gv@ipu.test')).body.access_token;
+  const other = (await login('nhan-su@ipu.test', 'dat-lai-789')).body.access_token;
+  const path = `ipu-teacher-documents/${TEACHER}/b%C3%A0i%201.pdf`;
+  const name = `${TEACHER}/bài 1.pdf`;
+  const put = (extra = {}) => store(path, { method: 'POST', token, type: 'application/pdf', body: 'noi-dung-1', ...extra });
+  assert.equal((await put()).status, 200);
+  assert.equal((await put()).status, 409);
+  assert.equal((await put({ token: other })).status, 403);
+  assert.equal((await put({ token: undefined })).status, 401);
+  assert.equal((await readdir(`${filesDir}/ipu-teacher-documents`)).length, 1);
+  // Bảng teacher_documents quyết định ai đọc được.
+  const folder = (await db.query(`insert into public.teacher_document_folders (teacher_account_id, name) values ($1, 'kho') returning id`, [TEACHER])).rows[0].id;
+  const record = (title, storagePath) => db.query(`insert into public.teacher_documents (folder_id, name, source_kind, storage_path) values ($1, $2, 'uploaded_file', $3)`, [folder, title, storagePath]);
+  await record('bài 1.pdf', name);
+  // Ghi đè cần quyền đọc, thêm và sửa, như Supabase.
+  assert.equal((await put({ headers: { 'x-upsert': 'true' }, body: 'noi-dung-22' })).status, 200);
+  assert.equal((await readdir(`${filesDir}/ipu-teacher-documents`)).length, 1);
+  assert.equal(await (await store(path, { token })).text(), 'noi-dung-22');
+  assert.equal((await store(path, { token: other })).status, 404);
+  assert.equal((await store(path)).status, 401);
+  assert.equal((await store(`public/${path}`)).status, 404);
+
+  const signed = await (await json('sign/ipu-teacher-documents', 'POST', token, { paths: [name, 'khong/co'], expiresIn: 60 })).json();
+  assert.equal(signed[1].signedURL, null);
+  const link = `${base}/storage/v1${signed[0].signedURL}`;
+  const got = await fetch(link);
+  assert.equal(await got.text(), 'noi-dung-22');
+  assert.equal(got.headers.get('content-disposition'), null);
+  assert.equal((await fetch(link, { headers: { Range: 'bytes=0-3' } })).status, 206);
+  assert.match((await fetch(`${link}&download=a.pdf`)).headers.get('content-disposition'), /attachment/);
+  assert.equal((await fetch(link.replace(/.$/, c => (c === 'A' ? 'B' : 'A')))).status, 400);
+  assert.equal((await fetch(link.replace('b%C3%A0i%201', 'khac'))).status, 400);
+  const denied = await (await json('sign/ipu-teacher-documents', 'POST', other, { paths: [name], expiresIn: 60 })).json();
+  assert.equal(denied[0].signedURL, null);
+
+  assert.deepEqual(await (await json('ipu-teacher-documents', 'DELETE', other, { prefixes: [name] })).json(), []);
+  assert.equal((await (await json('ipu-teacher-documents', 'DELETE', token, { prefixes: [name] })).json()).length, 1);
+  assert.equal((await fetch(link)).status, 404);
+  assert.deepEqual(await readdir(`${filesDir}/ipu-teacher-documents`), []);
+});
+
+test('kho tệp: loại tệp, dung lượng, đường dẫn xấu, HTML không chạy trong trang', async () => {
+  const token = (await login('gv@ipu.test')).body.access_token;
+  assert.equal((await store(`ipu-speaking-feedback/${TEACHER}/a.txt`, { method: 'POST', token, type: 'text/html', body: 'x' })).status, 415);
+  await db.exec(`update storage.buckets set file_size_limit = 5 where id = 'ipu-student-extra'`);
+  assert.equal((await store('ipu-student-extra/a/b/c.png', { method: 'POST', token, type: 'image/png', body: 'qua-lon-roi' })).status, 413);
+  for (const bad of ['a/%2E%2E/b', 'a//b', 'a/%5C/b', '%ZZ']) {
+    const response = await new Promise((done, reject) => {
+      const { request } = http;
+      // Đưa đường dẫn nguyên văn, vì phân tích URL sẽ tự gộp "..".
+      request({ host: '127.0.0.1', port: server.address().port, path: `/storage/v1/object/ipu-teacher-documents/${bad}`, method: 'POST', headers: { Authorization: `Bearer ${token}` } }, done).on('error', reject).end('x');
+    });
+    assert.equal(response.statusCode, 400, bad);
+  }
+  assert.equal((await store('khong-co/a', { method: 'POST', token, body: 'x' })).status, 404);
+  assert.equal((await store(`ipu-teacher-documents/${TEACHER}/x.html`, { method: 'POST', token, type: 'text/html', body: '<script>1</script>' })).status, 200);
+  const folder = (await db.query(`insert into public.teacher_document_folders (teacher_account_id, name) values ($1, 'kho-2') returning id`, [TEACHER])).rows[0].id;
+  await db.query(`insert into public.teacher_documents (folder_id, name, source_kind, storage_path) values ($1, 'x.html', 'uploaded_file', $2)`, [folder, `${TEACHER}/x.html`]);
+  const page = await store(`ipu-teacher-documents/${TEACHER}/x.html`, { token });
+  assert.match(page.headers.get('content-disposition'), /attachment/);
+  assert.match(page.headers.get('content-security-policy'), /sandbox/);
 });

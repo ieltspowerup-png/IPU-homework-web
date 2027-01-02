@@ -55,3 +55,5 @@ query theo chức năng thay vì nhớ tên file kỹ thuật.
 `IPU 01` → `IPU 02` → `IPU 03` → `IPU 04` → `IPU 05` → `IPU 06` → `IPU 07` → `IPU 08` → `IPU 09` → `IPU 10` → `IPU 11` → `IPU 12` → `IPU 13` → `IPU 14` → `IPU 15` → `IPU 16` → `IPU 17` → `IPU 39` → `IPU 40`.
 
 `IPU T` không thuộc luồng production; chỉ hỗ trợ tài khoản kiểm thử.
+
+- `IPU 61` (`20270102_061_fix_teacher_document_file_read.sql`): sửa luật đọc tệp tài liệu của GV. Chưa chạy trên Supabase.
