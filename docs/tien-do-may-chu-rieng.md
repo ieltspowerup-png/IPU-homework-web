@@ -24,6 +24,7 @@ KHOA: (trống)
 
 ## Cần nhớ
 - 2027-01-02 Thầy chốt: BỎ HẲN "Tài liệu của tôi" của GV, kể cả folder chia sẻ cho lớp (HV cũng không còn thấy). Không viết thêm gì cho nó.
+- 2027-01-02: đã gỡ trên web thật (PR #32 đã merge). Nhập `origin/main` vào nhánh này trước khi làm T7.
   Không tự xoá bảng hay tệp đã có; muốn xoá dữ liệu phải hỏi Thầy. T9 hỏi Thầy có chuyển tệp cũ sang không.
 - 2027-01-02: đã chạy trên PostgreSQL 16 thật (app thử Vibe Host): dựng database, đăng nhập, đọc ghi, hàm, phân quyền đều đạt.
   App thử dựng từ nhánh `thu/vibehost-check` (chép `server/` + migration vào `tools/vibehost-check/`, chạy `selftest.mjs`,
@@ -43,4 +44,3 @@ KHOA: (trống)
   (đã thử trên database giả dựng từ migration), rồi chức năng `ipu-student-login` không kiểm tài khoản đó là của ai
   (đọc mã, chưa thử trên web thật). Ghép lại: Tư vấn viên có thể đặt lại mật khẩu và chiếm tài khoản Tổng tài.
   Cần Thầy đồng ý sửa (nhánh riêng, rồi Thầy deploy Edge Function). Máy chủ mới đã chặn.
-- Thời điểm gỡ "Tài liệu của tôi" khỏi web: chỉ ở bản mới (T7) hay gỡ trên web đang chạy luôn. Chưa trả lời thì chưa sửa giao diện.
