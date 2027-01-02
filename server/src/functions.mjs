@@ -24,7 +24,7 @@ const checkPassword = (password, message) => {
   if (password.length < 6 || Buffer.byteLength(password) > 72) refuse(400, message);
 };
 
-async function createUser(tx, { email, password, metadata = {} }) {
+export async function createUser(tx, { email, password, metadata = {} }) {
   const id = randomUUID();
   await tx.query(
     `insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)

@@ -1,0 +1,54 @@
+# Chạy trên một VPS: database + web. Cấu hình đọc từ server/.env (chép từ server/env.example).
+# Lệnh: cd server && docker compose up -d --build        (thêm --profile https để có HTTPS tự động)
+name: ipu
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Đặt POSTGRES_PASSWORD trong server/.env}
+      POSTGRES_DB: ipu
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h: chỉ tính là sẵn sàng khi database đã mở cổng thật, không phải lúc đang khởi tạo.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "ipu"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/ipu
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+    volumes:
+      - appstore:/app/store
+    ports:
+      # Mặc định chỉ máy VPS tự truy cập được; người ngoài đi qua reverse proxy (HTTPS).
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+
+  # HTTPS tự động cho tên miền đặt ở DOMAIN. Cần mở cổng 80 và 443.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to app:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddydata:/data
+
+volumes:
+  dbdata:
+  appstore:
+  caddydata:
