@@ -231,9 +231,11 @@ test('Supabase calls and results match the recorded behaviour', async t => {
   assert.deepEqual(different, []);
 });
 
-test('only data-gateway.js talks to the Supabase library', async () => {
-  for (const name of (await readdir(SRC)).filter(file => file.endsWith('.js') && file !== 'data-gateway.js')) {
+test('only the gateways talk to the backend', async () => {
+  for (const name of (await readdir(SRC)).filter(file => file.endsWith('.js') && !['data-gateway.js', 'ipu-gateway.js'].includes(file))) {
     const text = await readFile(join(SRC, name), 'utf8');
     assert.doesNotMatch(text, /\bclient\s*\.\s*(from|rpc|storage|channel|removeChannel|auth|functions)\b|supabase-js|\/functions\/v1\//, name);
   }
+  // Bản máy chủ riêng không được kéo theo thư viện Supabase.
+  assert.doesNotMatch(await readFile(join(SRC, 'ipu-gateway.js'), 'utf8'), /supabase-js|esm\.sh|createSupabaseAuthClient/);
 });

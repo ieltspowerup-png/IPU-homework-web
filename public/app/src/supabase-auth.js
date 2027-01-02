@@ -7,10 +7,10 @@
  * until the real account rollout is switched on.
  */
 
-import { createDataGateway, createSupabaseAuthClient } from './data-gateway.js?v=1';
+import { createDataGateway, createSupabaseAuthClient } from './data-gateway.js?v=2';
 
 // Giữ các tên cũ cho nơi đang import từ file này (test).
-export { SERVER_ROW_CAP, selectAllPages, readRowsIncrementally, createSignedUrlMap, createSupabaseAuthClient } from './data-gateway.js?v=1';
+export { SERVER_ROW_CAP, selectAllPages, readRowsIncrementally, createSignedUrlMap, createSupabaseAuthClient } from './data-gateway.js?v=2';
 
 const STUDENT_LOGIN_DOMAIN = 'login.ipu.vn';
 
@@ -172,7 +172,10 @@ export async function createIpuAuthBridge() {
       }
       return { enabled: false };
     }
-    const db = createDataGateway(await createSupabaseAuthClient(config), config);
+    // "backend": "ipu" là máy chủ riêng (server/): không tải thư viện Supabase.
+    const db = config.backend === 'ipu'
+      ? (await import('./ipu-gateway.js?v=1')).createIpuGateway(config)
+      : createDataGateway(await createSupabaseAuthClient(config), config);
     const signedStorageUrlCache = new Map();
     // Raw rows of the two large task tables, kept per signed-in account so a
     // later automatic refresh only downloads tasks that actually changed.
@@ -232,6 +235,8 @@ export async function createIpuAuthBridge() {
         // collection is safer than letting that optional view break the app.
         return error ? [] : (data || []);
       };
+      // Máy chủ riêng: lấy số phiên bản trước khi đọc, chỉ ghi nhớ khi đọc xong (gọi commitChanges ở cuối).
+      const commitChanges = await db.syncChanges?.();
       // Curriculum rows are required to render the Academic workspace. Do not
       // turn a network, paused-project, or permission error into an apparently
       // successful empty curriculum snapshot; that used to fail later as a
@@ -382,6 +387,7 @@ export async function createIpuAuthBridge() {
         front_signed_url: signedUrlsByBucket['ipu-certificate-templates'].get(template.front_storage_path) || null,
         back_signed_url: signedUrlsByBucket['ipu-certificate-templates'].get(template.back_storage_path) || null,
       }));
+      commitChanges?.();
       return { curricula, revisions, sessions, curriculumTasks:signedCurriculumTasks, classes, enrollments, students, classTasks:signedClassTasks, submissions:signedSubmissions, versions:signedInlineVersions, feedback:signedFeedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, certificates:signedCertificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackDrafts, externalSubmissionReviews, classTaskProgressOverrides };
     };
     // Cache the learner's student id per signed-in user: autosave runs every
@@ -456,6 +462,7 @@ export async function createIpuAuthBridge() {
     };
     return {
       enabled: true,
+      ...(db.versionedChanges ? { versionedChanges: true } : {}),
       async signIn(identifier, password) {
         const { data, error } = await signInIpu(db, identifier, password);
         if (error || !data?.user) throw new Error(loginErrorMessage(error));

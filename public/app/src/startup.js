@@ -89,7 +89,7 @@ try {
   const [prototypeModule, certificateModule, authModule] = await Promise.all([
     import('./prototype.js?v=239'),
     import('./certificate.js?v=11'),
-    import('./supabase-auth.js?v=33'),
+    import('./supabase-auth.js?v=34'),
   ]);
   const { createPrototype } = prototypeModule;
   const { drawCertificate, downloadCertificate } = certificateModule;
@@ -174,13 +174,14 @@ try {
     // Slow fallback so an idle open tab still catches up if this project's
     // Postgres publication is not emitting Realtime events.  It runs only in
     // visible tabs; returning to a hidden tab also refreshes (see below).
-    const livePoll = window.setInterval(() => {
+    // Máy chủ riêng hỏi số phiên bản thay cho hai lối dự phòng này (tải lại toàn bộ, tốn băng thông).
+    const livePoll = authBridge.versionedChanges ? null : window.setInterval(() => {
       if (!document.hidden && window.ipuShouldRenderRealtime?.()) refreshFromPoll();
     }, POLL_INTERVAL_MS);
     const refreshWhenVisible = () => {
       if (!document.hidden && window.ipuShouldRenderRealtime?.()) refreshFromPoll();
     };
-    document.addEventListener('visibilitychange', refreshWhenVisible);
+    if (!authBridge.versionedChanges) document.addEventListener('visibilitychange', refreshWhenVisible);
     window.addEventListener('pagehide', () => {
       window.clearInterval(livePoll);
       window.clearTimeout(refreshTimer);

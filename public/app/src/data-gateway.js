@@ -8,6 +8,7 @@
  *   auth                          đăng nhập và phiên
  *   callFunction                  Edge Function
  * Muốn chuyển khỏi Supabase: viết lại file này, giữ nguyên tên cửa và dạng trả về { data, error }.
+ * Bản cho máy chủ riêng (cùng tên cửa) nằm ở ipu-gateway.js.
  * Các cửa đọc/ghi chỉ dựng câu lệnh, không tự xử lý lỗi: thông báo lỗi là việc của nơi gọi.
  */
 
@@ -41,9 +42,9 @@ export async function selectAllPages(client, table, columns = '*', { pageSize = 
 // long instruction HTML. Rows that disappeared from the index (deleted, or no
 // longer visible under RLS) are dropped from the cache. The returned rows are
 // complete `select('*')` rows, exactly the shape the full read returned.
-export async function readRowsIncrementally(client, table, cache, { fetchBatchSize = 50, filter = query => query } = {}) {
+export async function readRowsIncrementally(client, table, cache, { fetchBatchSize = 50, pageSize, filter = query => query } = {}) {
   const readAll = async () => {
-    const { data, error } = await selectAllPages(client, table, '*', { filter });
+    const { data, error } = await selectAllPages(client, table, '*', { pageSize, filter });
     if (error) throw new Error(error.message || `Không tải được ${table}`);
     return data || [];
   };
@@ -55,7 +56,7 @@ export async function readRowsIncrementally(client, table, cache, { fetchBatchSi
   // Without a usable cache (first load, or rows without id/updated_at) fall
   // back to the original full read.
   if (!cache.size) return remember(await readAll());
-  const { data: index, error: indexError } = await selectAllPages(client, table, 'id,updated_at', { filter });
+  const { data: index, error: indexError } = await selectAllPages(client, table, 'id,updated_at', { pageSize, filter });
   if (indexError || !Array.isArray(index) || index.some(item => item?.id == null || item.updated_at == null)) {
     return remember(await readAll());
   }
@@ -118,14 +119,10 @@ export async function createSignedUrlMap(storage, bucket, paths, expiresIn = 360
   return signedUrls;
 }
 
-export async function createSupabaseAuthClient(config) {
-  if (!config?.url || !config?.publishableKey) {
-    throw new Error('IPU authentication has not been enabled for this environment.');
-  }
-  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-  // Keep normal sign-ins scoped to this browser tab. Only store a refreshable
-  // Supabase session persistently when the user explicitly chooses Remember me.
-  const authStorage = {
+// Keep normal sign-ins scoped to this browser tab. Only store a refreshable
+// session persistently when the user explicitly chooses Remember me.
+export function createAuthStorage() {
+  return {
     async getItem(key) {
       const preference = window.localStorage.getItem('ipu-remember-login');
       if (preference === 'true') return window.localStorage.getItem(key);
@@ -153,8 +150,15 @@ export async function createSupabaseAuthClient(config) {
       window.sessionStorage.removeItem(key);
     },
   };
+}
+
+export async function createSupabaseAuthClient(config) {
+  if (!config?.url || !config?.publishableKey) {
+    throw new Error('IPU authentication has not been enabled for this environment.');
+  }
+  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
   return createClient(config.url, config.publishableKey, {
-    auth: { persistSession: true, storage: authStorage, autoRefreshToken: true, detectSessionInUrl: true },
+    auth: { persistSession: true, storage: createAuthStorage(), autoRefreshToken: true, detectSessionInUrl: true },
   });
 }
 
