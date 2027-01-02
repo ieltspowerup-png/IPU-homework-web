@@ -2,8 +2,7 @@
 
 Một chương trình (web + máy chủ) và một database PostgreSQL 16. Web, API và tệp dùng chung một địa chỉ.
 
-> **Chưa dùng cho dữ liệu thật.** Phần giao diện nói chuyện với máy chủ này (việc T7) phải được gộp vào trước,
-> việc chuyển dữ liệu (T9) và chạy thử 4 vai trò (T10) phải xong.
+> **Chưa dùng cho dữ liệu thật.** Bản thử đã chạy trên Vibe Host; còn phải thử đủ các vai trò, thử sao lưu và khôi phục.
 
 ## Cần giữ hai thứ
 
@@ -16,7 +15,7 @@ Mất một trong hai là mất dữ liệu. Sao lưu phải gồm **cả hai**.
 
 ## Cách 1: Vibe Host
 
-Chưa chạy thử trọn vẹn bản này trên Vibe Host. Các bước:
+Bản thử đã mở được trên Vibe Host, chưa thử đăng nhập và tải tệp ở đó. Các bước:
 
 1. Tạo database PostgreSQL 16.
 2. Tạo website từ kho GitHub, dùng file `Dockerfile` ở thư mục gốc.

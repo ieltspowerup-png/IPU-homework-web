@@ -44,6 +44,9 @@ KHOA: (trống)
 - Khách chưa đăng nhập không gọi được hàm nào; phiên đang dùng tự gia hạn.
 
 ## Cần nhớ
+- 2027-01-02: đã sửa nút hai mũi tên và đầu trang học viên bị cắt; cập nhật CLAUDE.md theo máy chủ riêng; thêm
+  `.github/workflows/may-chu.yml` (CHƯA chạy lần nào, cần push; có dựng image và thử sao lưu/khôi phục thật).
+  Bản thử trên Vibe Host chưa có các sửa này.
 - 2027-01-02 T10: ĐÃ đưa bản thử lên https://ipu-kiem-tra.n5.tinhgon.xyz (app "IPU kiem tra", mã ce74556, đặt trong
   `tools/vibehost-check/` của nhánh `thu/vibehost-check`). Trang mở được, khách bị chặn. Chưa có tài khoản: chờ Thầy đặt
   `ADMIN_EMAIL`, `ADMIN_PASSWORD` rồi deploy lại; sau đó thử 4 vai trò và tải tệp + deploy lại xem tệp còn không.
@@ -71,7 +74,6 @@ KHOA: (trống)
 - T8/T10: chưa giới hạn tổng dung lượng mỗi người; theo dõi đĩa.
 - T9: chép tệp vào `FILES_DIR/<bucket>/<uuid>` và ghi `metadata.blob`; tệp mồ côi khi xoá học viên cần dọn.
 - T9: đếm số mật khẩu không bắt đầu bằng `$2a$` trước khi chuyển.
-- CI (`.github/workflows/pages.yml`) chưa chạy `server.test.mjs`, `deploy`, `gateway`, `transfer`.
 - Khi có nhiều người dùng: mọi thay đổi làm các tab nhân sự tải lại toàn bộ; đo băng thông, cân nhắc chia số theo lớp.
 - CLAUDE.md chưa ghi về `ipu-gateway.js` (file này cũng giữ một `?v=` của `data-gateway.js`).
 
