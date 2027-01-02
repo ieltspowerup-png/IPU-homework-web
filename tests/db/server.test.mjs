@@ -506,3 +506,89 @@ test('kiểm tra link Google Docs', async () => {
   google = async () => { throw new Error('mất mạng'); };
   assert.deepEqual((await check({ url })).body, { status: 'unknown' });
 });
+
+test('báo thay đổi: số phiên bản riêng theo người xem, không lộ dữ liệu', async () => {
+  const [gv, a, b, none] = ['c001', 'c002', 'c003', 'c004'].map(end => `00000000-0000-4000-8000-00000000${end}`);
+  for (const [id, email] of [[gv, 'doi-gv@ipu.test'], [a, 'doi-a@ipu.test'], [b, 'doi-b@ipu.test'], [none, 'doi-khong@ipu.test']]) {
+    await db.query(`insert into auth.users (id, email, encrypted_password) values ($1, $2, crypt($3, gen_salt('bf', 6)))`, [id, email, PASSWORD]);
+    await db.query('insert into public.accounts (id, email, display_name) values ($1, $2, $2) on conflict (id) do nothing', [id, email]);
+  }
+  await db.query(`insert into public.account_roles (account_id, role) values ($1, 'teacher'), ($2, 'student'), ($3, 'student')`, [gv, a, b]);
+  await db.query(`insert into public.students (student_id, account_id, full_name) values ('HV-DOI-A', $1, 'A'), ('HV-DOI-B', $2, 'B')`, [a, b]);
+  await db.query(`insert into public.curricula (curriculum_id, name, level_name, session_count) values ('GA-DOI', 'Giáo án', 'L', 10)`);
+  await db.query(`insert into public.classes (class_id, name, teacher_account_id, curriculum_id, starts_on, schedule_days) values ('K-DOI', 'Lớp', $1, 'GA-DOI', '2026-12-07', '{1,3,5}')`, [gv]);
+  const task = (await db.query(`insert into public.class_tasks (class_id, task_code, session_number, source, title, task_kind)
+    values ('K-DOI', 'T1', 1, 'teacher_extra', 'Bài', 'wt1') returning id`)).rows[0].id;
+
+  const tokens = {};
+  for (const [name, email] of [['gv', 'doi-gv@ipu.test'], ['a', 'doi-a@ipu.test'], ['b', 'doi-b@ipu.test'], ['none', 'doi-khong@ipu.test']]) {
+    tokens[name] = (await login(email)).body.access_token;
+  }
+  const version = async name => {
+    const answer = await call('GET', '/api/changes', { token: tokens[name] });
+    assert.equal(answer.status, 200, JSON.stringify(answer.body));
+    assert.deepEqual(Object.keys(answer.body), ['version']);
+    assert.match(answer.body.version, /^\d+(\.\d+)?$/);
+    return answer.body.version;
+  };
+  // Chạy một việc rồi cho biết ai thấy số đổi.
+  const seenBy = async work => {
+    const before = [];
+    for (const name of ['gv', 'a', 'b']) before.push(await version(name));
+    await work();
+    const changed = [];
+    for (const [index, name] of ['gv', 'a', 'b'].entries()) if (await version(name) !== before[index]) changed.push(name);
+    return changed;
+  };
+
+  assert.equal((await call('GET', '/api/changes')).status, 401);
+  assert.equal((await call('GET', '/api/changes', { token: 'x'.repeat(43) })).status, 401);
+  assert.equal((await call('GET', '/api/changes', { token: tokens.none })).status, 403);
+
+  assert.deepEqual(await seenBy(() => db.query(`update public.curricula set name = 'Mới' where curriculum_id = 'GA-DOI'`)), ['gv', 'a', 'b']);
+  assert.deepEqual(await seenBy(() => db.query(`insert into public.student_exam_plans (student_id, planned_exam_on) values ('HV-DOI-A', '2027-03-01')`)), ['gv', 'a']);
+
+  // Học viên lưu nháp qua đường thật (RLS, role authenticated): không ai phải tải lại.
+  let submission;
+  assert.deepEqual(await seenBy(async () => {
+    const made = await data(tokens.a, { op: 'insert', table: 'submissions', values: { class_task_id: task, student_id: 'HV-DOI-A', status: 'missing', draft_content_html: 'a' }, returning: true, one: 'single' });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    submission = made.body.data.id;
+  }), []);
+  assert.deepEqual(await seenBy(async () => {
+    const saved = await data(tokens.a, { op: 'update', table: 'submissions', values: { draft_content_html: 'ab', draft_elapsed_seconds: 15, last_edited_at: new Date().toISOString() }, where: { id: submission } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  }), []);
+  assert.deepEqual(await seenBy(() => data(tokens.a, { op: 'insert', table: 'submission_versions', values: { submission_id: submission, version_number: 1, submitted_link_url: 'https://docs.google.com/document/d/x/edit', submitted_at: new Date().toISOString() } })), ['gv', 'a']);
+
+  // Bảng con không có student_id vẫn tới đúng học viên.
+  let feedback;
+  assert.deepEqual(await seenBy(async () => {
+    feedback = (await db.query(`insert into public.feedback (submission_id, teacher_account_id, content_html) values ($1, $2, 'ok') returning id`, [submission, gv])).rows[0].id;
+  }), ['gv', 'a']);
+  assert.deepEqual(await seenBy(() => db.query(`insert into public.feedback_focus_criteria (feedback_id, criterion) values ($1, 'x')`, [feedback])), ['gv', 'a']);
+  // Xoá dây chuyền: dòng cha đã mất vẫn không đánh thức người khác.
+  assert.deepEqual(await seenBy(() => db.query('delete from public.submissions where id = $1', [submission])), ['gv', 'a']);
+
+  // Việc riêng của nhân sự; không đổi gì; giao dịch bị huỷ.
+  assert.deepEqual(await seenBy(() => db.query(`insert into public.student_crm (student_id) values ('HV-DOI-A')`)), ['gv']);
+  assert.deepEqual(await seenBy(() => db.query(`update public.curricula set active = active where false`)), []);
+  assert.deepEqual(await seenBy(() => db.query(`update public.student_exam_plans set student_id = student_id`)), []);
+  assert.deepEqual(await seenBy(() => db.transaction(async tx => {
+    await tx.query(`update public.curricula set name = 'Huỷ' where curriculum_id = 'GA-DOI'`);
+    await tx.rollback();
+  })), []);
+
+  await call('POST', '/api/auth/logout', { token: tokens.b });
+  assert.equal((await call('GET', '/api/changes', { token: tokens.b })).status, 401);
+  await assert.rejects(asUser(db, a, tx => tx.query('select * from ipu_server.changes')), /permission denied/);
+});
+
+test('mọi bảng public đều có trigger báo thay đổi; khởi động lại không gắn trùng', async () => {
+  await migrate(db);
+  const { rows } = await db.query(`select c.relname as t, count(g.oid)::int as n from pg_class c
+    left join pg_trigger g on g.tgrelid = c.oid and g.tgname = 'ipu_changes'
+   where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' group by 1`);
+  const without = ['student_login_attempts', 'teacher_feedback_drafts', 'teacher_feedback_templates'];
+  assert.deepEqual(rows.filter(row => row.n !== (without.includes(row.t) ? 0 : 1)), []);
+});

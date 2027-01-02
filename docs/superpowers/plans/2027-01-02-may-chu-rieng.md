@@ -38,7 +38,7 @@ trong giao dịch với `SET LOCAL ROLE`. Trình duyệt vẫn gọi qua `data-g
   (where, whereIn, order, limit, range, returning, single/maybeSingle, upsert onConflict, cột lồng nếu có).
 - [x] **T4. Kho tệp:** 5 bucket lưu trên đĩa bền, quyền theo luật `storage.objects`, link ký có hạn.
 - [x] **T5. Ba chức năng máy chủ:** `ipu-student-login`, `ipu-admin-staff`, `ipu-docs-access`.
-- [ ] **T6. Cập nhật tức thời** (WebSocket hoặc tải lại định kỳ).
+- [x] **T6. Cập nhật tức thời:** `server/sql/changes.sql`, `server/src/changes.mjs`, `GET /api/changes` (web hỏi số phiên bản định kỳ).
 - [ ] **T7. `data-gateway.js` bản máy chủ riêng**, chọn bằng cấu hình; bản Supabase giữ nguyên.
 - [ ] **T8. Dockerfile, docker compose, sao lưu/khôi phục.**
 - [ ] **T9. Script chuyển dữ liệu + đối chiếu số dòng, số tệp** (Thầy chạy, dữ liệu không qua chat).

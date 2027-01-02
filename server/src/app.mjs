@@ -1,5 +1,6 @@
 // Cổng HTTP. Thông báo lỗi trả cho người dùng bằng tiếng Việt.
 import { createAuth } from './auth.mjs';
+import { changeVersion } from './changes.mjs';
 import { createData, DataError } from './data.mjs';
 import { asUser } from './db.mjs';
 import { createFiles, FileError } from './files.mjs';
@@ -68,6 +69,13 @@ export function createApp({ db, authDb, filesDir, filesSecret, trustProxy = fals
       return user ? [200, { user }] : failure('unauthorized');
     },
     'POST /api/auth/logout': async request => { await auth.signOut(bearer(request)); return [200, { ok: true }]; },
+    // Web hỏi định kỳ thay cho realtime. Khách chưa đăng nhập không được nghe.
+    'GET /api/changes': async request => {
+      const user = await auth.userFor(bearer(request));
+      if (!user) return failure('unauthorized');
+      const version = await changeVersion(authDb, user.id);
+      return version === null ? [403, { error: { message: 'Tài khoản chưa được cấp quyền.' } }] : [200, { version }];
+    },
     // Một cửa cho đọc, ghi và gọi hàm. Không có mã phiên thì là khách (anon); mã sai thì từ chối.
     'POST /api/data': async request => {
       const userId = await userOf(request);

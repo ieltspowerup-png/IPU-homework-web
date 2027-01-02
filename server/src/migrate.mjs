@@ -25,6 +25,7 @@ export async function migrate(db, { directory = MIGRATIONS } = {}) {
       applied.push(name);
     }
     await db.exec(await sqlFile('grants.sql'));
+    await db.exec(await sqlFile('changes.sql'));
     return { applied };
   } finally {
     await db.exec('reset role');

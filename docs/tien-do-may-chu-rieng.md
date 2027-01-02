@@ -19,8 +19,16 @@ KHOA: (trống)
   - Quyết định: đếm đăng nhập sai trong bộ nhớ máy chủ, không dùng bảng `student_login_attempts`.
   - Khác bản cũ: hồ sơ học viên gắn với tài khoản nhân sự thì từ chối (409).
 
+- T6 (`server/sql/changes.sql`, `server/src/changes.mjs`, `GET /api/changes`); test `server.test.mjs` 31/31,
+  `rls.test.mjs` 29/29. CHƯA có agent kiểm định soát lại; CHƯA chạy trên PostgreSQL thật.
+  - Chọn: web hỏi định kỳ một số phiên bản (không WebSocket/SSE, không giữ kết nối, không thêm gói npm).
+    Ước lượng (chưa đo) mỗi lần hỏi dưới 1 KB.
+  - Trigger trong database tăng số lúc COMMIT, nên cả sửa thẳng trong database cũng báo. Không có nội dung dòng nào đi ra.
+  - Nhân sự có chung một số. Học viên chỉ thấy đổi khi phần chung hoặc phần của chính mình đổi.
+  - Không báo: tự lưu nháp bài của HV, nháp và mẫu nhận xét của GV, sổ đếm đăng nhập.
+
 ## Đang làm
-- Tiếp theo: T6 (cập nhật tức thời).
+- Tiếp theo: soát lại T6, rồi T7.
 
 ## Cần nhớ
 - 2027-01-02 Thầy chốt: BỎ HẲN "Tài liệu của tôi" của GV, kể cả folder chia sẻ cho lớp (HV cũng không còn thấy). Không viết thêm gì cho nó.
@@ -32,6 +40,16 @@ KHOA: (trống)
 - T7: máy chủ chưa trả CORS; web và API khác địa chỉ thì phải thêm. Đăng nhập bằng số điện thoại trả
   `refresh_token` trùng `access_token`; muốn "ghi nhớ đăng nhập" thì gửi thêm `remember: true`.
 - T7: gateway mới đọc một lần (server trả hết, có `limit`/`offset`), ném lỗi khi điều kiện là `undefined`.
+- T7, cập nhật tức thời. Gọi `GET <API>/api/changes`, header `Authorization: Bearer <mã phiên>`; trả `{ "version": "…" }`
+  (chuỗi, chỉ so sánh bằng/khác). 401 = hết phiên, ngừng hỏi; 403 = tài khoản không có vai trò. Không đăng nhập thì không hỏi.
+  1. `watchChanges(channelName, onChange)`: hỏi mỗi 30 giây, CHỈ khi tab đang hiện, và hỏi ngay khi tab hiện lại.
+     Lần đầu chỉ ghi nhớ; số khác thì gọi `onChange({})` (`isDraftAutosaveEvent`, `isOwnRecentWrite` đều trả false).
+     Trả về hàm huỷ (dừng hẹn giờ). Lỗi mạng thì bỏ qua lần đó.
+  2. Thêm `db.syncChanges?.()` (đọc số và ghi nhớ, không gọi `onChange`), gọi trong `getDomainSnapshot` TRƯỚC khi đọc
+     dữ liệu. Không có bước này thì mỗi lần mình tự ghi sẽ bị tải lại toàn bộ thêm một lần. Bản Supabase không có
+     hàm này. Không ghi nhớ lại sau mỗi lệnh ghi trong gateway: tự lưu nháp không tải lại, sẽ nuốt mất thay đổi của người khác.
+  3. Khi dùng máy chủ riêng, TẮT hai lối tải lại toàn bộ dự phòng trong `startup.js` (hẹn giờ 120 giây và lúc tab hiện
+     lại, `refreshFromPoll`): số phiên bản đã thay chúng, để lại là tốn băng thông.
 - `bootstrap.sql` cần `DATABASE_URL` là superuser (Vibe Host: đúng; VPS tự cài: đúng; database thuê ngoài có thể không).
 - T7: gửi tệp bằng thân yêu cầu thô kèm Content-Type (supabase-js gửi multipart, máy chủ này không nhận kiểu đó).
 - T8/T10: chưa giới hạn tổng dung lượng mỗi người; theo dõi đĩa.
