@@ -108,7 +108,7 @@ test('tài khoản bị khoá mất phiên ngay', async () => {
 test('đổi mật khẩu huỷ các phiên khác, giữ phiên đang dùng', async () => {
   const one = (await login('thu@ipu.test')).body.access_token;
   const two = (await login('thu@ipu.test')).body.access_token;
-  assert.equal((await call('POST', '/api/auth/password', { token: one, body: { password: 'ngan' } })).status, 400);
+  assert.equal((await call('POST', '/api/auth/password', { token: one, body: { password: 'ngan5' } })).status, 400);
   assert.equal((await call('POST', '/api/auth/password', { token: one, body: { password: 'mat-khau-moi-456' } })).status, 200);
   assert.equal((await call('GET', '/api/auth/user', { token: one })).status, 200);
   assert.equal((await call('GET', '/api/auth/user', { token: two })).status, 401);
@@ -196,6 +196,20 @@ test('máy chủ đã chạy vẫn nhận được migration vừa ghi dữ li�
 });
 
 const data = (token, body) => call('POST', '/api/data', { token, body });
+
+test('đổi mật khẩu nhận từ 6 ký tự như web; dữ liệu lớn được nén', async () => {
+  const token = await staffToken('00000000-0000-4000-8000-00000000a008', 'nen@ipu.test', 'academic');
+  assert.equal((await call('POST', '/api/auth/password', { token, body: { password: 'sau123' } })).status, 200);
+  const ask = body => fetch(`${base}/api/data`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'Accept-Encoding': 'gzip' }, body: JSON.stringify(body) });
+  await db.query(`insert into public.curricula (curriculum_id, name, level_name, session_count) select 'GA-NEN-' || g, repeat('bài học ', 20), 'x', 24 from generate_series(1, 30) g`);
+  const big = await ask({ op: 'select', table: 'curricula' });
+  assert.equal(big.headers.get('content-encoding'), 'gzip');
+  assert.equal(big.headers.get('vary'), 'Accept-Encoding');
+  assert.ok((await big.json()).data.length >= 30);
+  const small = await ask({ op: 'select', table: 'curricula', limit: 0 });
+  assert.equal(small.headers.get('content-encoding'), null);
+  await db.query(`delete from public.curricula where curriculum_id like 'GA-NEN-%'`);
+});
 
 test('dữ liệu: thêm, đọc, sửa, ghi đè, xoá theo đúng luật RLS', async () => {
   const token = (await login('gv@ipu.test')).body.access_token;

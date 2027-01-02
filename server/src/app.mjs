@@ -1,4 +1,6 @@
 // Cổng HTTP. Thông báo lỗi trả cho người dùng bằng tiếng Việt.
+import { promisify } from 'node:util';
+import { gzip as gzipCallback } from 'node:zlib';
 import { createAuth } from './auth.mjs';
 import { changeVersion } from './changes.mjs';
 import { createData, DataError } from './data.mjs';
@@ -7,13 +9,14 @@ import { createFiles, FileError } from './files.mjs';
 import { createFunctions } from './functions.mjs';
 import { createStatic } from './static.mjs';
 
+const gzip = promisify(gzipCallback);
 const MAX_BODY = 64 * 1024;
 const MAX_DATA_BODY = 10 * 1024 * 1024; // bài giảng dài, nhiều dòng; chỉ người đã đăng nhập
 const MESSAGES = {
   too_many: [429, 'Thử đăng nhập quá nhiều lần. Vui lòng đợi 15 phút.'],
   invalid: [400, 'Thông tin đăng nhập chưa đúng.'],
   unauthorized: [401, 'Phiên đăng nhập đã hết. Vui lòng đăng nhập lại.'],
-  weak: [400, 'Mật khẩu cần từ 8 đến 72 ký tự.'],
+  weak: [400, 'Mật khẩu cần từ 6 đến 72 ký tự.'],
 };
 
 class RequestError extends Error {
@@ -135,7 +138,14 @@ export function createApp({ db, authDb, filesDir, filesSecret, webDir, trustProx
       if (status === 500) logger.error('[IPU]', request.method, error.code || error.name, error.message);
       body = { error: { message: status === 500 ? 'Máy chủ gặp lỗi. Vui lòng thử lại.' : error.message } };
     }
-    response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-    response.end(JSON.stringify(body));
+    const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+    let payload = JSON.stringify(body);
+    // Nén dữ liệu lớn để đỡ tốn băng thông.
+    if (payload.length > 1024 && /\bgzip\b/.test(request.headers['accept-encoding'] || '')) {
+      payload = await gzip(payload);
+      Object.assign(headers, { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' });
+    }
+    response.writeHead(status, headers);
+    response.end(payload);
   };
 }

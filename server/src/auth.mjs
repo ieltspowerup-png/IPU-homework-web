@@ -95,7 +95,7 @@ export function createAuth(db, { now = () => Date.now(), minFailMs = 300 } = {})
     if (!user) return { error: 'unauthorized' };
     const value = String(password || '');
     // bcrypt chỉ dùng 72 byte đầu.
-    if (value.length < 8 || Buffer.byteLength(value) > 72) return { error: 'weak' };
+    if (value.length < 6 || Buffer.byteLength(value) > 72) return { error: 'weak' };
     await db.query(`update auth.users set encrypted_password = crypt($2, gen_salt('bf', 10)), updated_at = now() where id = $1`, [user.id, value]);
     await db.query('delete from ipu_server.sessions where user_id = $1 and token_hash <> $2', [user.id, hashToken(token)]);
     await db.query(`update ipu_server.sessions s set password_mark = ${MARK} from auth.users u where u.id = s.user_id and s.token_hash = $1`, [hashToken(token)]);
