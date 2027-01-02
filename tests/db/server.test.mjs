@@ -19,6 +19,7 @@ const PASSWORD = 'mat-khau-thu-123';
 const STAFF = '00000000-0000-4000-8000-00000000a003';
 const EMPTY = '00000000-0000-4000-8000-00000000a004';
 let db, server, base, first, filesDir;
+const asked_sql = [];
 let google = async () => { throw new Error('chưa đặt'); };
 const BOSS = '00000000-0000-4000-8000-00000000a006';
 const ADVISOR = '00000000-0000-4000-8000-00000000a007';
@@ -43,7 +44,7 @@ before(async () => {
     reset role;`);
   // Chạy phần đăng nhập đúng bằng quyền của ipu_auth, để thiếu quyền nào là test báo.
   const asAuth = fn => db.transaction(async tx => { await tx.exec('set local role ipu_auth'); return fn(tx); });
-  const authDb = { query: (sql, params) => asAuth(tx => tx.query(sql, params)), transaction: asAuth };
+  const authDb = { query: (sql, params) => { asked_sql.push(sql); return asAuth(tx => tx.query(sql, params)); }, transaction: asAuth };
   filesDir = await mkdtemp(`${tmpdir()}/ipu-files-`);
   server = createServer(createApp({ db, authDb, filesDir, filesSecret: 'bi-mat-thu', fetchDocs: (...a) => google(...a), logger: { error: (...a) => console.error(...a) } }));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -426,6 +427,16 @@ test('học viên đăng nhập bằng số điện thoại; sai thì trả lờ
     const burst = await Promise.all(Array.from({ length: 7 }, () => phoneLogin(phone, 'sai')));
     assert.equal(burst.filter(item => item.status === 429).length, 3, phone);
   }
+  // Đã bị chặn thì không đọc bảng học viên nữa.
+  asked_sql.length = 0;
+  assert.equal((await phoneLogin('0987000111', 'sai')).status, 429);
+  assert.deepEqual(asked_sql.filter(sql => sql.includes('public.students')), []);
+  // Dữ liệu méo mó trả lời như sai mật khẩu, không thành lỗi máy chủ.
+  for (const [identity, password] of [[{ toString: 1 }, 'x'], ['0900000001', 'a\u0000b'], ['0900000002', { toString: 1 }]]) {
+    assert.equal((await phoneLogin(identity, password)).status, 401);
+  }
+  assert.equal((await login('la@ipu.test', 'a\u0000b')).status, 400);
+  assert.equal((await login({ toString: 1 }, 'x')).status, 400);
 });
 
 test('Tổng tài quản lý tài khoản nhân sự', async () => {
@@ -458,11 +469,17 @@ test('Tổng tài quản lý tài khoản nhân sự', async () => {
   assert.equal(updated.status, 200, JSON.stringify(updated.body));
   assert.equal((await call('GET', '/api/auth/user', { token: second })).status, 401);
   assert.equal((await login('doi@ipu.test', 'mat-khau-2')).status, 400);
+  // Mở khoá lại không làm sống dậy mã phiên cũ.
+  await admin({ action: 'update', accountId: id, name: 'Đổi Tên', email: 'doi@ipu.test', active: true, roles: ['academic', 'advisor'] });
+  assert.equal((await call('GET', '/api/auth/user', { token: second })).status, 401);
+  await admin({ action: 'update', accountId: id, name: 'Đổi Tên', email: 'doi@ipu.test', active: false, roles: ['academic', 'advisor'] });
+  assert.equal((await admin({ action: 'update', accountId: id, name: 'a\u0000', email: 'doi@ipu.test', active: false, roles: ['teacher'] })).status, 400);
   const changed = (await fn('ipu-admin-staff', { method: 'GET', token })).body.staff.find(item => item.id === id);
   assert.deepEqual([changed.name, changed.roles.sort()], ['Đổi Tên', ['academic', 'advisor']]);
 
   assert.equal((await admin({ action: 'update', accountId: id, name: 'x', email: 'gv@ipu.test', active: true, roles: ['teacher'] })).status, 400);
   assert.equal((await admin({ action: 'delete', accountId: BOSS })).status, 400);
+  assert.equal((await admin({ action: 'delete', accountId: BOSS.toUpperCase() })).status, 400);
   assert.equal((await admin({ action: 'delete', accountId: 'khong-phai-ma' })).status, 400);
   assert.equal((await admin({ action: 'delete', accountId: id })).status, 200);
   assert.equal(await count(), before - 1);

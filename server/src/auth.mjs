@@ -46,10 +46,15 @@ export function createAuth(db, { now = () => Date.now(), minFailMs = 300 } = {})
     return result;
   }
 
-  async function attempt({ email, password, remember = false, address = '', key }) {
-    const login = String(email || '').trim().toLowerCase().slice(0, 254);
+  // Chỉ nhận chữ; ký tự NUL thì database không nhận được.
+  const text = value => (typeof value === 'string' && !value.includes('\u0000') ? value : '');
+  const isBlocked = (key, address = '') => blocked(key, MAX_PER_ACCOUNT) || blocked(`ip:${address}`, MAX_PER_ADDRESS);
+
+  async function attempt({ email, password: raw, remember = false, address = '', key }) {
+    const password = text(raw);
+    const login = text(email).trim().toLowerCase().slice(0, 254);
     const accountKey = key || `a:${login}`, addressKey = `ip:${address}`;
-    if (blocked(accountKey, MAX_PER_ACCOUNT) || blocked(addressKey, MAX_PER_ADDRESS)) return { error: 'too_many' };
+    if (isBlocked(accountKey, address)) return { error: 'too_many' };
     // Đếm trước khi kiểm để nhiều yêu cầu gửi cùng lúc không lọt qua giới hạn.
     count(accountKey); count(addressKey);
     if (!login || !password) return { error: 'invalid' };
@@ -97,5 +102,5 @@ export function createAuth(db, { now = () => Date.now(), minFailMs = 300 } = {})
     return { user };
   }
 
-  return { signIn, userFor, signOut, changePassword };
+  return { isBlocked, signIn, userFor, signOut, changePassword };
 }

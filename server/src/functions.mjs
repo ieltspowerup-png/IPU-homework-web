@@ -58,16 +58,20 @@ export function createFunctions({ db, auth, fetchDocs = fetch, logger = console 
   }
 
   async function phoneSignIn(body, address) {
-    const identity = String(body.identity || '').trim();
-    const password = String(body.password || '');
+    const identity = typeof body.identity === 'string' ? body.identity.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
     const phone = normalizedPhone(identity);
     if (!/^\+?[\d\s().-]+$/.test(identity) || phone.length < 9 || phone.length > 12 || !password) refuse(401, WRONG);
+    const tooMany = 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.';
+    const key = `p:${phone}`;
+    // Đang bị chặn thì không tốn công đọc bảng học viên.
+    if (auth.isBlocked(key, address)) refuse(429, tooMany);
     const { rows } = await db.query(`select student_id, phone from public.students where phone is not null`);
     const matches = rows.filter(row => normalizedPhone(row.phone) === phone);
     // Số lạ hoặc trùng vẫn đi qua đúng đường kiểm mật khẩu, để thời gian, lời báo và giới hạn thử giống hệt nhau.
     const email = matches.length === 1 ? `${matches[0].student_id.toLowerCase()}@login.ipu.vn` : `${phone}@khong-co.invalid`;
-    const result = await auth.signIn({ email, password, remember: body.remember === true, address, key: `p:${phone}` });
-    if (result.error === 'too_many') refuse(429, 'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.');
+    const result = await auth.signIn({ email, password, remember: body.remember === true, address, key });
+    if (result.error === 'too_many') refuse(429, tooMany);
     if (result.error) refuse(401, WRONG);
     // Máy chủ này chỉ có một mã phiên; web cũ đòi đủ hai trường.
     return { access_token: result.token, refresh_token: result.token };
@@ -132,7 +136,7 @@ export function createFunctions({ db, auth, fetchDocs = fetch, logger = console 
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const roles = [...new Set(Array.isArray(body.roles) ? body.roles : [])].filter(role => STAFF_ROLES.has(role));
-    const accountId = String(body.accountId || '');
+    const accountId = String(body.accountId || '').toLowerCase();
     const taken = async (tx, id) => {
       const owner = await emailOwner(tx, email);
       if (owner && owner !== id) refuse(400, 'Email này đã được dùng cho tài khoản khác.');
@@ -164,6 +168,7 @@ export function createFunctions({ db, auth, fetchDocs = fetch, logger = console 
         await tx.query('update public.accounts set display_name = $2, email = $3, active = $4 where id = $1', [accountId, name, email, Boolean(body.active)]);
         await tx.query('delete from public.account_roles where account_id = $1', [accountId]);
         await addRoles(tx, accountId);
+        if (!body.active) await tx.query('delete from ipu_server.sessions where user_id = $1', [accountId]);
         return { success: true };
       });
     }
@@ -214,6 +219,8 @@ export function createFunctions({ db, auth, fetchDocs = fetch, logger = console 
       return [200, await handler(request)];
     } catch (error) {
       if (error instanceof Refusal) return [error.status, { error: error.message }];
+      // Nhóm 22: dữ liệu gửi lên sai dạng (ví dụ ký tự NUL), không phải lỗi máy chủ.
+      if (/^22/.test(error.code || '')) return [400, { error: 'Dữ liệu không hợp lệ.' }];
       logger.error('[IPU]', route, error.code || error.name, error.message);
       return [500, { error: 'Máy chủ gặp lỗi. Vui lòng thử lại.' }];
     }
