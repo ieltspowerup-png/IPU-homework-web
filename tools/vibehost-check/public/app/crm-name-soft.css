@@ -1,0 +1,42 @@
+.crm-table .crm-person.crm-name-soft,
+.crm-volume-table .crm-operations-table .crm-person.crm-name-soft {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  padding: 2px 4px;
+  margin: 0 0 0 -4px;
+  overflow: visible;
+  border: 0 !important;
+  border-radius: 6px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #294b70;
+  font: 800 15px/1.3 "Nunito", sans-serif;
+  text-align: left;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.crm-table .crm-person.crm-name-soft:hover,
+.crm-volume-table .crm-operations-table .crm-person.crm-name-soft:hover {
+  background: #fff3eb !important;
+  color: #c84b20;
+  text-decoration: none;
+}
+
+.crm-table .crm-person.crm-name-soft:focus-visible,
+.crm-volume-table .crm-operations-table .crm-person.crm-name-soft:focus-visible {
+  outline: 2px solid #f5b294;
+  outline-offset: 1px;
+}
+
+.crm-name-soft .student-name-accent {
+  color: #ed5727 !important;
+  background: linear-gradient(transparent 68%, #ffe1d2 68%);
+  border-radius: 2px;
+}

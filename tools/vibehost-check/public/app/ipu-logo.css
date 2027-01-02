@@ -1,0 +1,33 @@
+.sidebar .brand .ipu-brand-logo {
+  display: block;
+  width: 83px !important;
+  height: auto !important;
+  overflow: visible;
+  cursor: pointer;
+}
+
+.sidebar .brand .ipu-brand-logo:focus-visible {
+  outline: 3px solid #8dc7ff;
+  outline-offset: 5px;
+  border-radius: 6px;
+}
+
+.shell.is-collapsed .sidebar .brand .ipu-brand-logo {
+  width: 37px !important;
+}
+
+@media (max-width: 760px) {
+  .sidebar .brand .ipu-brand-logo {
+    width: 44px !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .shell .sidebar .brand .ipu-brand-logo {
+    width: clamp(34px, 11vw, 41px) !important;
+  }
+}
+
+.login-brand {
+  display: block;
+}

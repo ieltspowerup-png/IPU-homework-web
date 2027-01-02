@@ -1,0 +1,111 @@
+/* =====================================================================
+   IPU theme — the ONE place for colours, type, lines and radii.
+   Style: "Sổ tay giấy" (lab vòng 2 · 1D), chosen by Thầy 2026-12-04.
+   2026-12-11: brought in line with the IPU company site (ielts-powerup.com):
+   Barlow, navy + IPU orange, light paper with a grid, cards with a tape strip.
+
+   Rules (checked by tests/theme.test.mjs):
+   - Every other CSS file uses these variables; brand hex codes
+     (#ff4b0b, #14213d, #064b9b, #c2410c …) may only appear in this file.
+   - All roles share the same theme; only --ipu-accent differs per role
+     (see the role blocks at the end of this file).
+   ===================================================================== */
+:root,
+html,
+html[data-ipu-role] {
+  /* Surfaces */
+  --ipu-bg: #f8f6f1;            /* nền giấy sáng (như web IPU) */
+  --ipu-grid: rgba(15, 42, 74, .055); /* kẻ ô vuông trên nền */
+  --ipu-surface: #ffffff;       /* thẻ */
+  --ipu-surface-soft: #f4f1ea;  /* ô phụ, hover */
+  --ipu-line: #e6e0d4;          /* viền */
+  --ipu-line-strong: #cfc6b4;
+  --ipu-tape: rgba(253, 224, 140, .78); /* dải băng dính vàng nhạt trên thẻ (như web IPU) */
+  --ipu-glow: rgba(255, 75, 11, .10);  /* quầng cam rất nhạt ở góc nền, đầu trang */
+
+  /* Text */
+  --ipu-ink: #11254f;           /* chữ chính, navy IPU */
+  --ipu-muted: #526077;         /* chữ phụ (≥4.5:1 trên nền) */
+
+  /* Brand */
+  --ipu-brand: #ff4b0b;         /* cam IPU: chỉ dùng cho nét trang trí, chữ lớn */
+  --ipu-accent: #d93d04;        /* cam IPU đậm hơn để chữ trắng trên nút đủ rõ (4.5:1) */
+  --ipu-accent-strong: #b23203;
+  --ipu-accent-soft: #fff0e8;
+  --ipu-link: #064b9b;          /* liên kết, mục đang chọn */
+  --ipu-link-soft: #eef3fa;
+  --ipu-info-line: #d3e0f2;     /* viền ô ghi chú thông tin (nền --ipu-link-soft) */
+
+  /* Status (6B: mỗi trạng thái có hình riêng + chữ, in trắng đen vẫn phân biệt) */
+  --ipu-st-todo: #475569;       /* ○ Chưa nộp */
+  --ipu-st-due: #1e3a8a;        /* ◷ Còn N ngày */
+  --ipu-st-today: #9a3412;      /* △ Hạn hôm nay */
+  --ipu-st-late: #b91c1c;       /* ▲ Trễ */
+  --ipu-st-done: #166534;       /* ● Đã nộp */
+  --ipu-st-graded: #5b21b6;     /* ■ Đã chấm */
+  --ipu-st-done-soft: #eef8f1;
+  --ipu-st-late-soft: #fff4ea;
+
+  /* Type */
+  --ipu-font: "Barlow", system-ui, sans-serif;
+  --ipu-font-heading: "Barlow", system-ui, sans-serif; /* đậm 800, chữ sát nhau */
+
+  /* Shape */
+  --ipu-radius: 6px;
+  --ipu-radius-lg: 10px;
+  --ipu-shadow: 0 1px 2px rgba(15, 42, 74, .06), 0 6px 18px -10px rgba(15, 42, 74, .18);
+  --ipu-shadow-offset: 3px 3px 0 rgba(15, 42, 74, .12); /* bóng lệch kiểu giấy dán */
+  --ipu-shadow-accent: 0 8px 18px -8px color-mix(in srgb, var(--ipu-accent) 70%, transparent); /* nút chính */
+
+  /* Legacy names used by older stylesheets → same theme */
+  --orange: var(--ipu-accent);
+  --orange-soft: var(--ipu-accent-soft);
+  --navy: var(--ipu-ink);
+  --blue: var(--ipu-link);
+  --cream: var(--ipu-bg);
+  --ink: var(--ipu-ink);
+  --muted: var(--ipu-muted);
+  --line: var(--ipu-line);
+  --bg: var(--ipu-bg);
+  --green: var(--ipu-st-done);
+  --shadow: var(--ipu-shadow);
+
+  /* Role accent follows --ipu-accent (set per role at the end of this file) */
+  --ipu-role-accent: var(--ipu-accent);
+  --ipu-role-glow: var(--ipu-accent-soft);
+  --ipu-role-tint: var(--ipu-accent-soft);
+}
+
+/* Each role keeps its own accent colour (Thầy, 2026-12-04). Everything else
+   (nền, chữ, viền, nhãn trạng thái) stays the same for every role.
+   Shades are dark enough for white text on buttons (≥4.5:1). */
+html[data-ipu-role="student"] {
+  --ipu-accent: #d93d04; --ipu-accent-strong: #b23203; --ipu-accent-soft: #fff0e8;
+}
+html[data-ipu-role="teacher"] {
+  --ipu-accent: #2563eb; --ipu-accent-strong: #1d4ed8; --ipu-accent-soft: #e8effc;
+}
+html[data-ipu-role="academic"] {
+  --ipu-accent: #0f766e; --ipu-accent-strong: #115e59; --ipu-accent-soft: #e3f3f0;
+}
+html[data-ipu-role="advisor"] {
+  --ipu-accent: #be123c; --ipu-accent-strong: #9f1239; --ipu-accent-soft: #fbe9ee;
+}
+html[data-ipu-role="superintendent"] {
+  --ipu-accent: #0e7490; --ipu-accent-strong: #155e75; --ipu-accent-soft: #e2f2f6;
+}
+
+/* Sizes shared by every role (buttons, filter chips, page layout). */
+:root {
+  --ipu-btn-h: 42px;          /* nút chính */
+  --ipu-btn-h-sm: 34px;       /* nút nhỏ trong bảng, trong hàng */
+  --ipu-chip-h: 36px;         /* nút lọc, chuyển chế độ */
+  --ipu-icon-btn: 36px;       /* nút chỉ có biểu tượng */
+  --ipu-btn-font: 15px;
+  --ipu-btn-font-sm: 13px;
+  --ipu-btn-weight: 750;
+  --ipu-page-pad: 32px 42px 60px;
+  --ipu-page-pad-mobile: 16px 14px 96px;
+  --ipu-page-max: 1420px;
+  --ipu-page-max-wide: 1680px; /* màn hình chấm bài */
+}

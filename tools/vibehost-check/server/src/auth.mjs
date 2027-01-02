@@ -46,10 +46,15 @@ export function createAuth(db, { now = () => Date.now(), minFailMs = 300 } = {})
     return result;
   }
 
-  async function attempt({ email, password, remember = false, address = '' }) {
-    const login = String(email || '').trim().toLowerCase().slice(0, 254);
-    const accountKey = `a:${login}`, addressKey = `ip:${address}`;
-    if (blocked(accountKey, MAX_PER_ACCOUNT) || blocked(addressKey, MAX_PER_ADDRESS)) return { error: 'too_many' };
+  // Chỉ nhận chữ; ký tự NUL thì database không nhận được.
+  const text = value => (typeof value === 'string' && !value.includes('\u0000') ? value : '');
+  const isBlocked = (key, address = '') => blocked(key, MAX_PER_ACCOUNT) || blocked(`ip:${address}`, MAX_PER_ADDRESS);
+
+  async function attempt({ email, password: raw, remember = false, address = '', key }) {
+    const password = text(raw);
+    const login = text(email).trim().toLowerCase().slice(0, 254);
+    const accountKey = key || `a:${login}`, addressKey = `ip:${address}`;
+    if (isBlocked(accountKey, address)) return { error: 'too_many' };
     // Đếm trước khi kiểm để nhiều yêu cầu gửi cùng lúc không lọt qua giới hạn.
     count(accountKey); count(addressKey);
     if (!login || !password) return { error: 'invalid' };
@@ -77,7 +82,11 @@ export function createAuth(db, { now = () => Date.now(), minFailMs = 300 } = {})
     const { rows } = await db.query(
       `select ${USER_COLUMNS} from ipu_server.sessions s join auth.users u on u.id = s.user_id
         where s.token_hash = $1 and s.expires_at > now() and s.password_mark = ${MARK} and ${ACTIVE}`, [hashToken(token)]);
-    return rows.length ? publicUser(rows[0]) : null;
+    if (!rows.length) return null;
+    // Đang dùng thì gia hạn (mỗi giờ tối đa một lần ghi): hết hạn giữa lúc viết bài là mất bài.
+    await db.query('update ipu_server.sessions set expires_at = $2 where token_hash = $1 and expires_at < $3',
+      [hashToken(token), new Date(now() + SESSION_HOURS * HOUR).toISOString(), new Date(now() + (SESSION_HOURS - 1) * HOUR).toISOString()]);
+    return publicUser(rows[0]);
   }
 
   async function signOut(token) {
@@ -90,12 +99,12 @@ export function createAuth(db, { now = () => Date.now(), minFailMs = 300 } = {})
     if (!user) return { error: 'unauthorized' };
     const value = String(password || '');
     // bcrypt chỉ dùng 72 byte đầu.
-    if (value.length < 8 || Buffer.byteLength(value) > 72) return { error: 'weak' };
+    if (value.length < 6 || Buffer.byteLength(value) > 72) return { error: 'weak' };
     await db.query(`update auth.users set encrypted_password = crypt($2, gen_salt('bf', 10)), updated_at = now() where id = $1`, [user.id, value]);
     await db.query('delete from ipu_server.sessions where user_id = $1 and token_hash <> $2', [user.id, hashToken(token)]);
     await db.query(`update ipu_server.sessions s set password_mark = ${MARK} from auth.users u where u.id = s.user_id and s.token_hash = $1`, [hashToken(token)]);
     return { user };
   }
 
-  return { signIn, userFor, signOut, changePassword };
+  return { isBlocked, signIn, userFor, signOut, changePassword };
 }

@@ -1,0 +1,16 @@
+.teacher-student-class-filter{position:relative;z-index:1;min-width:0}
+.teacher-student-class-filter.is-open{z-index:30}
+.teacher-student-class-filter__trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-width:0;min-height:44px;padding:0 13px;border:1px solid #cfdeec;border-radius:11px;background:linear-gradient(145deg,#fff,#f5faff);color:#193654;font:inherit;font-size:14px;font-weight:750;text-align:left;cursor:pointer;box-shadow:inset 0 1px 0 #fff;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease}
+.teacher-student-class-filter__trigger:hover,.teacher-student-class-filter__trigger[aria-expanded="true"]{border-color:#8eb7e5;background:#f6fbff;box-shadow:0 0 0 3px rgba(75,139,206,.12),inset 0 1px 0 #fff}
+.teacher-student-class-filter__trigger:focus-visible,.teacher-student-class-filter__option:focus-visible{outline:3px solid rgba(55,132,222,.24);outline-offset:2px}
+.teacher-student-class-filter__trigger>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teacher-student-class-filter__trigger svg{width:17px;height:17px;flex:none;fill:none;stroke:#42678c;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
+.teacher-student-class-filter__trigger[aria-expanded="true"] svg{transform:rotate(180deg)}
+.teacher-student-class-filter__menu{position:absolute;z-index:40;top:calc(100% + 7px);left:0;width:100%;max-height:min(320px,calc(100vh - 100px));overflow:auto;padding:6px;border:1px solid rgba(158,188,220,.78);border-radius:13px;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(242,248,255,.97));box-shadow:0 15px 36px rgba(22,50,87,.18),inset 0 1px 0 #fff;backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15)}
+.teacher-student-class-filter__menu[hidden]{display:none!important}
+.teacher-student-class-filter__option{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:37px;padding:8px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:#315578;font:inherit;font-size:13px;font-weight:700;text-align:left;cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.teacher-student-class-filter__option:hover{background:#edf6ff;color:#0759a2}
+.teacher-student-class-filter__option.is-selected{border-color:rgba(97,153,213,.3);background:linear-gradient(110deg,#e6f3ff,#f3f9ff);color:#0759a2;font-weight:850}
+.teacher-student-class-filter__option i{color:#1765aa;font-size:14px;font-style:normal;font-weight:900}
+.teacher-student-class-filter__native{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;border:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;clip-path:inset(50%)!important}
+@media(max-width:560px){.teacher-student-class-filter__menu{max-height:min(280px,55vh)}}

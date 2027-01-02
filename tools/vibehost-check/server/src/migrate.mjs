@@ -19,12 +19,18 @@ export async function migrate(db, { directory = MIGRATIONS } = {}) {
       const sql = await readFile(new URL(name, directory), 'utf8');
       // Lệnh và dấu "đã chạy" cùng một giao dịch: bị ngắt giữa chừng thì không còn gì dở dang.
       await db.transaction(async tx => {
+        // Trigger hoãn (changes.sql) phải chạy ngay, không thì lệnh đổi bảng sau khi ghi dữ liệu bị từ chối.
+        await tx.exec('set constraints all immediate');
+        // Vì chạy ngay, trigger báo thay đổi sẽ giữ khoá dòng đếm tới hết migration: tắt nó, báo một lần ở cuối.
+        await tx.exec("set local ipu.migrating = 'on'");
         await tx.exec(sql);
         await tx.query('insert into ipu_server.migrations (name) values ($1)', [name]);
       });
       applied.push(name);
     }
     await db.exec(await sqlFile('grants.sql'));
+    await db.exec(await sqlFile('changes.sql'));
+    if (applied.length) await db.exec(`update ipu_server.changes set version = version + 1 where scope in ('staff', 'shared')`);
     return { applied };
   } finally {
     await db.exec('reset role');

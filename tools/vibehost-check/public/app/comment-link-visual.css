@@ -1,0 +1,75 @@
+/* Connect an annotated passage to its matching feedback card without
+   introducing another editor panel or changing the feedback workflow. */
+#ipu-comment-link-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  width: 100vw;
+  height: 100vh;
+  overflow: visible;
+  pointer-events: none;
+}
+
+#ipu-comment-link-overlay path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#ipu-comment-link-overlay .comment-link__halo {
+  stroke: color-mix(in srgb, var(--comment-highlight, #fff3a8) 65%, #173d70);
+  stroke-width: 5px;
+  opacity: .23;
+}
+
+#ipu-comment-link-overlay .comment-link__core {
+  stroke: color-mix(in srgb, var(--comment-highlight, #fff3a8) 58%, #173d70);
+  stroke-width: 2px;
+  stroke-dasharray: 2 7;
+  opacity: .95;
+}
+
+#ipu-comment-link-overlay.is-drawing .comment-link__core {
+  animation: comment-link-draw .32s ease-out both;
+}
+
+@keyframes comment-link-draw {
+  from { stroke-dashoffset: 28; opacity: .25; }
+  to { stroke-dashoffset: 0; opacity: .95; }
+}
+
+#teacher-essay .comment-anchor.comment-link-hover {
+  position: relative;
+  z-index: 1;
+  border-radius: 2px;
+  outline: 1px solid color-mix(in srgb, var(--comment-highlight, #fff3a8) 72%, #173d70);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--comment-highlight, #fff3a8) 36%, transparent);
+}
+
+#comment-list article.comment-link-hover,
+.readonly-comments article.comment-link-hover {
+  position: relative;
+  z-index: 1;
+  border-color: color-mix(in srgb, var(--comment-highlight, #fff3a8) 62%, #397ab7) !important;
+  outline: 2px solid color-mix(in srgb, var(--comment-highlight, #fff3a8) 60%, #397ab7);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--comment-highlight, #fff3a8) 22%, white);
+  box-shadow: 0 7px 20px rgba(23, 61, 112, .12);
+  transform: translateX(-5px);
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+
+@media (max-width: 1100px) {
+  #ipu-comment-link-overlay { display: none !important; }
+  #comment-list article.comment-link-hover,
+  .readonly-comments article.comment-link-hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ipu-comment-link-overlay.is-drawing .comment-link__core { animation: none; }
+  #comment-list article.comment-link-hover,
+  .readonly-comments article.comment-link-hover { transition: none; }
+}

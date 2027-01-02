@@ -1,0 +1,12 @@
+/* Center learner names and IDs above their summary columns. */
+.commitment-summary-table thead th:nth-child(n + 3) {
+  text-align: center !important;
+}
+
+.commitment-summary-table thead th:nth-child(n + 3) b,
+.commitment-summary-table thead th:nth-child(n + 3) small {
+  width: 100%;
+  max-width: none;
+  margin-inline: auto;
+  text-align: center;
+}
