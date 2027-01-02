@@ -123,7 +123,10 @@ export async function signInIpu(db, identifier, password) {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.access_token || !result.refresh_token) {
-      return { data: { user: null }, error: new Error(result.error || 'Thông tin đăng nhập chưa đúng.') };
+      const error = new Error(result.error || 'Thông tin đăng nhập chưa đúng.');
+      // Máy chủ riêng: giữ mã trạng thái để báo đúng (sai mật khẩu, thử quá nhiều lần, máy chủ lỗi). Bản Supabase giữ như cũ.
+      if (db.versionedChanges === true) Object.assign(error, { status: response.status }, response.status === 401 ? { code: 'invalid_credentials' } : {});
+      return { data: { user: null }, error };
     }
     const { data, error } = await db.auth.setSession({
       access_token: result.access_token,
@@ -149,7 +152,7 @@ function loginErrorMessage(error) {
     return 'Máy chủ đăng nhập IPU đang tạm thời không phản hồi. Tài khoản của bạn không bị thay đổi; vui lòng thử lại sau.';
   }
   if (/invalid api key|api key.*invalid|project.*paused|project not found/.test(message)) {
-    return 'Kết nối tới dịch vụ đăng nhập IPU đang gặp sự cố. Quản trị viên cần kiểm tra cấu hình Supabase.';
+    return 'Kết nối tới dịch vụ đăng nhập IPU đang gặp sự cố. Quản trị viên cần kiểm tra cấu hình máy chủ.';
   }
   if (code === 'email_not_confirmed' || /email not confirmed/.test(message)) {
     return 'Tài khoản IPU chưa được xác nhận. Vui lòng liên hệ quản trị viên.';
@@ -157,7 +160,7 @@ function loginErrorMessage(error) {
   if (code === 'invalid_credentials' || /invalid login credentials/.test(message)) {
     return 'Thông tin đăng nhập chưa đúng. Nếu bạn chắc chắn thông tin này đúng, quản trị viên cần kiểm tra tài khoản trên dự án IPU.';
   }
-  return 'IPU chưa xác thực được tài khoản. Nếu thông tin đăng nhập của bạn vẫn đúng, quản trị viên cần kiểm tra kết nối Supabase và tài khoản Auth.';
+  return 'IPU chưa xác thực được tài khoản. Nếu thông tin đăng nhập của bạn vẫn đúng, quản trị viên cần kiểm tra máy chủ và tài khoản đăng nhập.';
 }
 
 export async function createIpuAuthBridge() {
@@ -168,13 +171,13 @@ export async function createIpuAuthBridge() {
     const config = await response.json();
     if (!config.enabled) {
       if (config.authRequested && !config.configured) {
-        return { enabled: false, initializationError: new Error('Cấu hình đăng nhập IPU chưa đầy đủ. Quản trị viên cần kiểm tra kết nối Supabase.') };
+        return { enabled: false, initializationError: new Error('Cấu hình đăng nhập IPU chưa đầy đủ. Quản trị viên cần kiểm tra cấu hình máy chủ.') };
       }
       return { enabled: false };
     }
     // "backend": "ipu" là máy chủ riêng (server/): không tải thư viện Supabase.
     const db = config.backend === 'ipu'
-      ? (await import('./ipu-gateway.js?v=1')).createIpuGateway(config)
+      ? (await import('./ipu-gateway.js?v=2')).createIpuGateway(config)
       : createDataGateway(await createSupabaseAuthClient(config), config);
     const signedStorageUrlCache = new Map();
     // Raw rows of the two large task tables, kept per signed-in account so a

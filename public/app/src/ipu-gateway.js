@@ -16,7 +16,19 @@ function checkConditions({ where, whereIn } = {}) {
   if (missing) throw new Error(`Điều kiện "${missing[0]}" đang là undefined.`);
 }
 
-export function createIpuGateway(config = {}, { pollMs = 30000 } = {}) {
+// Phiên mất giữa chừng thì tự lưu hỏng trong im lặng: phải nói ra, và không tự tải lại trang kẻo mất bài đang viết.
+function showExpiredNotice() {
+  if (!document.body || document.getElementById('ipu-session-expired')) return;
+  const note = document.createElement('div');
+  note.id = 'ipu-session-expired';
+  note.setAttribute('role', 'alert');
+  note.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:100000;padding:14px 18px;border-radius:12px;background:#b42318;color:#fff;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer';
+  note.textContent = 'Phiên đăng nhập đã hết nên những gì bạn vừa làm CHƯA được lưu. Hãy chép đoạn đang viết ra nơi khác, rồi tải lại trang để đăng nhập lại. (Bấm vào đây để ẩn.)';
+  note.addEventListener('click', () => note.remove());
+  document.body.appendChild(note);
+}
+
+export function createIpuGateway(config = {}, { pollMs = 30000, onExpired = showExpiredNotice } = {}) {
   // Để trống "url" nghĩa là cùng địa chỉ với web.
   const base = String(config.url || window.location.origin).replace(/\/+$/, '');
   const storage = createAuthStorage();
@@ -28,14 +40,23 @@ export function createIpuGateway(config = {}, { pollMs = 30000 } = {}) {
   // Phiên hết hạn vẫn gửi đi để máy chủ trả 401; bỏ mã thì lệnh đọc thành của khách và trả về rỗng.
   const tokenNow = async () => (await readSession())?.access_token;
 
+  // Mã phiên máy chủ đã chấp nhận trong trang này; bị từ chối sau đó mới là "hết phiên giữa chừng".
+  let accepted = null;
+
   // Không ném lỗi: trả { data, error } với error có message, status (0 = không tới được máy chủ) và code nếu có.
   async function request(path, { token, json, headers, asBlob, ...options } = {}) {
     try {
+      const sent = token === undefined ? await tokenNow() : token;
       const response = await fetch(`${base}${path}`, {
         ...options,
-        headers: { ...bearer(token === undefined ? await tokenNow() : token), ...(json === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+        headers: { ...bearer(sent), ...(json === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
         ...(json === undefined ? {} : { body: JSON.stringify(json) }),
       });
+      if (sent && response.ok) accepted = sent;
+      else if (sent && response.status === 401 && sent === accepted && path !== '/api/auth/logout') {
+        accepted = null;
+        onExpired();
+      }
       if (response.ok && asBlob) return { data: await response.blob(), error: null };
       const body = await response.json().catch(() => null);
       if (response.ok && body) return { data: body, error: null };
@@ -143,6 +164,8 @@ export function createIpuGateway(config = {}, { pollMs = 30000 } = {}) {
   async function keep(token, user) {
     const session = { access_token: token, user };
     await storage.setItem(SESSION_KEY, JSON.stringify(session));
+    accepted = token;
+    globalThis.document?.getElementById?.('ipu-session-expired')?.remove();
     return { data: { user, session }, error: null };
   }
   const refused = error => ({ data: { user: null, session: null }, error });
@@ -169,6 +192,7 @@ export function createIpuGateway(config = {}, { pollMs = 30000 } = {}) {
       const token = await tokenNow();
       const { error } = token ? await request('/api/auth/logout', { method: 'POST', token }) : { error: null };
       await storage.removeItem(SESSION_KEY);
+      accepted = null;
       return { error };
     },
     async updateUser({ password }) {

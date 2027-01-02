@@ -9,7 +9,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { createApp } from '../../server/src/app.mjs';
 import { migrate } from '../../server/src/migrate.mjs';
 import { createIpuGateway } from '../../public/app/src/ipu-gateway.js';
-import { createIpuAuthBridge } from '../../public/app/src/supabase-auth.js';
+import { createIpuAuthBridge, signInIpu } from '../../public/app/src/supabase-auth.js';
 
 const id = end => `00000000-0000-4000-8000-00000000${end}`;
 const TEACHER = id('e001'), STUDENT = id('e002'), BOSS = id('e004');
@@ -121,6 +121,33 @@ test('đăng nhập bằng số điện thoại giữ được lựa chọn ghi 
   assert.equal(set.data.user.id, STUDENT);
   const hours = (await db.query('select extract(epoch from expires_at - now()) / 3600 as h from ipu_server.sessions')).rows[0].h;
   assert.ok(Number(hours) > 24);
+});
+
+test('đăng nhập số điện thoại sai mật khẩu giữ mã lỗi để web báo đúng', async () => {
+  const gateway = createIpuGateway({ url: '' });
+  const { error } = await signInIpu(gateway, '0912000222', 'sai-mat-khau');
+  assert.equal(error.status, 401);
+  assert.equal(error.code, 'invalid_credentials');
+});
+
+test('phiên đang dùng bị huỷ thì báo một lần; sai mật khẩu, phiên cũ lúc mở trang, đăng xuất thì không', async () => {
+  let told = 0;
+  const onExpired = () => { told += 1; };
+  const gateway = await signedIn('gv@ipu.vn', { onExpired });
+  const read = () => gateway.read('accounts', 'id', { where: { id: TEACHER } });
+  await read();
+  await db.query('delete from ipu_server.sessions');
+  assert.equal((await read()).error.status, 401);
+  await read();
+  assert.equal(told, 1);
+
+  await createIpuGateway({ url: '' }, { onExpired }).read('accounts', 'id'); // mã cũ còn lưu, trang vừa mở
+  await gateway.auth.signInWithPassword({ email: 'gv@ipu.vn', password: 'sai' });
+  await gateway.auth.signInWithPassword({ email: 'gv@ipu.vn', password: PASSWORD });
+  await read();
+  await db.query('delete from ipu_server.sessions');
+  await gateway.auth.signOut();
+  assert.equal(told, 1);
 });
 
 test('đọc ghi trả đúng dạng { data, error }', async () => {
