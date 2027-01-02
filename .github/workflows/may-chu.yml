@@ -1,0 +1,89 @@
+name: Kiểm tra máy chủ riêng
+
+# Tự chạy mỗi khi đẩy mã lên nhánh máy chủ (hoặc main), và trên mọi Pull Request. Chỉ kiểm tra, không deploy.
+on:
+  push:
+    branches: [feat/may-chu-rieng, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: may-chu-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Kiểm tra cú pháp
+        run: for f in public/app/src/*.js server/src/*.mjs server/tools/*.mjs; do node --check "$f" || exit 1; done
+
+      - name: Kiểm tra app.bundle.css đã được build lại
+        run: |
+          sh public/app/build-css.sh
+          git diff --exit-code -- public/app/app.bundle.css
+
+      - name: Test web
+        run: node --test tests/*.test.mjs
+
+      - name: Test database và máy chủ (PGlite)
+        run: |
+          npm ci --prefix tests/db --no-audit --no-fund
+          node --test tests/db/*.test.mjs
+
+  # Dựng image thật, chạy với PostgreSQL 16 thật, rồi sao lưu và khôi phục một lượt.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tạo cấu hình thử (mật khẩu ngẫu nhiên, chỉ sống trong lượt chạy này)
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+            echo "ADMIN_EMAIL=thu@ipu.test"
+            echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
+          } > server/.env
+
+      - name: Dựng và chạy
+        run: cd server && docker compose up -d --build --wait --wait-timeout 180
+
+      - name: Đăng nhập thử, khách bị chặn
+        run: |
+          cat > "$RUNNER_TEMP/thu.sh" <<'EOF'
+          set -eu
+          . server/.env
+          B=http://127.0.0.1:3000
+          for i in $(seq 1 60); do curl -sf $B/api/health >/dev/null && break; sleep 2; done
+          curl -sf $B/ | grep -q 'IELTS Power Up'
+          curl -sf $B/auth-config.json | grep -q '"backend":"ipu"'
+          curl -sf -X POST $B/api/auth/login -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" | grep -q access_token
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST $B/api/data -H 'Content-Type: application/json' -d '{"op":"rpc","fn":"sync_class_progress"}')
+          test "$code" = 401
+          EOF
+          sh "$RUNNER_TEMP/thu.sh"
+
+      - name: Sao lưu, làm hỏng, khôi phục
+        run: |
+          in_app() { (cd server && docker compose exec -T app "$@"); }
+          in_app sh -c 'echo noi-dung > /app/store/files/thu.txt'
+          BACKUP_DIR="$RUNNER_TEMP/sao-luu" sh server/backup.sh
+          copy=$(ls -d "$RUNNER_TEMP"/sao-luu/ipu-* | head -n 1)
+          sh "$RUNNER_TEMP/thu.sh"
+          in_app rm /app/store/files/thu.txt
+          BACKUP_DIR="$RUNNER_TEMP/sao-luu" sh server/restore.sh "$copy" --yes
+          sh "$RUNNER_TEMP/thu.sh"
+          test "$(in_app cat /app/store/files/thu.txt)" = noi-dung
+
+      - name: Nhật ký khi lỗi
+        if: failure()
+        run: cd server && docker compose logs --tail 100
