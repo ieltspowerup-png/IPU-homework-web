@@ -4,7 +4,10 @@
 
 /* ---------- Student home: never clip the hero or cards ---------- */
 .page:has(.welcome-journey) {
-  grid-template-rows: auto auto minmax(220px, 1fr) !important;
+  /* max-content, not auto: in a fixed-height page grid "auto" rows get squeezed to fit,
+     so on short laptop screens (1280×800, 1366×768, 1536×864) the hero lost its skill
+     cards and banner. Content-sized rows keep them whole; the page scrolls instead. */
+  grid-template-rows: max-content max-content minmax(220px, 1fr) !important;
   overflow-y: auto !important;
 }
 .page:has(.welcome-journey) > .welcome-journey {
