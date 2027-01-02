@@ -453,3 +453,34 @@ test('IPU 60: the class teacher can mark any Google Docs submission as graded', 
     }
   }
 });
+
+const uploadImage = (tx, name) => tx.query(
+  `insert into storage.objects (bucket_id, name) values ('ipu-curriculum-assets', $1)`, [name]);
+
+test('IPU 62: a teacher uploads task images for their own class only', async () => {
+  await asUser(db, ids.teacher1, async tx => {
+    await uploadImage(tx, 'class-extra/K1/de.png');
+  });
+  for (const [person, name] of [
+    [ids.teacher1, 'class-extra/K2/de.png'],
+    [ids.studentA, 'class-extra/K1/de.png'],
+  ]) {
+    await asUser(db, person, async tx => {
+      await assert.rejects(uploadImage(tx, name), /row-level security/);
+    });
+  }
+});
+
+test('IPU 62: a teacher replaces task images of their own class only', async () => {
+  const seed = tx => uploadImage(tx, 'class-extra/K1/de.png');
+  const rename = tx => tx.query(`update storage.objects set metadata = '{}' returning name`);
+  await asUser(db, ids.teacher1, async tx => assert.equal((await rename(tx)).rows.length, 1), seed);
+  await asUser(db, ids.teacher2, async tx => assert.equal((await rename(tx)).rows.length, 0), seed);
+});
+
+test('IPU 62: signed-in people can read curriculum images (needed to sign links)', async () => {
+  const seed = tx => uploadImage(tx, 'GA-TEST/de.png');
+  const read = tx => rows(tx, `select name from storage.objects where bucket_id = 'ipu-curriculum-assets'`);
+  await asUser(db, ids.studentA, async tx => assert.equal((await read(tx)).length, 1), seed);
+  await asUser(db, null, async tx => assert.equal((await read(tx)).length, 0), seed);
+});
