@@ -225,21 +225,29 @@ async function handleRequest(request: Request): Promise<Response> {
     if (!student) return json({ error: `Không tìm thấy học viên ${studentId}.` }, 404);
 
     const email = `${student.student_id.toLowerCase()}@login.ipu.vn`;
-    let currentId = student.account_id as string | null;
+    // The Auth user that already owns the learner's login email, if any (for
+    // example an orphan account from the old SQL implementation).
+    let emailOwnerId: string | null = null;
+    for (let page = 1; page <= 10 && !emailOwnerId; page += 1) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+      if (error) throw error;
+      const found = (data.users || []).find((candidate) => candidate.email?.toLowerCase() === email);
+      emailOwnerId = found?.id || null;
+      if ((data.users || []).length < 1000) break;
+    }
 
-    // If an orphan account exists with the same email (for example from the
-    // old SQL implementation), locate it so it can be safely rebuilt.
-    if (!currentId) {
-      let page = 1;
-      while (page <= 10 && !currentId) {
-        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
-        if (error) throw error;
-        const found = (data.users || []).find((candidate) => candidate.email?.toLowerCase() === email);
-        currentId = found?.id || null;
-        if ((data.users || []).length < 1000) break;
-        page += 1;
+    // students.account_id is ordinary CRM data and may point anywhere. Never
+    // change the password of, or delete, an account that belongs to staff.
+    const linkedId = student.account_id as string | null;
+    for (const accountId of new Set([linkedId, emailOwnerId])) {
+      if (!accountId) continue;
+      const { data, error } = await admin.from('account_roles').select('role').eq('account_id', accountId);
+      if (error) throw error;
+      if ((data || []).some(({ role }) => role !== 'student')) {
+        return json({ error: 'Hồ sơ này đang gắn với tài khoản nhân sự. Vui lòng báo Tổng tài kiểm tra.' }, 409);
       }
     }
+    const currentId = linkedId || emailOwnerId;
 
     let authUserId = currentId;
     if (authUserId && !rebuild) {
