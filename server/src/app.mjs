@@ -3,6 +3,7 @@ import { createAuth } from './auth.mjs';
 import { createData, DataError } from './data.mjs';
 import { asUser } from './db.mjs';
 import { createFiles, FileError } from './files.mjs';
+import { createFunctions } from './functions.mjs';
 
 const MAX_BODY = 64 * 1024;
 const MAX_DATA_BODY = 10 * 1024 * 1024; // bài giảng dài, nhiều dòng; chỉ người đã đăng nhập
@@ -38,7 +39,7 @@ const bearer = request => /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(request.headers.a
 // trustProxy: chỉ bật khi máy chủ nằm sau một reverse proxy (Vibe Host, Dokploy, nginx).
 // Lấy địa chỉ CUỐI của X-Forwarded-For, là phần do proxy ghi; phần đầu do người gửi tự đặt được.
 // db: kết nối authenticator (dữ liệu người dùng). authDb: kết nối ipu_auth (đăng nhập).
-export function createApp({ db, authDb, filesDir, filesSecret, trustProxy = false, logger = console }) {
+export function createApp({ db, authDb, filesDir, filesSecret, trustProxy = false, logger = console, fetchDocs }) {
   const auth = createAuth(authDb);
   const runData = createData();
   const files = filesDir ? createFiles({ db, authDb, directory: filesDir, secret: filesSecret }) : null;
@@ -79,6 +80,12 @@ export function createApp({ db, authDb, filesDir, filesSecret, trustProxy = fals
       return result.error ? failure(result.error) : [200, { user: result.user }];
     },
   };
+  for (const [key, run] of Object.entries(createFunctions({ db: authDb, auth, fetchDocs, logger }))) {
+    const [method, name] = key.split(' ');
+    routes[`${method} /functions/v1/${name}`] = async request => run({
+      method, token: bearer(request), address: addressOf(request), body: method === 'POST' ? await readJson(request) : {},
+    });
+  }
   function failure(code) {
     const [status, message] = MESSAGES[code];
     return [status, { error: { code, message } }];

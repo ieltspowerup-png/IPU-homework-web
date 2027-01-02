@@ -46,9 +46,9 @@ export function createAuth(db, { now = () => Date.now(), minFailMs = 300 } = {})
     return result;
   }
 
-  async function attempt({ email, password, remember = false, address = '' }) {
+  async function attempt({ email, password, remember = false, address = '', key }) {
     const login = String(email || '').trim().toLowerCase().slice(0, 254);
-    const accountKey = `a:${login}`, addressKey = `ip:${address}`;
+    const accountKey = key || `a:${login}`, addressKey = `ip:${address}`;
     if (blocked(accountKey, MAX_PER_ACCOUNT) || blocked(addressKey, MAX_PER_ADDRESS)) return { error: 'too_many' };
     // Đếm trước khi kiểm để nhiều yêu cầu gửi cùng lúc không lọt qua giới hạn.
     count(accountKey); count(addressKey);

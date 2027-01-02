@@ -19,6 +19,9 @@ const PASSWORD = 'mat-khau-thu-123';
 const STAFF = '00000000-0000-4000-8000-00000000a003';
 const EMPTY = '00000000-0000-4000-8000-00000000a004';
 let db, server, base, first, filesDir;
+let google = async () => { throw new Error('chưa đặt'); };
+const BOSS = '00000000-0000-4000-8000-00000000a006';
+const ADVISOR = '00000000-0000-4000-8000-00000000a007';
 
 before(async () => {
   db = await PGlite.create({ extensions: { pgcrypto } });
@@ -39,9 +42,10 @@ before(async () => {
     create function public.thu_rong() returns void language sql as $$ select $$;
     reset role;`);
   // Chạy phần đăng nhập đúng bằng quyền của ipu_auth, để thiếu quyền nào là test báo.
-  const authDb = { query: (sql, params) => db.transaction(async tx => { await tx.exec('set local role ipu_auth'); return tx.query(sql, params); }) };
+  const asAuth = fn => db.transaction(async tx => { await tx.exec('set local role ipu_auth'); return fn(tx); });
+  const authDb = { query: (sql, params) => asAuth(tx => tx.query(sql, params)), transaction: asAuth };
   filesDir = await mkdtemp(`${tmpdir()}/ipu-files-`);
-  server = createServer(createApp({ db, authDb, filesDir, filesSecret: 'bi-mat-thu', logger: { error: (...a) => console.error(...a) } }));
+  server = createServer(createApp({ db, authDb, filesDir, filesSecret: 'bi-mat-thu', fetchDocs: (...a) => google(...a), logger: { error: (...a) => console.error(...a) } }));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -342,4 +346,146 @@ test('kho tệp: kiểu tệp lạ không mở trong trang', async () => {
   const got = await fetch(`${base}/storage/v1/object/public/${path}`);
   assert.match(got.headers.get('content-disposition'), /attachment/);
   assert.match(got.headers.get('content-security-policy'), /sandbox/);
+});
+
+// --- Ba chức năng máy chủ (thay Edge Functions). Lỗi trả dạng { error: 'lời' } như bản cũ. ---
+
+const fn = (name, { method = 'POST', token, body } = {}) => call(method, `/functions/v1/${name}`, { token, body });
+async function staffToken(id, email, role) {
+  await db.query(`insert into auth.users (id, email, encrypted_password) values ($1, $2, crypt($3, gen_salt('bf', 6))) on conflict (id) do nothing`, [id, email, PASSWORD]);
+  await db.query(`insert into public.accounts (id, email, display_name) values ($1, $2, $2) on conflict (id) do nothing`, [id, email]);
+  await db.query(`insert into public.account_roles (account_id, role) values ($1, $2) on conflict do nothing`, [id, role]);
+  return (await login(email)).body.access_token;
+}
+const advisor = () => staffToken(ADVISOR, 'tvv@ipu.test', 'advisor');
+const boss = () => staffToken(BOSS, 'sep@ipu.test', 'superintendent');
+const addStudent = (id, phone) => db.query(`insert into public.students (student_id, full_name, phone) values ($1, $1, $2) on conflict (student_id) do nothing`, [id, phone]);
+const accountOf = async id => (await db.query('select account_id from public.students where student_id = $1', [id])).rows[0].account_id;
+const phoneLogin = (identity, password) => fn('ipu-student-login', { body: { action: 'signIn', identity, password } });
+
+test('tư vấn viên tạo, đổi và làm lại đăng nhập học viên', async () => {
+  const token = await advisor();
+  await addStudent('HV-THU1', '0912 345 678');
+  assert.equal((await fn('ipu-student-login', { body: { studentId: 'HV-THU1' } })).status, 401);
+  const teacher = (await login('gv@ipu.test')).body.access_token;
+  assert.equal((await fn('ipu-student-login', { token: teacher, body: { studentId: 'HV-THU1' } })).status, 403);
+  assert.equal((await fn('ipu-student-login', { token, body: { studentId: 'x' } })).status, 400);
+  assert.equal((await fn('ipu-student-login', { token, body: { studentId: 'HV-KHONGCO' } })).status, 404);
+  assert.equal((await fn('ipu-student-login', { token, body: { studentId: 'HV-THU1', password: '123' } })).status, 400);
+
+  const made = await fn('ipu-student-login', { token, body: { studentId: 'hv-thu1' } });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  assert.equal(made.body.email, 'hv-thu1@login.ipu.vn');
+  assert.equal(made.body.accountId, await accountOf('HV-THU1'));
+  const student = (await login(made.body.email, '123456')).body.access_token;
+  assert.ok(student);
+
+  await fn('ipu-student-login', { token, body: { studentId: 'HV-THU1', password: 'doi-lai-789' } });
+  assert.equal((await call('GET', '/api/auth/user', { token: student })).status, 401);
+  assert.equal((await login(made.body.email, 'doi-lai-789')).status, 200);
+
+  const rebuilt = await fn('ipu-student-login', { token, body: { studentId: 'HV-THU1', rebuild: true, password: 'lam-lai-000' } });
+  assert.notEqual(rebuilt.body.accountId, made.body.accountId);
+  assert.equal(await accountOf('HV-THU1'), rebuilt.body.accountId);
+  assert.equal((await login(made.body.email, 'lam-lai-000')).status, 200);
+});
+
+test('không dùng đăng nhập học viên để chiếm tài khoản nhân sự', async () => {
+  const token = await advisor();
+  await boss();
+  await addStudent('HV-MUON', null);
+  await db.query(`update public.students set account_id = $1 where student_id = 'HV-MUON'`, [BOSS]);
+  for (const rebuild of [false, true]) {
+    assert.equal((await fn('ipu-student-login', { token, body: { studentId: 'HV-MUON', rebuild } })).status, 409);
+  }
+  assert.equal((await login('sep@ipu.test')).status, 200);
+  await db.query(`update public.students set account_id = null where student_id = 'HV-MUON'`);
+});
+
+test('học viên đăng nhập bằng số điện thoại; sai thì trả lời giống nhau và bị chặn', async () => {
+  const token = await advisor();
+  await addStudent('HV-SDT', '0987 000 111');
+  await fn('ipu-student-login', { token, body: { studentId: 'HV-SDT', password: 'mat-khau-hv' } });
+  const ok = await phoneLogin('+84 987-000-111', 'mat-khau-hv');
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.refresh_token, ok.body.access_token);
+  assert.equal((await call('GET', '/api/auth/user', { token: ok.body.access_token })).body.user.id, await accountOf('HV-SDT'));
+
+  await addStudent('HV-TRUNG1', '0911111111');
+  await addStudent('HV-TRUNG2', '0911111111');
+  const answers = [];
+  for (const phone of ['0987000111', '0900000000', '0911111111']) {
+    const wrong = await phoneLogin(phone, 'sai');
+    assert.equal(wrong.status, 401);
+    answers.push(wrong.body);
+  }
+  assert.deepEqual(new Set(answers.map(item => JSON.stringify(item))).size, 1);
+  assert.equal(typeof answers[0].error, 'string');
+  assert.equal((await phoneLogin('abc', 'x')).status, 401);
+  for (const phone of ['0987000111', '0900000000']) {
+    const burst = await Promise.all(Array.from({ length: 7 }, () => phoneLogin(phone, 'sai')));
+    assert.equal(burst.filter(item => item.status === 429).length, 3, phone);
+  }
+});
+
+test('Tổng tài quản lý tài khoản nhân sự', async () => {
+  const token = await boss();
+  const admin = (body, as = token) => fn('ipu-admin-staff', { token: as, body });
+  assert.equal((await fn('ipu-admin-staff', { method: 'GET' })).status, 401);
+  assert.equal((await fn('ipu-admin-staff', { method: 'GET', token: await advisor() })).status, 403);
+  assert.equal((await admin({ action: 'create', name: 'A', email: 'a@ipu.test', password: '123456', roles: ['student'] })).status, 400);
+
+  const made = await admin({ action: 'create', name: 'Người Mới', email: ' Moi@IPU.test ', password: '123456', roles: ['teacher', 'teacher', 'hack'] });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const id = made.body.accountId;
+  const count = async () => (await db.query('select count(*)::int as n from auth.users')).rows[0].n;
+  const before = await count();
+  const again = await admin({ action: 'create', name: 'Trùng', email: 'moi@ipu.test', password: '123456', roles: ['teacher'] });
+  assert.equal(again.status, 400);
+  assert.equal(typeof again.body.error, 'string');
+  assert.equal(await count(), before);
+
+  const list = (await fn('ipu-admin-staff', { method: 'GET', token })).body.staff;
+  const row = list.find(item => item.id === id);
+  assert.deepEqual([row.name, row.email, row.active, row.roles], ['Người Mới', 'moi@ipu.test', true, ['teacher']]);
+  assert.ok(!list.some(item => item.email.endsWith('@login.ipu.vn')));
+
+  const session = (await login('moi@ipu.test', '123456')).body.access_token;
+  assert.equal((await admin({ action: 'reset-password', accountId: id, password: 'mat-khau-2' })).status, 200);
+  assert.equal((await call('GET', '/api/auth/user', { token: session })).status, 401);
+  const second = (await login('moi@ipu.test', 'mat-khau-2')).body.access_token;
+  const updated = await admin({ action: 'update', accountId: id, name: 'Đổi Tên', email: 'doi@ipu.test', active: false, roles: ['academic', 'advisor'] });
+  assert.equal(updated.status, 200, JSON.stringify(updated.body));
+  assert.equal((await call('GET', '/api/auth/user', { token: second })).status, 401);
+  assert.equal((await login('doi@ipu.test', 'mat-khau-2')).status, 400);
+  const changed = (await fn('ipu-admin-staff', { method: 'GET', token })).body.staff.find(item => item.id === id);
+  assert.deepEqual([changed.name, changed.roles.sort()], ['Đổi Tên', ['academic', 'advisor']]);
+
+  assert.equal((await admin({ action: 'update', accountId: id, name: 'x', email: 'gv@ipu.test', active: true, roles: ['teacher'] })).status, 400);
+  assert.equal((await admin({ action: 'delete', accountId: BOSS })).status, 400);
+  assert.equal((await admin({ action: 'delete', accountId: 'khong-phai-ma' })).status, 400);
+  assert.equal((await admin({ action: 'delete', accountId: id })).status, 200);
+  assert.equal(await count(), before - 1);
+  assert.equal((await admin({ action: 'la' })).status, 400);
+  // Xoá giáo viên đang có dữ liệu riêng vẫn được.
+  assert.equal((await admin({ action: 'delete', accountId: TEACHER })).status, 200);
+});
+
+test('kiểm tra link Google Docs', async () => {
+  const token = await advisor();
+  const url = 'https://docs.google.com/document/d/abcdefghij123/edit';
+  const check = (body, as = token) => fn('ipu-docs-access', { token: as, body });
+  assert.equal((await fn('ipu-docs-access', { body: { url } })).status, 401);
+  assert.equal((await check({ url: 'https://example.com/x' })).status, 400);
+  const asked = [];
+  const answer = (status, location) => { google = async (address, init) => { asked.push([address, init.redirect]); return new Response(null, { status, headers: location ? { Location: location } : {} }); }; };
+  answer(200);
+  assert.deepEqual((await check({ url })).body, { status: 'open' });
+  assert.deepEqual(asked[0], ['https://docs.google.com/document/d/abcdefghij123/export?format=txt', 'manual']);
+  answer(302, 'https://accounts.google.com/ServiceLogin');
+  assert.deepEqual((await check({ url })).body, { status: 'restricted' });
+  answer(404);
+  assert.deepEqual((await check({ url })).body, { status: 'not_found' });
+  google = async () => { throw new Error('mất mạng'); };
+  assert.deepEqual((await check({ url })).body, { status: 'unknown' });
 });
