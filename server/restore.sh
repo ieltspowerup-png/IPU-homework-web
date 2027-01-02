@@ -24,7 +24,9 @@ docker compose up -d --wait db < /dev/null
 docker compose exec -T db pg_restore --list < "$source_dir/database.dump" > /dev/null
 
 # SKIP_SNAPSHOT=1: dùng khi database hỏng tới mức không chụp được hiện trạng.
-if [ -e .dang-khoi-phuc ]; then
+# Web đang chạy nghĩa là đã được bật lại sau lần dở, có thể có dữ liệu mới: vẫn phải chụp.
+running=$(docker compose ps -q --status running --status restarting app < /dev/null)
+if [ -e .dang-khoi-phuc ] && [ -z "$running" ]; then
   # Database đang dở từ lần trước: chụp nó chỉ tạo ra "bản sao" hỏng nằm lẫn với bản tốt.
   echo "Lần khôi phục trước chưa xong: không chụp hiện trạng dở dang."
 elif [ "${SKIP_SNAPSHOT:-}" = 1 ]; then

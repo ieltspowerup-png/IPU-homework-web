@@ -130,6 +130,13 @@ test('đăng nhập số điện thoại sai mật khẩu giữ mã lỗi để 
   assert.equal(error.code, 'invalid_credentials');
 });
 
+test('đăng nhập số điện thoại khi mất mạng trả lời báo bằng tiếng Việt, không ném lỗi', async () => {
+  const gateway = createIpuGateway({ url: 'http://127.0.0.1:1' });
+  const { error } = await signInIpu(gateway, '0912000222', PASSWORD);
+  assert.equal(error.status, 503);
+  assert.match(error.message, /không phản hồi/);
+});
+
 test('phiên đang dùng bị huỷ thì báo một lần; sai mật khẩu, phiên cũ lúc mở trang, đăng xuất thì không', async () => {
   let told = 0;
   const onExpired = () => { told += 1; };

@@ -177,7 +177,7 @@ export async function createIpuAuthBridge() {
     }
     // "backend": "ipu" là máy chủ riêng (server/): không tải thư viện Supabase.
     const db = config.backend === 'ipu'
-      ? (await import('./ipu-gateway.js?v=2')).createIpuGateway(config)
+      ? (await import('./ipu-gateway.js?v=3')).createIpuGateway(config)
       : createDataGateway(await createSupabaseAuthClient(config), config);
     const signedStorageUrlCache = new Map();
     // Raw rows of the two large task tables, kept per signed-in account so a

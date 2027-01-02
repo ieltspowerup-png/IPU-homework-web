@@ -178,7 +178,7 @@ async function copyRows(source, target, { includeDocs, overwrite, sourceId, log 
         log(`Dữ liệu đã chép lúc ${previous.done_at}, không chép lại. Chỉ tải tiếp các tệp còn thiếu. (Muốn lấy bản mới nhất: thêm --ghi-de.)`);
         const present = await columnsOf(to);
         const missingTables = inScope(info.columns, includeDocs).filter(name => !present.has(name));
-        const changed = Object.entries(info.tables).filter(([name, n]) => previous.summary[name] !== n && !missingTables.includes(name)).map(([name]) => name);
+        const changed = Object.entries(info.tables).filter(([name, n]) => (previous.summary[name] ?? 0) !== n && !missingTables.includes(name)).map(([name]) => name);
         return { ...info, rowsCopied: false, changed, missingTables };
       }
 

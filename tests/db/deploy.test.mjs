@@ -206,6 +206,7 @@ describe('sao lưu và khôi phục', () => {
   const FAKE = `#!/bin/sh
 echo "$*" >> "$FAKE_LOG"
 case "$*" in
+  *" ps "*) [ "$FAKE_RUNNING" = 1 ] && echo ma-container ;;
   *" pg_dump "*) [ "$FAKE_FAIL" = dump ] && exit 1; echo BAN-CHUP-DATABASE ;;
   *pg_restore*--list*) cat >/dev/null; [ "$FAKE_FAIL" = list ] && exit 1; exit 0 ;;
   *pg_restore*--exit-on-error*) [ "$FAKE_FAIL" = restore ] && { cat >/dev/null; exit 1; }; cat > "$FAKE_LOG.db" ;;
@@ -282,6 +283,11 @@ exit 0
     await assert.rejects(script('restore.sh', [folder, '--yes'], { FAKE_FAIL: 'restore' }));
     assert.doesNotMatch(await readFile(log, 'utf8'), /pg_dump|start app/);
     assert.equal((await backups()).length, count);
+    // Web đã được bật lại sau lần dở (ví dụ cập nhật máy chủ): có thể đã có dữ liệu mới nên phải chụp.
+    await writeFile(log, '');
+    await new Promise(done => setTimeout(done, 1100));
+    await assert.rejects(script('restore.sh', [folder, '--yes'], { FAKE_FAIL: 'restore', FAKE_RUNNING: '1' }));
+    assert.match(await readFile(log, 'utf8'), /pg_dump/);
     await writeFile(log, '');
     await script('restore.sh', [folder, '--yes'], { SKIP_SNAPSHOT: '1', FAKE_FAIL: 'dump' });
     assert.doesNotMatch(await readFile(log, 'utf8'), /pg_dump/);

@@ -23,7 +23,7 @@ function showExpiredNotice() {
   note.id = 'ipu-session-expired';
   note.setAttribute('role', 'alert');
   note.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:100000;padding:14px 18px;border-radius:12px;background:#b42318;color:#fff;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer';
-  note.textContent = 'Phiên đăng nhập đã hết nên những gì bạn vừa làm CHƯA được lưu. Hãy chép đoạn đang viết ra nơi khác, rồi tải lại trang để đăng nhập lại. (Bấm vào đây để ẩn.)';
+  note.textContent = 'Phiên đăng nhập đã hết, thay đổi chưa lưu (nếu có) sẽ KHÔNG được lưu. Nếu đang viết dở, hãy chép đoạn đó ra nơi khác, rồi tải lại trang để đăng nhập lại. (Bấm vào đây để ẩn.)';
   note.addEventListener('click', () => note.remove());
   document.body.appendChild(note);
 }
@@ -229,7 +229,9 @@ export function createIpuGateway(config = {}, { pollMs = 30000, onExpired = show
         const input = JSON.parse(body);
         if (input.action === 'signIn') body = JSON.stringify({ ...input, remember: true });
       }
-      return fetch(`${base}/functions/v1/${name}`, { ...options, body, headers: { 'Content-Type': 'application/json', ...bearer(token), ...headers } });
+      // Mất mạng thì trả như máy chủ lỗi, để web hiện lời báo tiếng Việt thay vì "Failed to fetch".
+      return fetch(`${base}/functions/v1/${name}`, { ...options, body, headers: { 'Content-Type': 'application/json', ...bearer(token), ...headers } })
+        .catch(() => new Response(JSON.stringify({ error: 'Máy chủ đang không phản hồi, vui lòng thử lại sau.' }), { status: 503 }));
     },
   };
 }
