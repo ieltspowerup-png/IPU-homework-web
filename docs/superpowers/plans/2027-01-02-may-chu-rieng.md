@@ -39,9 +39,9 @@ trong giao dịch với `SET LOCAL ROLE`. Trình duyệt vẫn gọi qua `data-g
 - [x] **T4. Kho tệp:** 5 bucket lưu trên đĩa bền, quyền theo luật `storage.objects`, link ký có hạn.
 - [x] **T5. Ba chức năng máy chủ:** `ipu-student-login`, `ipu-admin-staff`, `ipu-docs-access`.
 - [x] **T6. Cập nhật tức thời:** `server/sql/changes.sql`, `server/src/changes.mjs`, `GET /api/changes` (web hỏi số phiên bản định kỳ).
-- [ ] **T7. `data-gateway.js` bản máy chủ riêng**, chọn bằng cấu hình; bản Supabase giữ nguyên.
-- [ ] **T8. Dockerfile, docker compose, sao lưu/khôi phục.**
-- [ ] **T9. Script chuyển dữ liệu + đối chiếu số dòng, số tệp** (Thầy chạy, dữ liệu không qua chat).
+- [x] **T7. `data-gateway.js` bản máy chủ riêng**, chọn bằng cấu hình; bản Supabase giữ nguyên.
+- [x] **T8. Dockerfile, docker compose, sao lưu/khôi phục.**
+- [x] **T9. Script chuyển dữ liệu + đối chiếu số dòng, số tệp** (Thầy chạy, dữ liệu không qua chat).
 - [ ] **T10. Chạy thử 4 vai trò trên Vibe Host** (hỏi Thầy trước khi deploy).
 
 Mỗi việc: viết test trước, chạy test, commit, rồi cho một agent kiểm định soát lại trước khi sang việc sau.

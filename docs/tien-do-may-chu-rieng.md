@@ -20,12 +20,21 @@ KHOA: (trống)
   - Khác bản cũ: hồ sơ học viên gắn với tài khoản nhân sự thì từ chối (409).
 
 - T6 (`server/sql/changes.sql`, `server/src/changes.mjs`, `GET /api/changes`); test `server.test.mjs` 31/31,
-  `rls.test.mjs` 29/29. CHƯA có agent kiểm định soát lại; CHƯA chạy trên PostgreSQL thật.
+  `rls.test.mjs` 29/29. Đã có agent kiểm định soát (xem dưới); CHƯA chạy trên PostgreSQL thật.
   - Chọn: web hỏi định kỳ một số phiên bản (không WebSocket/SSE, không giữ kết nối, không thêm gói npm).
     Ước lượng (chưa đo) mỗi lần hỏi dưới 1 KB.
   - Trigger trong database tăng số lúc COMMIT, nên cả sửa thẳng trong database cũng báo. Không có nội dung dòng nào đi ra.
   - Nhân sự có chung một số. Học viên chỉ thấy đổi khi phần chung hoặc phần của chính mình đổi.
   - Không báo: tự lưu nháp bài của HV, nháp và mẫu nhận xét của GV, sổ đếm đăng nhập.
+
+- 2027-01-02, soát T6–T9 bằng agent kiểm định (trước đó chưa ai soát), đã sửa (commit 2dc78f2, 7af279e, và một commit soát lại sau đó):
+  - Chạy lại khôi phục khi đang dở không còn chụp database dở thành "bản sao" hay bật web giữa chừng.
+  - Chuyển dữ liệu: chạy lại không còn báo "đã khớp" khi nguồn đã đổi, hoặc bảng có dữ liệu không được chép.
+  - Dockerfile đặt sẵn `FILES_DIR=/app/store/files`.
+  - Migration không còn giữ khoá dòng đếm làm lệnh ghi của người dùng phải chờ.
+  - IPU 64: học viên không đọc được ghi chú bàn giao về bạn cùng lớp.
+  - Máy chủ riêng: hết phiên giữa chừng thì hiện cảnh báo đỏ (không tự tải lại); đăng nhập số điện thoại báo lỗi đúng.
+  - Chưa thử được: `pg_dump`/`pg_restore` thật, dựng image Docker, cảnh báo hết phiên trên trình duyệt thật.
 
 ## Đang làm
 - T1–T9 xong, đã gộp về `feat/may-chu-rieng`. Test `tests/db/*.test.mjs` 105/105, `tests/*.test.mjs` 110/110.
@@ -61,7 +70,7 @@ KHOA: (trống)
 - T9: đếm số mật khẩu không bắt đầu bằng `$2a$` trước khi chuyển.
 - CI (`.github/workflows/pages.yml`) chưa chạy `server.test.mjs`, `deploy`, `gateway`, `transfer`.
 - Khi có nhiều người dùng: mọi thay đổi làm các tab nhân sự tải lại toàn bộ; đo băng thông, cân nhắc chia số theo lớp.
-- CLAUDE.md chưa ghi về `ipu-gateway.js`.
+- CLAUDE.md chưa ghi về `ipu-gateway.js` (file này cũng giữ một `?v=` của `data-gateway.js`).
 
 ## Chờ Thầy
 - 2027-01-02 **Bỏ Supabase**: không sửa gì cho Supabase nữa, web cũ đang ngưng. PR 30 để nguyên. Các mục Supabase
@@ -71,7 +80,5 @@ KHOA: (trống)
   deploy lại, xem tệp còn không.
 - Có chuyển dữ liệu cũ sang không? Nếu có: Vibe Host có cửa chạy lệnh trong máy chủ không (hỏi Mắt Bão).
 - Hỏi Mắt Bão: có sao lưu cả database và `/app/store` không (`backup.sh` chỉ dùng cho VPS).
-- 2027-01-02: **LỖ HỔNG trên web thật (Supabase), chưa sửa.** Tài khoản Tư vấn viên sửa được cột `students.account_id`
-  (đã thử trên database giả dựng từ migration), rồi chức năng `ipu-student-login` không kiểm tài khoản đó là của ai
-  (đọc mã, chưa thử trên web thật). Ghép lại: Tư vấn viên có thể đặt lại mật khẩu và chiếm tài khoản Tổng tài.
-  Cần Thầy đồng ý sửa (nhánh riêng, rồi Thầy deploy Edge Function). Máy chủ mới đã chặn.
+- 2027-01-02: lỗ hổng Tư vấn viên chiếm tài khoản qua `students.account_id`: mã sửa đã merge (PR #31, IPU 63). Đã chạy trên
+  Supabase hay chưa thì sổ này không biết; máy chủ mới đã chặn.
