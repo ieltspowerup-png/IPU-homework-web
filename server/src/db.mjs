@@ -5,6 +5,7 @@ export function asUser(db, userId, fn) {
     const claims = JSON.stringify(userId ? { sub: userId, role } : { role });
     await tx.query(`select set_config('request.jwt.claims', $1, true)`, [claims]);
     await tx.query(`set local role ${role}`);
+    await tx.query(`set local timezone = 'UTC'`); // ngày giờ trả về cùng dạng với Supabase
     return fn(tx);
   });
 }

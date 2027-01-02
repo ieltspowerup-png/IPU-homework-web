@@ -1,7 +1,10 @@
 // Cổng HTTP. Thông báo lỗi trả cho người dùng bằng tiếng Việt.
 import { createAuth } from './auth.mjs';
+import { createData, DataError } from './data.mjs';
+import { asUser } from './db.mjs';
 
 const MAX_BODY = 64 * 1024;
+const MAX_DATA_BODY = 10 * 1024 * 1024; // bài giảng dài, nhiều dòng; chỉ người đã đăng nhập
 const MESSAGES = {
   too_many: [429, 'Thử đăng nhập quá nhiều lần. Vui lòng đợi 15 phút.'],
   invalid: [400, 'Thông tin đăng nhập chưa đúng.'],
@@ -13,14 +16,14 @@ class RequestError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
 
-async function readJson(request) {
+async function readJson(request, limit = MAX_BODY) {
   // Bắt buộc JSON: trang lạ không gửi được kiểu này mà không bị trình duyệt chặn (CORS).
   if (!String(request.headers['content-type'] || '').startsWith('application/json')) throw new RequestError(415, 'Yêu cầu không hợp lệ.');
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new RequestError(413, 'Yêu cầu quá lớn.');
+    if (size > limit) throw new RequestError(413, 'Yêu cầu quá lớn.');
     chunks.push(chunk);
   }
   let body;
@@ -36,6 +39,7 @@ const bearer = request => /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(request.headers.a
 // db: kết nối authenticator (dữ liệu người dùng). authDb: kết nối ipu_auth (đăng nhập).
 export function createApp({ db, authDb, trustProxy = false, logger = console }) {
   const auth = createAuth(authDb);
+  const runData = createData();
   const addressOf = request => {
     const forwarded = trustProxy ? String(request.headers['x-forwarded-for'] || '').split(',').pop().trim() : '';
     return forwarded || request.socket.remoteAddress || '';
@@ -52,6 +56,17 @@ export function createApp({ db, authDb, trustProxy = false, logger = console }) 
       return user ? [200, { user }] : failure('unauthorized');
     },
     'POST /api/auth/logout': async request => { await auth.signOut(bearer(request)); return [200, { ok: true }]; },
+    // Một cửa cho đọc, ghi và gọi hàm. Không có mã phiên thì là khách (anon); mã sai thì từ chối.
+    'POST /api/data': async request => {
+      let userId = null;
+      if (request.headers.authorization) {
+        const user = await auth.userFor(bearer(request));
+        if (!user) return failure('unauthorized');
+        userId = user.id;
+      }
+      const body = await readJson(request, userId ? MAX_DATA_BODY : MAX_BODY);
+      return [200, { data: await asUser(db, userId, tx => runData(tx, body)) }];
+    },
     'POST /api/auth/password': async request => {
       const { password } = await readJson(request);
       const result = await auth.changePassword(bearer(request), password);
@@ -70,6 +85,12 @@ export function createApp({ db, authDb, trustProxy = false, logger = console }) 
       const route = routes[`${request.method} ${path}`];
       [status, body] = route ? await route(request) : [404, { error: { message: 'Không tìm thấy.' } }];
     } catch (error) {
+      // Lỗi từ database hoặc yêu cầu dữ liệu: trả mã và lời như PostgREST để web xử lý như cũ.
+      if (error instanceof DataError || (String(request.url).startsWith('/api/data') && /^[0-9A-Z]{5}$/.test(error.code || ''))) {
+        status = error.code === '42501' ? 403 : error.code === '23505' ? 409 : 400;
+        response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        return response.end(JSON.stringify({ error: { message: error.message, code: error.code } }));
+      }
       status = error instanceof RequestError ? error.status : 500;
       // Không ghi thân yêu cầu hay header: có thể chứa mật khẩu, mã phiên.
       if (status === 500) logger.error('[IPU]', request.method, error.code || error.name, error.message);

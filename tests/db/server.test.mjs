@@ -9,6 +9,8 @@ import { asUser } from '../../server/src/db.mjs';
 import { migrate } from '../../server/src/migrate.mjs';
 import { migrationFiles } from './supabase-harness.mjs';
 
+const TEACHER = '00000000-0000-4000-8000-00000000a005';
+
 const USER = '00000000-0000-4000-8000-00000000a001';
 const BANNED = '00000000-0000-4000-8000-00000000a002';
 const PASSWORD = 'mat-khau-thu-123';
@@ -24,6 +26,16 @@ before(async () => {
   }
   await db.query(`insert into auth.users (id, email, encrypted_password) values ($1, 'nhan-su@ipu.test', crypt($2, gen_salt('bf', 6))), ($3, 'rong@ipu.test', '')`, [STAFF, PASSWORD, EMPTY]);
   await db.query(`insert into public.accounts (id, email, display_name) values ($1, 'nhan-su@ipu.test', 'Nhân sự thử') on conflict (id) do nothing`, [STAFF]);
+  await db.query(`insert into auth.users (id, email, encrypted_password) values ($1, 'gv@ipu.test', crypt($2, gen_salt('bf', 6)))`, [TEACHER, PASSWORD]);
+  await db.query(`insert into public.accounts (id, email, display_name) values ($1, 'gv@ipu.test', 'Giáo viên thử') on conflict (id) do nothing`, [TEACHER]);
+  await db.query(`insert into public.account_roles (account_id, role) values ($1, 'teacher') on conflict do nothing`, [TEACHER]);
+  await db.exec(`set role ipu_owner;
+    create function public.thu_kieu(p_list text[], p_doc jsonb, p_them int default 1) returns jsonb language sql as
+      $$ select jsonb_build_object('n', cardinality(p_list), 'a', p_doc -> 'a', 'them', p_them) $$;
+    create function public.thu_bang(p_n int) returns table (i int, chan boolean) language sql as
+      $$ select g, g % 2 = 0 from generate_series(1, p_n) g $$;
+    create function public.thu_rong() returns void language sql as $$ select $$;
+    reset role;`);
   // Chạy phần đăng nhập đúng bằng quyền của ipu_auth, để thiếu quyền nào là test báo.
   const authDb = { query: (sql, params) => db.transaction(async tx => { await tx.exec('set local role ipu_auth'); return tx.query(sql, params); }) };
   server = createServer(createApp({ db, authDb, logger: { error: (...a) => console.error(...a) } }));
@@ -157,4 +169,59 @@ test('migration hỏng giữa chừng không để lại gì', async () => {
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
+});
+
+const data = (token, body) => call('POST', '/api/data', { token, body });
+
+test('dữ liệu: thêm, đọc, sửa, ghi đè, xoá theo đúng luật RLS', async () => {
+  const token = (await login('gv@ipu.test')).body.access_token;
+  const made = await data(token, { op: 'insert', table: 'teacher_document_folders', values: { teacher_account_id: TEACHER, parent_id: null, name: 'Một' }, returning: true, one: 'single' });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  const id = made.body.data.id;
+  const plain = await data(token, { op: 'insert', table: 'teacher_document_folders', values: [{ teacher_account_id: TEACHER, name: 'Hai' }] });
+  assert.deepEqual(plain.body, { data: null });
+  const list = await data(token, { op: 'select', table: 'teacher_document_folders', columns: 'id, name', where: { teacher_account_id: TEACHER }, order: ['name', { ascending: false }], limit: 5 });
+  assert.deepEqual(list.body.data.map(row => row.name), ['Một', 'Hai']);
+  const changed = await data(token, { op: 'update', table: 'teacher_document_folders', values: { name: 'Đổi' }, where: { id }, returning: 'id, name', one: 'single' });
+  assert.deepEqual(changed.body.data, { id, name: 'Đổi' });
+  const upserted = await data(token, { op: 'upsert', table: 'teacher_document_folders', values: { id, teacher_account_id: TEACHER, name: 'Đè' }, returning: true, one: 'single' });
+  assert.equal(upserted.body.data.name, 'Đè', JSON.stringify(upserted.body));
+  assert.deepEqual((await data(null, { op: 'select', table: 'teacher_document_folders' })).body.data, []);
+  assert.equal((await data(null, { op: 'insert', table: 'teacher_document_folders', values: { teacher_account_id: TEACHER, name: 'Lén' } })).status, 403);
+  const removed = await data(token, { op: 'delete', table: 'teacher_document_folders', where: { id }, returning: true });
+  assert.equal(removed.body.data.length, 1);
+  assert.equal((await data(token, { op: 'select', table: 'teacher_document_folders', where: { id }, one: 'single' })).body.error.code, 'PGRST116');
+  assert.equal((await data(token, { op: 'select', table: 'teacher_document_folders', where: { id }, one: 'maybeSingle' })).body.data, null);
+});
+
+test('dữ liệu: đọc lồng vai trò, ngày giờ theo UTC', async () => {
+  const token = (await login('gv@ipu.test')).body.access_token;
+  const me = await data(token, { op: 'select', table: 'accounts', columns: 'display_name, active, account_roles(role), created_at', where: { id: TEACHER }, one: 'single' });
+  assert.deepEqual(me.body.data.account_roles, [{ role: 'teacher' }], JSON.stringify(me.body));
+  assert.match(me.body.data.created_at, /\+00:00$/);
+});
+
+test('dữ liệu: gọi hàm với mảng, jsonb, bảng và void', async () => {
+  const token = (await login('gv@ipu.test')).body.access_token;
+  const rpc = (fn, args) => data(token, { op: 'rpc', fn, args });
+  assert.deepEqual((await rpc('thu_kieu', { p_list: ['a', 'b'], p_doc: { a: [1] } })).body.data, { n: 2, a: [1], them: 1 });
+  assert.deepEqual((await rpc('thu_bang', { p_n: 2 })).body.data, [{ i: 1, chan: false }, { i: 2, chan: true }]);
+  assert.deepEqual((await rpc('thu_rong')).body, { data: null });
+  assert.equal((await rpc('thu_bang', { khac: 1 })).body.error.code, 'PGRST202');
+  assert.equal((await rpc('crypt', {})).body.error.code, 'PGRST202');
+});
+
+test('dữ liệu: tên lạ, xoá sửa không điều kiện, mã phiên sai đều bị từ chối', async () => {
+  const token = (await login('gv@ipu.test')).body.access_token;
+  for (const body of [
+    { op: 'select', table: 'auth.users' }, { op: 'select', table: 'pg_authid' },
+    { op: 'select', table: 'accounts', columns: 'id, (select 1)' },
+    { op: 'select', table: 'accounts', where: { 'id" or true --': 1 } },
+    { op: 'select', table: 'accounts', order: ['id; drop table x'] },
+    { op: 'select', table: 'accounts', limit: '1; select 1' },
+    { op: 'delete', table: 'teacher_document_folders' },
+    { op: 'update', table: 'teacher_document_folders', values: { name: 'x' }, where: {} },
+    { op: 'drop', table: 'accounts' }, { op: 'rpc', fn: 'thu_bang"(1); --' },
+  ]) assert.equal((await data(token, body)).status, 400, JSON.stringify(body));
+  assert.equal((await data('x'.repeat(43), { op: 'select', table: 'accounts' })).status, 401);
 });
