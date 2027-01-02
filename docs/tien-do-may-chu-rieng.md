@@ -44,6 +44,9 @@ KHOA: (trống)
 - Khách chưa đăng nhập không gọi được hàm nào; phiên đang dùng tự gia hạn.
 
 ## Cần nhớ
+- 2027-01-02 T10: ĐÃ đưa bản thử lên https://ipu-kiem-tra.n5.tinhgon.xyz (app "IPU kiem tra", mã ce74556, đặt trong
+  `tools/vibehost-check/` của nhánh `thu/vibehost-check`). Trang mở được, khách bị chặn. Chưa có tài khoản: chờ Thầy đặt
+  `ADMIN_EMAIL`, `ADMIN_PASSWORD` rồi deploy lại; sau đó thử 4 vai trò và tải tệp + deploy lại xem tệp còn không.
 - 2027-01-02 Thầy chốt: BỎ HẲN "Tài liệu của tôi" của GV, kể cả folder chia sẻ cho lớp (HV cũng không còn thấy). Không viết thêm gì cho nó.
 - 2027-01-02: đã gỡ trên web thật (PR #32 đã merge). Nhập `origin/main` vào nhánh này trước khi làm T7.
   Không tự xoá bảng hay tệp đã có; muốn xoá dữ liệu phải hỏi Thầy. T9 hỏi Thầy có chuyển tệp cũ sang không.
