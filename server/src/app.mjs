@@ -45,6 +45,8 @@ export function createApp({ db, authDb, trustProxy = false, logger = console }) 
     return forwarded || request.socket.remoteAddress || '';
   };
   const routes = {
+    // Nơi đặt máy chủ thường hỏi "/" để biết máy còn sống.
+    'GET /': async () => [200, { ok: true }],
     'GET /api/health': async () => { await db.query('select 1'); return [200, { ok: true }]; },
     'POST /api/auth/login': async request => {
       const { email, password, remember } = await readJson(request);
