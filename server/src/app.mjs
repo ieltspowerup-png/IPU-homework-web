@@ -33,8 +33,9 @@ const bearer = request => /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(request.headers.a
 
 // trustProxy: chỉ bật khi máy chủ nằm sau một reverse proxy (Vibe Host, Dokploy, nginx).
 // Lấy địa chỉ CUỐI của X-Forwarded-For, là phần do proxy ghi; phần đầu do người gửi tự đặt được.
-export function createApp({ db, trustProxy = false, logger = console }) {
-  const auth = createAuth(db);
+// db: kết nối authenticator (dữ liệu người dùng). authDb: kết nối ipu_auth (đăng nhập).
+export function createApp({ db, authDb, trustProxy = false, logger = console }) {
+  const auth = createAuth(authDb);
   const addressOf = request => {
     const forwarded = trustProxy ? String(request.headers['x-forwarded-for'] || '').split(',').pop().trim() : '';
     return forwarded || request.socket.remoteAddress || '';

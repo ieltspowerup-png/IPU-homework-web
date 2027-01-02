@@ -1,15 +1,4 @@
--- Những thứ Supabase có sẵn mà các migration và luật RLS cần. Chạy lại nhiều lần vẫn được.
-create extension if not exists pgcrypto;
-
-do $$ begin
-  if not exists (select from pg_roles where rolname = 'anon') then create role anon nologin; end if;
-  if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
-  if not exists (select from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
-  -- Máy chủ nối bằng role này cho mọi yêu cầu của người dùng. Nó không có quyền gì cho tới khi SET ROLE.
-  if not exists (select from pg_roles where rolname = 'authenticator') then create role authenticator nologin noinherit; end if;
-end $$;
-grant anon, authenticated, service_role to authenticator;
-
+-- Những thứ Supabase có sẵn mà migration và luật RLS cần. Chạy dưới role ipu_owner, lặp lại được.
 grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
@@ -54,6 +43,7 @@ create table if not exists storage.objects (
   name text, owner uuid, metadata jsonb, path_tokens text[],
   created_at timestamptz default now(), updated_at timestamptz default now(), last_accessed_at timestamptz default now()
 );
+create unique index if not exists storage_objects_path_key on storage.objects (bucket_id, name);
 alter table storage.objects enable row level security;
 alter table storage.buckets enable row level security;
 grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
@@ -68,6 +58,7 @@ create table if not exists ipu_server.migrations (name text primary key, applied
 create table if not exists ipu_server.sessions (
   token_hash text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
+  password_mark text not null, -- đổi mật khẩu ở bất kỳ đâu thì phiên cũ hết hiệu lực
   created_at timestamptz not null default now(),
   expires_at timestamptz not null
 );

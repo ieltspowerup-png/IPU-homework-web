@@ -1,21 +1,33 @@
 // Bọc pg.Pool cho cùng dạng với PGlite (dùng trong test).
+async function transaction(client, fn) {
+  await client.query('begin');
+  try {
+    const result = await fn({ query: (sql, params) => client.query(sql, params), exec: sql => client.query(sql) });
+    await client.query('commit');
+    return result;
+  } catch (error) {
+    await client.query('rollback').catch(() => { client.broken = true; });
+    throw error;
+  }
+}
+
+// Một kết nối cố định, cho migration.
+export const singleConnection = client => ({
+  query: (sql, params) => client.query(sql, params),
+  exec: sql => client.query(sql),
+  transaction: fn => transaction(client, fn),
+});
+
 export function pgDatabase(pool) {
   return {
     query: (sql, params) => pool.query(sql, params),
     exec: sql => pool.query(sql),
     async transaction(fn) {
       const client = await pool.connect();
-      let broken;
       try {
-        await client.query('begin');
-        const result = await fn({ query: (sql, params) => client.query(sql, params), exec: sql => client.query(sql) });
-        await client.query('commit');
-        return result;
-      } catch (error) {
-        await client.query('rollback').catch(failure => { broken = failure; });
-        throw error;
+        return await transaction(client, fn);
       } finally {
-        client.release(broken);
+        client.release(client.broken);
       }
     },
   };
