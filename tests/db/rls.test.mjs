@@ -2,6 +2,7 @@
 // migrations in PGlite (see supabase-harness.mjs). Each test acts as one
 // signed-in person inside a transaction that is rolled back afterwards.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { before, test } from 'node:test';
 import { asUser, createMigratedDatabase } from './supabase-harness.mjs';
 
@@ -452,4 +453,57 @@ test('IPU 60: the class teacher can mark any Google Docs submission as graded', 
       });
     }
   }
+});
+
+// ---- Student account link (IPU 63) -----------------------------------------
+
+// A superintendent account that a hostile student-row edit would try to reach.
+const superId = '00000000-0000-4000-8000-0000000000aa';
+const seedSuperintendent = tx => tx.exec(`
+  insert into auth.users (id, email) values ('${superId}', 'tong@ipu.vn');
+  insert into public.accounts (id, display_name) values ('${superId}', 'Tổng tài');
+  insert into public.account_roles (account_id, role) values ('${superId}', 'superintendent');
+`);
+
+test('an advisor cannot point a student record at another account', async () => {
+  await asUser(db, ids.advisor, async tx => {
+    await expectError(tx, `update public.students set account_id = $1 where student_id = 'HV-A'`,
+      [superId], /liên kết tài khoản/);
+    await expectError(tx, `insert into public.students (student_id, account_id, full_name) values ('HV-X', $1, 'X')`,
+      [superId], /liên kết tài khoản/);
+  }, seedSuperintendent);
+});
+
+test('an advisor can still edit and create student records', async () => {
+  await asUser(db, ids.advisor, async tx => {
+    const updated = await rows(tx,
+      `update public.students set full_name = 'Tên mới', account_id = account_id where student_id = 'HV-A' returning student_id`);
+    assert.equal(updated.length, 1);
+    const inserted = await rows(tx, `insert into public.students (student_id, full_name) values ('HV-X', 'X') returning student_id`);
+    assert.equal(inserted.length, 1);
+  });
+});
+
+test('a superintendent can change a student account link', async () => {
+  await asUser(db, superId, async tx => {
+    const updated = await rows(tx, `update public.students set account_id = null where student_id = 'HV-A' returning student_id`);
+    assert.equal(updated.length, 1);
+  }, seedSuperintendent);
+});
+
+test('nobody signed in can call the old password reset function', async () => {
+  await asUser(db, ids.advisor, async tx => {
+    await expectError(tx, `select public.reset_student_login_password('HV-A', 'mat-khau-moi')`, [], /permission denied/);
+  });
+});
+
+test('the check for already hijacked student records finds a staff link', async () => {
+  const verify = await readFile(new URL('../../supabase/scripts/verify_063_protect_student_account_link.sql', import.meta.url), 'utf8');
+  await db.transaction(async tx => {
+    assert.equal((await tx.query(verify)).rows.length, 0);
+    await seedSuperintendent(tx);
+    await tx.exec(`update public.students set account_id = '${superId}' where student_id = 'HV-A'`);
+    assert.deepEqual((await tx.query(verify)).rows.map(row => row.account_id), [superId]);
+    await tx.rollback();
+  });
 });

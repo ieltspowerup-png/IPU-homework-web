@@ -46,6 +46,7 @@ jobs:
           tests/google-docs-access.test.mjs
           tests/rendered-html.test.mjs
           tests/rich-text.test.mjs
+          tests/student-login-guard.test.mjs
           tests/submission-status.test.mjs
           tests/supabase-auth.test.mjs
           tests/supabase-calls.test.mjs
