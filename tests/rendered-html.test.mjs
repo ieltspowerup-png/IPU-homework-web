@@ -187,10 +187,10 @@ test("teacher session rings separate multi-submission ticks and make the selecte
   assert.match(styles, /\.marking-session-picker--rings \.marking-session-ring-option\.active>span \{ background:#0759a2!important; color:#fff!important/);
 });
 
-test("student extra submission button precedes class resources in the notebook header", async () => {
+test("student extra submission button sits in the notebook header", async () => {
   const prototype = await readAppSource();
 
-  assert.match(prototype, /actions\.append\(extraButton\);if\(resourceButton\)actions\.append\(resourceButton\)/);
+  assert.match(prototype, /actions\.append\(extraButton\)/);
 });
 
 test("Product Guide follows the active role and tab with a feature spotlight", async () => {

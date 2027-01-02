@@ -276,14 +276,14 @@ export async function createIpuAuthBridge() {
       // an empty collection rather than breaking the whole snapshot.
       const readClassTasks = () => db.readChanged('class_tasks', taskRowCaches.class_tasks).catch(() => []);
       const readDeferred = (table, columns = '*') => read(table, columns);
-      const [curricula, revisions, sessions, curriculumTasks, classes, enrollments, students, classTasks, submissions, versions, feedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents, shares, certificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, externalSubmissionReviews, classTaskProgressOverrides] = await Promise.all([
+      const [curricula, revisions, sessions, curriculumTasks, classes, enrollments, students, classTasks, submissions, versions, feedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, certificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackDrafts, externalSubmissionReviews, classTaskProgressOverrides] = await Promise.all([
         readCurriculumData('curricula'), readCurriculumData('curriculum_revisions'), readCurriculumData('curriculum_sessions'), readCurriculumTasks(),
         classesRead, read('enrollments'), read('students'), readClassTasks(), read('submissions'),
         read('submission_versions'), read('feedback'), read('feedback_comments'), read('feedback_focus_criteria'),
         readDeferred('course_scores'), readDeferred('real_exam_attempts'), read('class_calendar_entries'), readDeferred('student_crm'),
-        readDeferred('fee_payments'), readDeferred('teacher_document_folders'), readDeferred('teacher_documents'), read('class_resource_shares'),
+        readDeferred('fee_payments'), 
         readDeferred('certificate_templates'), read('curriculum_deadline_rules'), readDeferred('student_exam_plans'), readDeferred('teacher_student_handover_notes'),
-        readDeferred('student_class_history'), readDeferred('teacher_class_history'), readDeferred('exam_assignments'), readDeferred('exam_papers'), readDeferred('student_certificate_preferences'), readDeferred('task_type_catalog'), readDeferred('teacher_feedback_templates'), readDeferred('teacher_feedback_drafts'), read('external_submission_reviews'), read('class_task_progress_overrides'),
+        readDeferred('student_class_history'), readDeferred('teacher_class_history'), readDeferred('exam_assignments'), readDeferred('exam_papers'), readDeferred('student_certificate_preferences'), readDeferred('task_type_catalog'), readDeferred('teacher_feedback_drafts'), read('external_submission_reviews'), read('class_task_progress_overrides'),
       ]);
       // Keep the task tables on this device for the next visit (only when they changed).
       if (account?.id) {
@@ -312,7 +312,6 @@ export async function createIpuAuthBridge() {
           .map(image => image.getAttribute('data-ipu-storage-path')).filter(Boolean);
       };
       const pathsByBucket = {
-        'ipu-teacher-documents': documents.map(item => item.storage_path),
         'ipu-curriculum-assets': [
           ...[...curriculumTasks, ...classTasks].map(task => storagePath(task?.prompt_image_path, 'ipu-curriculum-assets')),
           ...[...curriculumTasks, ...classTasks].flatMap(task => [task?.instructions_html, task?.task_data?.templateHtml, task?.task_data?.promptHtml, task?.task_data?.questionHtml].flatMap(inlineImagePaths)),
@@ -328,9 +327,6 @@ export async function createIpuAuthBridge() {
       const signedUrlsByBucket = Object.fromEntries(await Promise.all(Object.entries(pathsByBucket).map(async ([bucket, paths]) => [
         bucket, await db.signUrls(bucket, paths, 3600, signedStorageUrlCache),
       ])));
-      const signedDocuments = documents.map(document => ({
-        ...document, signed_url: signedUrlsByBucket['ipu-teacher-documents'].get(document.storage_path) || null,
-      }));
       // Convert legacy public bucket URLs back to durable object paths and
       // provide a signed URL with the same public URL fallback as before.
       const signTaskImage = task => {
@@ -386,7 +382,7 @@ export async function createIpuAuthBridge() {
         front_signed_url: signedUrlsByBucket['ipu-certificate-templates'].get(template.front_storage_path) || null,
         back_signed_url: signedUrlsByBucket['ipu-certificate-templates'].get(template.back_storage_path) || null,
       }));
-      return { curricula, revisions, sessions, curriculumTasks:signedCurriculumTasks, classes, enrollments, students, classTasks:signedClassTasks, submissions:signedSubmissions, versions:signedInlineVersions, feedback:signedFeedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, folders, documents:signedDocuments, shares, certificates:signedCertificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackTemplates, feedbackDrafts, externalSubmissionReviews, classTaskProgressOverrides };
+      return { curricula, revisions, sessions, curriculumTasks:signedCurriculumTasks, classes, enrollments, students, classTasks:signedClassTasks, submissions:signedSubmissions, versions:signedInlineVersions, feedback:signedFeedback, feedbackComments, focusCriteria, scores, realExams, calendar, crm, feePayments, certificates:signedCertificates, deadlineRules, examPlans, handoverNotes, studentClassHistory, teacherClassHistory, examAssignments, examPapers, certificatePreferences, taskTypes, feedbackDrafts, externalSubmissionReviews, classTaskProgressOverrides };
     };
     // Cache the learner's student id per signed-in user: autosave runs every
     // 15 s and previously asked the Auth server and the students table each time.
@@ -898,91 +894,6 @@ export async function createIpuAuthBridge() {
         const { data, error } = await db.insert('fee_payments', { student_id: studentId, class_id: classId || null, amount: Number(amount), paid_on: paidOn, note, recorded_by: user?.id || null }, { returning: true, one: 'single' });
         if (error) throw new Error(error.message || 'Không thể lưu lần đóng học phí.');
         return data;
-      },
-      async createTeacherFolder({ name, parentId = null }) {
-        const { data: { user } } = await db.auth.getUser();
-        if (!user) throw new Error('Phiên đăng nhập đã hết hạn.');
-        const { data, error } = await db.insert('teacher_document_folders', { teacher_account_id:user.id, parent_id:parentId||null, name }, { returning: true, one: 'single' });
-        if (error) throw new Error(error.message || 'Không thể tạo folder tài liệu.');
-        return data;
-      },
-      async updateTeacherFolder({ folderId, name, parentId = undefined }) {
-        const update={};
-        if(name!==undefined) update.name=name;
-        if(parentId!==undefined) update.parent_id=parentId||null;
-        const { data, error } = await db.update('teacher_document_folders', update, { where: { id: folderId }, returning: true, one: 'single' });
-        if (error) throw new Error(error.message || 'Không thể đổi tên folder.');
-        return data;
-      },
-      async deleteTeacherFolder({ folderId }) {
-        const { data: allFolders, error: folderError } = await db.read('teacher_document_folders', 'id,parent_id', { order: ['created_at'] });
-        if (folderError) throw new Error(folderError.message || 'Không thể đọc folder tài liệu.');
-        const removed=new Set([folderId]); let changed=true;
-        while(changed){changed=false;(allFolders||[]).forEach(folder=>{if(removed.has(folder.parent_id)&&!removed.has(folder.id)){removed.add(folder.id);changed=true;}});}
-        const { data: documents, error: documentError } = await db.read('teacher_documents', 'storage_path', { whereIn: { folder_id: [...removed] } });
-        if (documentError) throw new Error(documentError.message || 'Không thể xoá tài liệu trong folder.');
-        const paths=(documents||[]).map(item=>item.storage_path).filter(Boolean);
-        if(paths.length){const { error }=await db.files('ipu-teacher-documents').remove(paths);if(error) throw new Error(error.message||'Không thể xoá file đã tải lên.');}
-        const { error }=await db.remove('teacher_document_folders', { where: { id: folderId } });
-        if(error) throw new Error(error.message||'Không thể xoá folder.');
-      },
-      async saveTeacherDocument({ id = null, folderId, name, externalUrl = null, storagePath = null, mimeType = null }) {
-        const payload={ ...(id?{id}:{}), folder_id:folderId, name, source_kind:storagePath?'uploaded_file':'external_link', mime_type:mimeType, storage_path:storagePath, external_url:externalUrl };
-        const { data, error }=await db.upsert('teacher_documents', payload, { returning: true, one: 'single' });
-        if(error) throw new Error(error.message||'Không thể lưu tài liệu.');
-        return data;
-      },
-      async renameTeacherDocument({ documentId, name }) {
-        const { data,error }=await db.update('teacher_documents', {name}, { where: { id: documentId }, returning: true, one: 'single' });
-        if(error) throw new Error(error.message||'Không thể đổi tên tài liệu.'); return data;
-      },
-      async copyTeacherDocument({ folderId, name, externalUrl = null, storagePath = null, mimeType = null }) {
-        if(!storagePath) return this.saveTeacherDocument({folderId,name,externalUrl});
-        const { data:source, error:downloadError }=await db.files('ipu-teacher-documents').download(storagePath);
-        if(downloadError || !source) throw new Error(downloadError?.message||'Không thể đọc file gốc để tạo bản sao.');
-        const copiedFile=new File([source],name,{type:mimeType||source.type||'application/octet-stream'});
-        return this.uploadTeacherDocument({folderId,file:copiedFile});
-      },
-      async deleteTeacherDocument({ documentId, storagePath = null }) {
-        if(storagePath){const {error:storageError}=await db.files('ipu-teacher-documents').remove([storagePath]);if(storageError) throw new Error(storageError.message||'Không thể xoá file đã tải lên.');}
-        const {error}=await db.remove('teacher_documents', { where: { id: documentId } });if(error) throw new Error(error.message||'Không thể xoá tài liệu.');
-      },
-      async getTeacherDocumentSignedUrl({ storagePath, downloadName = null }) {
-        if(!storagePath) throw new Error('Tài liệu chưa có đường dẫn lưu trữ.');
-        const options=downloadName?{download:downloadName}:undefined;
-        const {data,error}=await db.files('ipu-teacher-documents').createSignedUrl(storagePath, 3600, options);
-        if(error||!data?.signedUrl) throw new Error(error?.message||'Không thể tạo đường dẫn tải file. Hãy thử tải lại trang hoặc upload lại file.');
-        return data.signedUrl;
-      },
-      async saveFeedbackTemplate({ id = null, name, category = 'general', contentHtml }) {
-        const { data:{user} }=await db.auth.getUser();
-        if(!user) throw new Error('Phiên đăng nhập đã hết hạn.');
-        const payload={...(id?{id}:{}),teacher_account_id:user.id,name,category,content_html:contentHtml};
-        const {data,error}=await db.upsert('teacher_feedback_templates', payload, { returning: true, one: 'single' });
-        if(error) throw new Error(error.message||'Không thể lưu mẫu phản hồi.');
-        return data;
-      },
-      async deleteFeedbackTemplate({ templateId }) {
-        const {error}=await db.remove('teacher_feedback_templates', { where: { id: templateId } });
-        if(error) throw new Error(error.message||'Không thể xoá mẫu phản hồi.');
-      },
-      async uploadTeacherDocument({ folderId, file }) {
-        const { data:{user} }=await db.auth.getUser(); if(!user) throw new Error('Phiên đăng nhập đã hết hạn.');
-        const safeName=String(file.name||'file').replace(/[^a-zA-Z0-9._-]/g,'_');
-        const path=`${user.id}/${crypto.randomUUID()}-${safeName}`;
-        const {error:uploadError}=await db.files('ipu-teacher-documents').upload(path, file, {upsert:false,contentType:file.type||undefined});
-        if(uploadError) throw new Error(uploadError.message||'Không thể tải file lên IPU.');
-        try{
-          const document=await this.saveTeacherDocument({folderId,name:file.name,storagePath:path,mimeType:file.type||null});
-          const { data:signed }=await db.files('ipu-teacher-documents').createSignedUrl(path, 3600);
-          return {...document,signed_url:signed?.signedUrl||null};
-        }
-        catch(error){await db.files('ipu-teacher-documents').remove([path]);throw error;}
-      },
-      async shareTeacherFolder({ classId, folderId }) {
-        const { data:{user} }=await db.auth.getUser();
-        const { data,error }=await db.upsert('class_resource_shares', {class_id:classId,folder_id:folderId,shared_by:user?.id||null}, { returning: true, one: 'single' });
-        if(error) throw new Error(error.message||'Không thể chia sẻ folder cho lớp.'); return data;
       },
       async uploadCertificateTemplate({ curriculumId, file, name }) {
         const safeName=String(file.name||'template.pdf').replace(/[^a-zA-Z0-9._-]/g,'_');
