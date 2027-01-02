@@ -5,6 +5,7 @@ import { createData, DataError } from './data.mjs';
 import { asUser } from './db.mjs';
 import { createFiles, FileError } from './files.mjs';
 import { createFunctions } from './functions.mjs';
+import { createStatic } from './static.mjs';
 
 const MAX_BODY = 64 * 1024;
 const MAX_DATA_BODY = 10 * 1024 * 1024; // bài giảng dài, nhiều dòng; chỉ người đã đăng nhập
@@ -40,9 +41,11 @@ const bearer = request => /^Bearer ([A-Za-z0-9_-]{20,})$/.exec(request.headers.a
 // trustProxy: chỉ bật khi máy chủ nằm sau một reverse proxy (Vibe Host, Dokploy, nginx).
 // Lấy địa chỉ CUỐI của X-Forwarded-For, là phần do proxy ghi; phần đầu do người gửi tự đặt được.
 // db: kết nối authenticator (dữ liệu người dùng). authDb: kết nối ipu_auth (đăng nhập).
-export function createApp({ db, authDb, filesDir, filesSecret, trustProxy = false, logger = console, fetchDocs }) {
+// webDir: thư mục giao diện web để máy chủ phục vụ luôn; bỏ trống thì chỉ có API.
+export function createApp({ db, authDb, filesDir, filesSecret, webDir, trustProxy = false, logger = console, fetchDocs }) {
   const auth = createAuth(authDb);
   const runData = createData();
+  const web = webDir ? createStatic(webDir) : null;
   const files = filesDir ? createFiles({ db, authDb, directory: filesDir, secret: filesSecret }) : null;
   // Không gửi phiên thì là khách; gửi phiên sai hoặc hết hạn thì từ chối.
   const userOf = async request => {
@@ -59,6 +62,8 @@ export function createApp({ db, authDb, filesDir, filesSecret, trustProxy = fals
     // Nơi đặt máy chủ thường hỏi "/" để biết máy còn sống.
     'GET /': async () => [200, { ok: true }],
     'GET /api/health': async () => { await db.query('select 1'); return [200, { ok: true }]; },
+    // Cho web biết đang chạy với máy chủ này; url rỗng nghĩa là cùng địa chỉ.
+    'GET /auth-config.json': async () => [200, { enabled: true, configured: true, authRequested: true, backend: 'ipu', url: '' }],
     'POST /api/auth/login': async request => {
       const { email, password, remember } = await readJson(request);
       const result = await auth.signIn({ email, password, remember: remember === true, address: addressOf(request) });
@@ -111,7 +116,10 @@ export function createApp({ db, authDb, filesDir, filesSecret, trustProxy = fals
         const raw = { pathname: path, searchParams: url.searchParams };
         if (await files(request, response, { url: raw, userOf: () => userOf(request), readJson: () => readJson(request) })) return;
       }
-      const route = routes[`${request.method} ${path}`];
+      // Route của máy chủ được ưu tiên (trừ "/", là trang chủ khi có web), còn lại mới tìm trong tệp web.
+      const key = `${request.method} ${path}`;
+      const route = (!web || path !== '/') && Object.hasOwn(routes, key) ? routes[key] : null;
+      if (!route && web && web(request, response, path, url.searchParams)) return;
       [status, body] = route ? await route(request) : [404, { error: { message: 'Không tìm thấy.' } }];
     } catch (error) {
       // Lỗi từ database hoặc yêu cầu dữ liệu: trả mã và lời như PostgREST để web xử lý như cũ.

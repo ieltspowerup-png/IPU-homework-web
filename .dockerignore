@@ -1,0 +1,9 @@
+# Chỉ những gì Dockerfile cần mới được đưa vào lúc dựng image.
+*
+!public
+!server
+!supabase/migrations
+!tools/build
+**/node_modules
+**/.env*
+**/.DS_Store
