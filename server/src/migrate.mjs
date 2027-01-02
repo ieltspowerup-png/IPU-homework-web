@@ -19,6 +19,8 @@ export async function migrate(db, { directory = MIGRATIONS } = {}) {
       const sql = await readFile(new URL(name, directory), 'utf8');
       // Lệnh và dấu "đã chạy" cùng một giao dịch: bị ngắt giữa chừng thì không còn gì dở dang.
       await db.transaction(async tx => {
+        // Trigger hoãn (changes.sql) phải chạy ngay, không thì lệnh đổi bảng sau khi ghi dữ liệu bị từ chối.
+        await tx.exec('set constraints all immediate');
         await tx.exec(sql);
         await tx.query('insert into ipu_server.migrations (name) values ($1)', [name]);
       });

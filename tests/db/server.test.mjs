@@ -178,6 +178,23 @@ test('migration hỏng giữa chừng không để lại gì', async () => {
   }
 });
 
+test('máy chủ đã chạy vẫn nhận được migration vừa ghi dữ liệu vừa đổi bảng', async () => {
+  const { writeFile } = await import('node:fs/promises');
+  const { pathToFileURL } = await import('node:url');
+  const folder = await mkdtemp(`${tmpdir()}/ipu-mig-`);
+  try {
+    // Lúc này trigger báo thay đổi (hoãn tới cuối giao dịch) đã gắn vào bảng.
+    await writeFile(`${folder}/999_sua.sql`, `insert into public.curricula (curriculum_id, name, level_name, session_count) values ('GA-MIG', 'x', 'y', 1);
+      alter table public.curricula add column thu_cot int;
+      delete from public.curricula where curriculum_id = 'GA-MIG';
+      alter table public.curricula drop column thu_cot;`);
+    assert.deepEqual((await migrate(db, { directory: pathToFileURL(`${folder}/`) })).applied, ['999_sua.sql']);
+  } finally {
+    await db.query(`delete from ipu_server.migrations where name = '999_sua.sql'`);
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
 const data = (token, body) => call('POST', '/api/data', { token, body });
 
 test('dữ liệu: thêm, đọc, sửa, ghi đè, xoá theo đúng luật RLS', async () => {
