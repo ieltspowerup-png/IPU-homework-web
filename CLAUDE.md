@@ -24,9 +24,9 @@
     danh sách và trình soạn giáo án, version giáo án, áp dụng giáo án cho lớp, xem trước, Excel giáo án, tài liệu, thống kê.
     Form tạo/sửa bài (`taskBuilderModal`) dùng chung với Giáo viên nên vẫn ở prototype.js.
   - `src/teacher.js`: phần riêng của Giáo viên, tách và tải theo đúng cách trên (`teacherModule`, vai trò `teacher`): trang chủ GV,
-    màn hình Chấm bài, trình chấm (toolbar, comment, lưu nháp, xuất bản), mẫu phản hồi, Tài liệu của tôi, Học viên, Nghỉ phép.
+    màn hình Chấm bài, trình chấm (toolbar, comment, lưu nháp, xuất bản), Học viên, Nghỉ phép.
     Các lớp bọc `marking`/`speakingMarking` đều nằm ở đây. Vẫn ở prototype.js vì vai trò khác cũng dùng: `needsTeacherMarking`,
-    `markingStatusFor`, màn hình HV xem feedback, bấm comment tìm đoạn đánh dấu, folder tài nguyên lớp, tiến độ lớp.
+    `markingStatusFor`, màn hình HV xem feedback, bấm comment tìm đoạn đánh dấu, tiến độ lớp.
   - Thêm màn hình mới vào một file vai trò thì thêm route vào `roleModuleRoutes` trong prototype.js, để tài khoản không tải
     file đó được đưa về trang chủ thay vì lỗi.
   - `src/google-docs-access.js`: kiểm tra link Google Docs đã mở quyền trước khi HV nộp (gọi Edge Function `ipu-docs-access`; lỗi thì vẫn cho nộp).

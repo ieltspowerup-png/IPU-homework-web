@@ -22,7 +22,7 @@ const SCREENS = {
   '': ['login'],
   student: ['dashboard', 'course', 'results', 'certificate', 'profile', 'writing', 'speaking',
     'feedback-view&id=wt1-city', 'class-progress'],
-  teacher: ['queue', 'teacher-marking', 'marking', 'classes', 'teacher-documents', 'students', 'leave',
+  teacher: ['queue', 'teacher-marking', 'marking', 'classes', 'students', 'leave',
     'marking&id=wt1-city&studentId=HV-001', 'marking&id=wt2-tech&studentId=HV-001', 'speaking-marking&id=s7-video4&studentId=HV-001',
     'class-detail', 'class-progress', 'student-detail&studentId=HV-001'],
   academic: ['curricula', 'academic-classes', 'academic-progress', 'resources', 'curriculum-edit'],
