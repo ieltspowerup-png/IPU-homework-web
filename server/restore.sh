@@ -23,9 +23,14 @@ tar -tzf "$source_dir/files.tar.gz" > /dev/null
 docker compose up -d --wait db < /dev/null
 docker compose exec -T db pg_restore --list < "$source_dir/database.dump" > /dev/null
 
-echo "Chụp hiện trạng trước khi ghi đè..."
-# KEEP lớn để việc dọn bản cũ không xoá mất chính bản đang khôi phục.
-BACKUP_DIR=$backups KEEP=100000 KEEP_STOPPED=1 sh ./backup.sh
+# SKIP_SNAPSHOT=1: dùng khi database hỏng tới mức không chụp được hiện trạng.
+if [ "${SKIP_SNAPSHOT:-}" = 1 ]; then
+  echo "Bỏ qua bản chụp hiện trạng theo yêu cầu."
+else
+  echo "Chụp hiện trạng trước khi ghi đè..."
+  # KEEP lớn để việc dọn bản cũ không xoá mất chính bản đang khôi phục.
+  BACKUP_DIR=$backups KEEP=100000 KEEP_STOPPED=1 sh ./backup.sh
+fi
 
 failed() {
   status=$?
@@ -35,6 +40,7 @@ failed() {
 trap failed EXIT
 trap 'exit 1' INT TERM HUP
 sql() { docker compose exec -T db psql -q -v ON_ERROR_STOP=1 -U postgres "$@"; }
+: > .dang-khoi-phuc
 docker compose stop app < /dev/null
 sql -d postgres -c 'drop database if exists ipu with (force)' < /dev/null
 sql -d postgres -c 'create database ipu' < /dev/null
@@ -44,5 +50,6 @@ docker compose exec -T db pg_restore --exit-on-error --single-transaction -U pos
 # Phiên đã đăng xuất sau lúc sao lưu không được sống lại.
 sql -d ipu -c 'delete from ipu_server.sessions' < /dev/null
 docker compose run --rm --no-deps -T app sh -c 'rm -rf /app/store/files && tar -C /app/store -xzf -' < "$source_dir/files.tar.gz"
+rm -f .dang-khoi-phuc
 docker compose start app < /dev/null
 echo "Đã khôi phục từ $source_dir. Mọi người cần đăng nhập lại."

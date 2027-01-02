@@ -3,7 +3,7 @@
 Thư mục làm việc: `/Users/damdutri/Desktop/Web IPU/.claude/worktrees/cach-b`, nhánh `feat/may-chu-rieng`.
 Kế hoạch: `docs/superpowers/plans/2027-01-02-may-chu-rieng.md`.
 
-KHOA: 2027-01-02T18:18+07:00
+KHOA: (trống)
 <!-- Phiên đang làm ghi "KHOA: <giờ ISO>" và làm mới sau mỗi bước; xong lượt thì đặt lại "(trống)".
      Phiên khác thấy giờ mới hơn 90 phút thì không làm. -->
 
@@ -28,7 +28,11 @@ KHOA: 2027-01-02T18:18+07:00
   - Không báo: tự lưu nháp bài của HV, nháp và mẫu nhận xét của GV, sổ đếm đăng nhập.
 
 ## Đang làm
-- Tiếp theo: soát lại T6, rồi T7.
+- T1–T9 xong, đã gộp về `feat/may-chu-rieng`. Test `tests/db/*.test.mjs` 105/105, `tests/*.test.mjs` 110/110.
+  Đã chạy thử tại máy (PGlite, dữ liệu giả, `node tests/db/chay-thu.mjs`): 5 vai trò đăng nhập được, HV đăng nhập
+  bằng số điện thoại và nộp bài, GV thấy bài. CHƯA chạy trên PostgreSQL thật sau T5, chưa dựng image Docker.
+- Còn T10: chạy thử trên Vibe Host (chờ Thầy đồng ý).
+- Khách chưa đăng nhập không gọi được hàm nào; phiên đang dùng tự gia hạn.
 
 ## Cần nhớ
 - 2027-01-02 Thầy chốt: BỎ HẲN "Tài liệu của tôi" của GV, kể cả folder chia sẻ cho lớp (HV cũng không còn thấy). Không viết thêm gì cho nó.
@@ -55,9 +59,18 @@ KHOA: 2027-01-02T18:18+07:00
 - T8/T10: chưa giới hạn tổng dung lượng mỗi người; theo dõi đĩa.
 - T9: chép tệp vào `FILES_DIR/<bucket>/<uuid>` và ghi `metadata.blob`; tệp mồ côi khi xoá học viên cần dọn.
 - T9: đếm số mật khẩu không bắt đầu bằng `$2a$` trước khi chuyển.
-- CI (`.github/workflows/pages.yml`) chưa chạy `server.test.mjs`.
+- CI (`.github/workflows/pages.yml`) chưa chạy `server.test.mjs`, `deploy`, `gateway`, `transfer`.
+- Khi có nhiều người dùng: mọi thay đổi làm các tab nhân sự tải lại toàn bộ; đo băng thông, cân nhắc chia số theo lớp.
+- CLAUDE.md chưa ghi về `ipu-gateway.js`.
 
 ## Chờ Thầy
+- 2027-01-02 **Bỏ Supabase**: không sửa gì cho Supabase nữa, web cũ đang ngưng. PR 30 để nguyên. Các mục Supabase
+  bên dưới chỉ còn để tham khảo.
+- T10: đồng ý đưa bản mới lên Vibe Host chạy thử? (cần PostgreSQL 16, thư mục lưu bền `/app/store`,
+  `DATABASE_URL`, `TRUST_PROXY=1`, `ADMIN_EMAIL`/`ADMIN_PASSWORD` do Thầy tự điền). Sau deploy: tải 1 tệp,
+  deploy lại, xem tệp còn không.
+- Có chuyển dữ liệu cũ sang không? Nếu có: Vibe Host có cửa chạy lệnh trong máy chủ không (hỏi Mắt Bão).
+- Hỏi Mắt Bão: có sao lưu cả database và `/app/store` không (`backup.sh` chỉ dùng cho VPS).
 - 2027-01-02: **LỖ HỔNG trên web thật (Supabase), chưa sửa.** Tài khoản Tư vấn viên sửa được cột `students.account_id`
   (đã thử trên database giả dựng từ migration), rồi chức năng `ipu-student-login` không kiểm tài khoản đó là của ai
   (đọc mã, chưa thử trên web thật). Ghép lại: Tư vấn viên có thể đặt lại mật khẩu và chiếm tài khoản Tổng tài.

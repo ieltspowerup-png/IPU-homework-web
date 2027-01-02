@@ -23,6 +23,16 @@ Chạy công cụ **ngay trên máy chủ mới** (nơi có `FILES_DIR`). Nếu 
 
 Trong thư mục chính của dự án (lần đầu: `npm install --prefix server`).
 
+Nếu chạy bằng docker compose trên VPS, phải chạy bên trong container (database không mở ra ngoài). Điền tệp
+`chuyen-du-lieu.env` trên máy VPS, **xoá hẳn hai dòng** `DATABASE_URL` và `FILES_DIR`, đặt
+`SOURCE_CA_FILE=/tmp/ca.crt`, thêm vào lệnh `-v /đường/dẫn/chứng-chỉ.crt:/tmp/ca.crt:ro` (lệnh này chưa chạy thử
+vì máy soạn không có Docker), rồi trong thư mục `server`
+(đổi `--xem-truoc` thành lệnh cần chạy):
+
+    docker compose run --rm --env-from-file tools/chuyen-du-lieu.env app node server/tools/chuyen-du-lieu.mjs --xem-truoc
+
+**Vibe Host:** chưa rõ có cửa chạy lệnh trong máy chủ không. Phải hỏi Mắt Bão trước khi hẹn ngày chuyển.
+
 **Xem trước** (chỉ đọc Supabase, chưa chép gì):
 
     node server/tools/chuyen-du-lieu.mjs --xem-truoc
@@ -38,7 +48,9 @@ Thấy dòng `XONG. Số dòng, số tệp và dung lượng đã khớp.` là �
 
 - **Bị đứt hoặc báo lỗi tệp:** chạy lại đúng lệnh đó. Dữ liệu không bị nhân đôi, tệp đã tải không tải lại.
 - **Báo lỗi khi đang chép dữ liệu:** máy chủ mới không bị đổi. Gửi dòng `LỖI` cho người hỗ trợ (xem lại trước, đừng gửi thông tin học viên).
-- **Báo "đích đã có dữ liệu":** công cụ không tự ghi đè.
+- **Báo "đích đã có dữ liệu":** công cụ không tự ghi đè. Máy chủ mới đã tạo tài khoản Tổng tài đầu tiên
+  (`ADMIN_EMAIL`) thì cũng tính là có dữ liệu. Nếu chắc chắn chưa ai làm việc trên máy mới, thêm `--ghi-de`.
+  Định chuyển dữ liệu cũ thì đừng đặt `ADMIN_EMAIL`: tài khoản cũ được chép sang.
 
 ## 3. Ngày chuyển thật
 

@@ -208,6 +208,7 @@ echo "$*" >> "$FAKE_LOG"
 case "$*" in
   *" pg_dump "*) [ "$FAKE_FAIL" = dump ] && exit 1; echo BAN-CHUP-DATABASE ;;
   *pg_restore*--list*) cat >/dev/null; [ "$FAKE_FAIL" = list ] && exit 1; exit 0 ;;
+  *pg_restore*--exit-on-error*) [ "$FAKE_FAIL" = restore ] && { cat >/dev/null; exit 1; }; cat > "$FAKE_LOG.db" ;;
   *pg_restore*) cat > "$FAKE_LOG.db" ;;
   *"-czf -"*) [ "$FAKE_FAIL" = tar ] && exit 1; tar -C "$FAKE_STORE" -czf - files ;;
   *"-xzf -"*) tar -C "$FAKE_STORE" -xzf - ;;
@@ -263,6 +264,24 @@ exit 0
       await assert.rejects(script('restore.sh', args, extra));
       assert.doesNotMatch((await readFile(log, 'utf8')), /drop database|-xzf|stop app/i);
     }
+  });
+
+  test('khôi phục dở dang thì sao lưu tự động không chụp và không bật web; bỏ qua bản chụp được khi database hỏng', async () => {
+    const [name] = await backups();
+    const folder = join(env.BACKUP_DIR, name);
+    await new Promise(done => setTimeout(done, 1100));
+    await assert.rejects(script('restore.sh', [folder, '--yes'], { FAKE_FAIL: 'restore' }));
+    const count = (await backups()).length;
+    await writeFile(log, '');
+    await assert.rejects(script('backup.sh'), /khôi phục/i);
+    assert.doesNotMatch(await readFile(log, 'utf8'), /start app|pg_dump/);
+    assert.equal((await backups()).length, count);
+    await writeFile(log, '');
+    await script('restore.sh', [folder, '--yes'], { SKIP_SNAPSHOT: '1', FAKE_FAIL: 'dump' });
+    assert.doesNotMatch(await readFile(log, 'utf8'), /pg_dump/);
+    await new Promise(done => setTimeout(done, 1100));
+    await script('backup.sh'); // xong rồi thì sao lưu chạy lại bình thường
+    for (const extra of await backups()) if (extra !== name) await rm(join(env.BACKUP_DIR, extra), { recursive: true, force: true });
   });
 
   test('khôi phục: giữ một bản hiện tại, dựng lại database, nạp tệp, xoá phiên đăng nhập, bật web', async () => {

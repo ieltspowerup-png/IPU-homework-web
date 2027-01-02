@@ -83,3 +83,7 @@ và mọi người phải đăng nhập lại. Nếu báo chưa xong thì web đ
 Trên máy mới: cài như trên (không cần điền `ADMIN_...`), chép thư mục bản sao sang, rồi khôi phục.
 
 **Hãy thử khôi phục ít nhất một lần trên máy thử trước khi tin vào bản sao.**
+
+## Khôi phục khi database hỏng
+
+Nếu `restore.sh` dừng ở bước chụp hiện trạng vì database đã hỏng, chạy `SKIP_SNAPSHOT=1 sh server/restore.sh <thư mục bản sao>`.

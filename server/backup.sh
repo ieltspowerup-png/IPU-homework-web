@@ -10,6 +10,12 @@ mkdir -p "$backups"
 backups=$(cd "$backups" && pwd)
 cd "$(dirname "$0")"
 
+# Khôi phục dở dang: database đang trống hoặc thiếu, không được chụp đè và không được bật web.
+if [ -e .dang-khoi-phuc ] && [ "${KEEP_STOPPED:-}" != 1 ]; then
+  echo "Chưa sao lưu: lần khôi phục trước chưa xong. Chạy lại restore.sh cho xong trước." >&2
+  exit 1
+fi
+
 name=ipu-$(date +%Y%m%d-%H%M%S)
 work=$backups/.dang-chep-$name
 [ ! -e "$backups/$name" ] || { echo "Đã có bản sao $name, hãy chạy lại sau một giây." >&2; exit 1; }

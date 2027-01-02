@@ -82,7 +82,11 @@ export function createAuth(db, { now = () => Date.now(), minFailMs = 300 } = {})
     const { rows } = await db.query(
       `select ${USER_COLUMNS} from ipu_server.sessions s join auth.users u on u.id = s.user_id
         where s.token_hash = $1 and s.expires_at > now() and s.password_mark = ${MARK} and ${ACTIVE}`, [hashToken(token)]);
-    return rows.length ? publicUser(rows[0]) : null;
+    if (!rows.length) return null;
+    // Đang dùng thì gia hạn (mỗi giờ tối đa một lần ghi): hết hạn giữa lúc viết bài là mất bài.
+    await db.query('update ipu_server.sessions set expires_at = $2 where token_hash = $1 and expires_at < $3',
+      [hashToken(token), new Date(now() + SESSION_HOURS * HOUR).toISOString(), new Date(now() + (SESSION_HOURS - 1) * HOUR).toISOString()]);
+    return publicUser(rows[0]);
   }
 
   async function signOut(token) {

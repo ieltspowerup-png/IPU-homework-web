@@ -197,6 +197,20 @@ test('máy chủ đã chạy vẫn nhận được migration vừa ghi dữ li�
 
 const data = (token, body) => call('POST', '/api/data', { token, body });
 
+test('phiên đang dùng được gia hạn, để học viên viết lâu không bị văng ra giữa chừng', async () => {
+  const token = await staffToken('00000000-0000-4000-8000-00000000a009', 'lau@ipu.test', 'academic');
+  const hoursLeft = async () => Number((await db.query(`select extract(epoch from max(expires_at) - now()) / 3600 as h from ipu_server.sessions where user_id = '00000000-0000-4000-8000-00000000a009'`)).rows[0].h);
+  const setLeft = interval => db.query(`update ipu_server.sessions set expires_at = now() + interval '${interval}' where user_id = '00000000-0000-4000-8000-00000000a009'`);
+  await setLeft('5 minutes');
+  assert.equal((await call('GET', '/api/auth/user', { token })).status, 200);
+  assert.ok(await hoursLeft() > 11);
+  await setLeft('20 days'); // "ghi nhớ đăng nhập" không bị rút ngắn
+  await call('GET', '/api/auth/user', { token });
+  assert.ok(await hoursLeft() > 400);
+  await setLeft('-1 minute'); // đã hết hạn thì không sống lại
+  assert.equal((await call('GET', '/api/auth/user', { token })).status, 401);
+});
+
 test('đổi mật khẩu nhận từ 6 ký tự như web; dữ liệu lớn được nén', async () => {
   const token = await staffToken('00000000-0000-4000-8000-00000000a008', 'nen@ipu.test', 'academic');
   assert.equal((await call('POST', '/api/auth/password', { token, body: { password: 'sau123' } })).status, 200);

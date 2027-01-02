@@ -39,3 +39,4 @@ yarn-error.log*
 
 # cấu hình công cụ chuyển dữ liệu (có khoá bí mật)
 /server/tools/*.env
+/server/.dang-khoi-phuc
