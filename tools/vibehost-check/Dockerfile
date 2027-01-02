@@ -8,3 +8,4 @@ ENV CUSTOM_DOCKERFILE=yes
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]
+# lần deploy kiểm lưu bền
