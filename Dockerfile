@@ -18,6 +18,7 @@ COPY server/package.json server/package-lock.json server/
 RUN cd server && npm ci --omit=dev --no-audit --no-fund
 COPY server/src server/src
 COPY server/sql server/sql
+COPY server/tools server/tools
 COPY supabase/migrations supabase/migrations
 COPY --from=web /build/public/app public/app
 # Tệp tải lên nằm ở /app/store: PHẢI gắn ổ lưu bền vào đây, không thì mất sau mỗi lần deploy.

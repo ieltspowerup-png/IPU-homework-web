@@ -6,4 +6,5 @@
 !tools/build
 **/node_modules
 **/.env*
+server/tools/*.env
 **/.DS_Store

@@ -1,4 +1,5 @@
 // Triển khai máy chủ riêng: phục vụ web, cấu hình đăng nhập, tài khoản Tổng tài đầu tiên, sao lưu và khôi phục.
+import { readFileSync as readText } from 'node:fs';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
@@ -279,4 +280,10 @@ exit 0
     let at = list.findIndex(line => line.includes('pg_dump'));
     for (const step of ['stop app', 'drop database', 'create database', 'psql', 'pg_restore --exit-on-error', 'ipu_server.sessions', '-xzf', 'start app']) at = after(step, at);
   });
+});
+
+test('image có công cụ chuyển dữ liệu, không có tệp chứa khoá của nó', () => {
+  const read = name => readText(new URL(`../../${name}`, import.meta.url), 'utf8');
+  assert.match(read('Dockerfile'), /^COPY server\/tools server\/tools$/m);
+  assert.match(read('.dockerignore'), /^server\/tools\/\*\.env$/m);
 });
