@@ -31,4 +31,5 @@ KHOA: (trống)
 - CI (`.github/workflows/pages.yml`) chưa chạy `server.test.mjs`.
 
 ## Chờ Thầy
-- (không)
+- 2027-01-02: Thầy dặn lưu ý về "Tài liệu của tôi" (GV): "sẽ bổ luôn chức năng". Đang hỏi lại là BỎ hay BỔ SUNG.
+  Chưa rõ thì không sửa gì ở chức năng này.
